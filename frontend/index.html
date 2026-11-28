@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Zorzi Finance</title>
+    <!-- Aplica tema (claro/escuro) e cartão (data-bank) antes da primeira pintura, para não piscar. -->
+    <script>
+      try {
+        var d = document.documentElement;
+        var t = localStorage.getItem('zf-theme') || 'system';
+        var dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        d.classList.toggle('dark', dark);
+        var b = localStorage.getItem('zf-bank');
+        d.dataset.bank = b === 'nubank' || b === 'inter' ? b : 'all';
+      } catch (e) {
+        document.documentElement.dataset.bank = 'all';
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
