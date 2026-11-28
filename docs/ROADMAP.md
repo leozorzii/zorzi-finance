@@ -6,7 +6,7 @@
 - [x] 2. Modelos Account, Transaction, Category, Rule, ImportLog + 1ª migração Alembic
 - [x] 3. Importer Nubank cartão (TDD com fixture anonimizada), detecção de formato, dedup, parcelas
 - [x] 4. Cálculo do ciclo do cartão (`effective_date`) como função pura
-- [ ] 5. Motor de regras (`services/rule_engine.py`) + categorias/regras iniciais
+- [x] 5. Motor de regras (`services/rule_engine.py`) + categorias/regras iniciais
 - [ ] 6. Endpoints: importar (prévia + confirmar), listar transações, desfazer importação
 - [ ] 7. Frontend: página Importar e lista de Transações
 - [ ] Importador do extrato da conta Nubank (Pix, débito, entradas), com testes a partir de fixture anonimizada do CSV real (vou fornecer um exemplo)
