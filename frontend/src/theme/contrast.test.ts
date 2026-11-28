@@ -85,6 +85,10 @@ for (const mode of MODES) {
         ['onda Nubank B sobre card', 'wave-nubank-b', 'card', GRAPHIC],
         ['onda Inter A sobre card', 'wave-inter-a', 'card', GRAPHIC],
         ['onda Inter B sobre card', 'wave-inter-b', 'card', GRAPHIC],
+        ['mockup Nubank: nome sobre o início', 'art-nubank-ink', 'art-nubank-a', TEXT],
+        ['mockup Nubank: nome sobre o fim', 'art-nubank-ink', 'art-nubank-b', TEXT],
+        ['mockup Inter: nome sobre o início', 'art-inter-ink', 'art-inter-a', TEXT],
+        ['mockup Inter: nome sobre o fim', 'art-inter-ink', 'art-inter-b', TEXT],
         ...[1, 2, 3, 4, 5, 6].map((n): [string, string, string, number] => [
           `categoria ${n}: texto sobre o bloco`,
           `cat-${n}-ink`,

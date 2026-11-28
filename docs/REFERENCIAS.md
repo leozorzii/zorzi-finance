@@ -12,3 +12,9 @@ Ideias deste projeto inspiradas no [Securo](https://github.com/securo-finance/se
 | Testes com SQLite em memória | `backend/tests/conftest.py` | `backend/tests/conftest.py` (engine `sqlite://` + `StaticPool`, fixtures próprias e síncronas) |
 
 Diferenças deliberadas em relação ao Securo: um usuário só (sem workspace/user_id), SQLAlchemy síncrono, `effective_date` sem hook automático, `CheckConstraint` de sinal×tipo e de dias do cartão.
+
+## Componentes de terceiros
+
+| Componente | Origem | Onde está | Alterações |
+|---|---|---|---|
+| Analytics Bento | [vasnev.art](https://vasnev.art) (via 21st.dev) | `frontend/src/components/ui/analytics-bento.tsx` | pt-BR com Intl e `labels`, delta com semântica de gasto, cores por tokens CSS, card B genérico por dia do mês, acessibilidade do treemap e do seletor de ano. Crédito mantido no cabeçalho do arquivo e no selo do rodapé. |

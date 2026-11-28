@@ -70,7 +70,7 @@ uv run alembic upgrade head
 cd frontend
 npm install
 npm run dev                        # http://localhost:5173
-npm run test
+npm run test                       # rode no PowerShell: no Git Bash o Vitest falha ao carregar
 npm run lint
 npx tsc --noEmit
 npm run build
@@ -170,7 +170,11 @@ Fluxo: **upload → detectar formato → parser → normalizar → deduplicar �
 - Componentes 21st.dev/shadcn vão em `components/ui/`. Ajuste tokens no tema do Tailwind, nada de cores soltas no meio dos componentes.
 - Suporte a tema claro e escuro desde o início.
 - Toda a interface em **português do Brasil**.
-- Gráficos com Recharts, sempre com tooltip formatado em R$ e estado vazio/carregando/erro.
+- Gráficos: o dashboard usa o **Analytics Bento** (SVG próprio, de vasnev.art, em `components/ui/analytics-bento.tsx`), uma exceção deliberada ao Recharts; gráficos novos fora do bento usam Recharts. Sempre com tooltip formatado em R$ e estado vazio/carregando/erro.
+- **Tema por cartão:** `BankThemeProvider` grava `data-bank="all|nubank|inter"` no `<html>`; o claro/escuro é a classe `dark`. Todas as cores vivem como variáveis em `src/index.css` (hex, em blocos `:root`, `.dark`, `[data-bank]`). `src/theme/contrast.test.ts` confere o contraste WCAG de cada par em todas as combinações: ao mexer em cor, rode os testes.
+- **Delta de gasto:** aumento = vermelho com seta para cima; queda = verde com seta para baixo (`deltaSemantics` em `lib/format.ts`).
+- **Dados do dashboard:** só via `lib/dashboard-api.ts`. Hoje devolve `mocks/dashboard.ts` já no formato da API (`types/dashboard.ts`: snake_case, dinheiro em string decimal); trocar pelo endpoint real e por TanStack Query sem mudar os componentes.
+- O selo "por vasnev.art" no rodapé do bento é o crédito do componente de origem: mantenha.
 - Acessibilidade básica: labels em inputs, contraste, navegação por teclado.
 - Dados vêm da API via TanStack Query. Nenhum cálculo financeiro importante no front: ele só exibe o que o backend calculou.
 

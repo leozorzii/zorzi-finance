@@ -75,6 +75,16 @@
   --wave-inter-a: #d95f00;
   --wave-inter-b: #b54b00;
 
+  /* Arte dos mockups de cartão do seletor (identidade fixa de cada banco; só nome, sem logo). */
+  --art-nubank-a: #9b3fe6;
+  --art-nubank-b: #6c0fb0;
+  --art-nubank-ink: #ffffff;
+  --art-inter-a: #ff9a3d;
+  --art-inter-b: #ff7a00;
+  --art-inter-ink: #1a0d00;
+
+  --navbar-h: 64px;
+
   /* Em uso nos componentes (shadcn) */
   --primary: var(--bank-accent);
   --primary-foreground: var(--bank-accent-fg);
@@ -249,6 +259,7 @@
 
 /* ---------- Selo "by vasnev.art" (crédito do componente de origem) ---------- */
 .vb-badge {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -264,6 +275,12 @@
   transition:
     border-color 0.25s,
     transform 0.25s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+/* Área de toque de 44px sem aumentar o selo. */
+.vb-badge::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
 }
 .vb-badge:hover {
   border-color: color-mix(in oklab, var(--bank-accent-ink) 45%, transparent);

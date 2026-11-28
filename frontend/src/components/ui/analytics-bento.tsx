@@ -363,12 +363,12 @@ function Segmented({
       role="radiogroup"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className="relative inline-grid h-[34px] auto-cols-fr grid-flow-col rounded-[10px] bg-muted p-[2px]"
+      className="relative inline-grid h-11 auto-cols-fr grid-flow-col rounded-[12px] bg-muted p-[3px]"
     >
       <div
         aria-hidden="true"
-        className="absolute bottom-[2px] top-[2px] rounded-[8px] bg-background shadow-sm ring-1 ring-border transition-[transform,width] duration-300 [transition-timing-function:cubic-bezier(.2,.9,.25,1)]"
-        style={{ width: thumb.w, transform: `translateX(${thumb.x - 2}px)`, left: 2 }}
+        className="absolute bottom-[3px] top-[3px] rounded-[9px] bg-background shadow-sm ring-1 ring-border transition-[transform,width] duration-300 [transition-timing-function:cubic-bezier(.2,.9,.25,1)]"
+        style={{ width: thumb.w, transform: `translateX(${thumb.x - 3}px)`, left: 3 }}
       />
       {items.map((item, i) => (
         <button
@@ -382,7 +382,7 @@ function Segmented({
           tabIndex={i === value ? 0 : -1}
           onClick={() => onChange(i)}
           className={cn(
-            'relative z-10 min-w-11 rounded-[8px] px-3 text-xs font-medium tracking-[-0.01em] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+            'relative z-10 min-w-11 rounded-[9px] px-3.5 text-[13px] font-medium tracking-[-0.01em] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
             i === value ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
           )}
         >
@@ -1189,7 +1189,7 @@ export function AnalyticsBento({
         {/* C: categorias */}
         <Card className={cn('col-span-12 lg:col-span-7', enter(2))} aria-label={categories.title}>
           <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-            <h2 className="m-0 text-[17px] font-semibold tracking-[-0.02em]">{categories.title}</h2>
+            <h2 className="m-0 shrink-0 whitespace-nowrap text-[17px] font-semibold tracking-[-0.02em]">{categories.title}</h2>
             <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs tracking-[-0.01em] text-muted-foreground">
               {categories.groups.map((g) => (
                 <span key={g.id} className="inline-flex items-center gap-1.5">

@@ -18,3 +18,7 @@ __pycache__/
 # Frontend
 node_modules/
 dist/
+
+# Capturas de tela da verificação visual
+/shots/
+.playwright-mcp/

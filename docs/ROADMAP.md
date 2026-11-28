@@ -14,6 +14,10 @@
 
 ## Fase 2: dashboard e metas
 
+- [x] UI do dashboard com dados mockados (branch `feat/dashboard-ui`): bento, seletor de cartão e tema por cartão
+- [ ] Endpoint do dashboard no backend e troca do mock por TanStack Query
+- [ ] Metas com progresso
+
 ## Fase 3: importers do Inter, gastos fixos, parcelas futuras, transferências internas
 
 - [ ] Importação de planilhas .xlsx (pandas + openpyxl), com mapeamento de colunas na prévia
