@@ -1,1 +1,327 @@
 @import "tailwindcss";
+
+/* Dark mode por classe no <html> (ThemeProvider), não por media query. */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Tokens do tema. Duas dimensões independentes no <html>:
+ *   - classe `dark`         -> claro/escuro
+ *   - atributo `data-bank`  -> "all" (neutro) | "nubank" | "inter"
+ *
+ * Regras de manutenção (o teste src/theme/contrast.test.ts confere):
+ *   - cores dos blocos de tema em hex (#rrggbb), para o teste conseguir ler;
+ *   - todo bloco `.dark[data-bank=...]` define as mesmas chaves do `:root[data-bank=...]`;
+ *   - texto >= 4.5:1, linhas de gráfico >= 3:1.
+ */
+
+/* Variáveis de destaque registradas: o navegador interpola a cor na troca de cartão
+   e tudo que usa var(--bank-*) acompanha a transição. */
+@property --bank-accent { syntax: "<color>"; inherits: true; initial-value: #334155; }
+@property --bank-accent-fg { syntax: "<color>"; inherits: true; initial-value: #f8fafc; }
+@property --bank-accent-ink { syntax: "<color>"; inherits: true; initial-value: #334155; }
+@property --bank-grad-a { syntax: "<color>"; inherits: true; initial-value: #64748b; }
+@property --bank-grad-b { syntax: "<color>"; inherits: true; initial-value: #334155; }
+@property --cat-1 { syntax: "<color>"; inherits: true; initial-value: #2563eb; }
+@property --cat-1-ink { syntax: "<color>"; inherits: true; initial-value: #ffffff; }
+
+/* ---------- Base: claro, cartão "Todos" (neutro) ---------- */
+:root {
+  --radius: 0.875rem;
+
+  --background: #f5f5f6;
+  --foreground: #0f0f11;
+  --card: #ffffff;
+  --card-foreground: #0f0f11;
+  --popover: #ffffff;
+  --popover-foreground: #0f0f11;
+  --secondary: #ececee;
+  --secondary-foreground: #0f0f11;
+  --muted: #ececee;
+  --muted-foreground: #5b5b64;
+  --accent: #ececee;
+  --accent-foreground: #0f0f11;
+  --destructive: #c81e1e;
+  --border: #e2e2e6;
+  --input: #e2e2e6;
+
+  /* Gasto subiu = ruim (vermelho); gasto caiu = bom (verde). */
+  --positive: #15803d;
+  --negative: #c81e1e;
+
+  /* Destaque do cartão selecionado */
+  --bank-accent: #334155;
+  --bank-accent-fg: #f8fafc;
+  --bank-accent-ink: #334155;
+  --bank-grad-a: #64748b;
+  --bank-grad-b: #334155;
+
+  /* Categorias do treemap: a 1ª segue o cartão; as outras são fixas. */
+  --cat-1: #2563eb;
+  --cat-1-ink: #ffffff;
+  --cat-2: #2dd4bf;
+  --cat-2-ink: #04201c;
+  --cat-3: #fbbf24;
+  --cat-3-ink: #1f1500;
+  --cat-4: #e11d48;
+  --cat-4-ink: #ffffff;
+  --cat-5: #a3e635;
+  --cat-5-ink: #10200a;
+  --cat-6: #475569;
+  --cat-6-ink: #ffffff;
+
+  /* Identidade dos bancos nas ondas do card "Nubank × Inter" (não mudam com o cartão). */
+  --wave-nubank-a: #a24be0;
+  --wave-nubank-b: #820ad1;
+  --wave-inter-a: #d95f00;
+  --wave-inter-b: #b54b00;
+
+  /* Em uso nos componentes (shadcn) */
+  --primary: var(--bank-accent);
+  --primary-foreground: var(--bank-accent-fg);
+  --ring: var(--bank-accent-ink);
+}
+
+/* ---------- Base: escuro ---------- */
+.dark {
+  --background: #0b0b0d;
+  --foreground: #f4f4f5;
+  --card: #141416;
+  --card-foreground: #f4f4f5;
+  --popover: #1a1a1d;
+  --popover-foreground: #f4f4f5;
+  --secondary: #1f1f23;
+  --secondary-foreground: #f4f4f5;
+  --muted: #1c1c1f;
+  --muted-foreground: #a1a1aa;
+  --accent: #1f1f23;
+  --accent-foreground: #f4f4f5;
+  --destructive: #f87171;
+  --border: #26262a;
+  --input: #2f2f34;
+
+  --positive: #4ade80;
+  --negative: #f87171;
+
+  --bank-accent: #e2e8f0;
+  --bank-accent-fg: #0f172a;
+  --bank-accent-ink: #cbd5e1;
+  --bank-grad-a: #94a3b8;
+  --bank-grad-b: #e2e8f0;
+
+  --cat-1: #60a5fa;
+  --cat-1-ink: #06142e;
+
+  --wave-nubank-a: #c99bff;
+  --wave-nubank-b: #9b3fe6;
+  --wave-inter-a: #ffb366;
+  --wave-inter-b: #ff7a00;
+}
+
+/* ---------- Nubank (roxo) ---------- */
+:root[data-bank="nubank"] {
+  --bank-accent: #820ad1;
+  --bank-accent-fg: #ffffff;
+  --bank-accent-ink: #820ad1;
+  --bank-grad-a: #a24be0;
+  --bank-grad-b: #820ad1;
+  --cat-1: #820ad1;
+  --cat-1-ink: #ffffff;
+}
+.dark[data-bank="nubank"] {
+  --bank-accent: #9b3fe6;
+  --bank-accent-fg: #ffffff;
+  --bank-accent-ink: #be8bff;
+  --bank-grad-a: #c99bff;
+  --bank-grad-b: #9b3fe6;
+  --cat-1: #9b3fe6;
+  --cat-1-ink: #ffffff;
+}
+
+/* ---------- Inter (laranja) ---------- */
+:root[data-bank="inter"] {
+  --bank-accent: #ff7a00;
+  --bank-accent-fg: #1a0d00;
+  --bank-accent-ink: #b54b00;
+  --bank-grad-a: #d95f00;
+  --bank-grad-b: #b54b00;
+  --cat-1: #ff7a00;
+  --cat-1-ink: #1a0d00;
+}
+.dark[data-bank="inter"] {
+  --bank-accent: #ff7a00;
+  --bank-accent-fg: #1a0d00;
+  --bank-accent-ink: #ff9a3d;
+  --bank-grad-a: #ffb366;
+  --bank-grad-b: #ff7a00;
+  --cat-1: #ff7a00;
+  --cat-1-ink: #1a0d00;
+}
+
+/* Tailwind: expõe os tokens como utilitários (bg-card, text-positive, ...). */
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-bank-accent: var(--bank-accent);
+  --color-bank-accent-fg: var(--bank-accent-fg);
+  --color-bank-ink: var(--bank-accent-ink);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    color-scheme: light;
+    /* Troca de cartão: a cor de destaque desliza em vez de pular. */
+    transition:
+      --bank-accent 0.45s ease,
+      --bank-accent-fg 0.45s ease,
+      --bank-accent-ink 0.45s ease,
+      --bank-grad-a 0.45s ease,
+      --bank-grad-b 0.45s ease,
+      --cat-1 0.45s ease,
+      --cat-1-ink 0.45s ease;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--background);
+    /* Pontilhado sutil, na linguagem do bento de referência. */
+    background-image: radial-gradient(circle at 1px 1px, var(--border) 1px, transparent 0);
+    background-size: 22px 22px;
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      transition: none;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* ---------- Selo "by vasnev.art" (crédito do componente de origem) ---------- */
+.vb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 34px;
+  padding: 0 12px 0 11px;
+  border-radius: 17px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  text-decoration: none;
+  font: 500 13px/1 var(--font-sans);
+  letter-spacing: -0.02em;
+  transition:
+    border-color 0.25s,
+    transform 0.25s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.vb-badge:hover {
+  border-color: color-mix(in oklab, var(--bank-accent-ink) 45%, transparent);
+}
+.vb-badge:active {
+  transform: scale(0.97);
+}
+.vb-mark {
+  display: grid;
+  grid-template-columns: repeat(5, 3px);
+  grid-template-rows: repeat(3, 3px);
+  gap: 2px;
+}
+.vb-mark i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+  opacity: 0.4;
+  transition: background 0.3s;
+}
+.vb-mark i.on {
+  background: var(--bank-accent-ink);
+  opacity: 1;
+}
+.vb-badge:hover .vb-mark i.on {
+  animation: vb-wave 0.9s cubic-bezier(0.3, 1.4, 0.4, 1) calc(var(--x) * 60ms) 1;
+}
+@keyframes vb-wave {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-2px) scale(1.35);
+  }
+}
+.vb-by {
+  color: var(--muted-foreground);
+}
+.vb-arr {
+  height: 12px;
+  width: 0;
+  margin-left: -9px;
+  opacity: 0;
+  color: var(--muted-foreground);
+  transform: translate(-4px, 4px);
+  transition:
+    width 0.3s cubic-bezier(0.2, 0.9, 0.25, 1),
+    opacity 0.25s,
+    transform 0.3s cubic-bezier(0.2, 0.9, 0.25, 1),
+    margin 0.3s;
+}
+.vb-badge:hover .vb-arr,
+.vb-badge:focus-visible .vb-arr {
+  width: 12px;
+  margin-left: 0;
+  opacity: 1;
+  transform: none;
+  color: var(--foreground);
+}

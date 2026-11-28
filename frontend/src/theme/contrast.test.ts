@@ -1,0 +1,104 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+/**
+ * Lê src/index.css e confere o contraste (WCAG 2.x) de cada par de cores em
+ * todas as combinações claro/escuro × cartão. Só enxerga valores em hex.
+ */
+
+const css = readFileSync(path.resolve(import.meta.dirname, '../index.css'), 'utf8')
+
+type Vars = Record<string, string>
+
+function blocks(): Map<string, Vars> {
+  const map = new Map<string, Vars>()
+  // Só blocos de tema (:root / .dark); ignora @theme, @layer, @property etc.
+  for (const match of css.matchAll(/(^|\n)((?::root|\.dark)[^{}]*)\{([^}]*)\}/g)) {
+    const vars: Vars = {}
+    for (const decl of match[3].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) vars[decl[1]] = decl[2].trim()
+    map.set(match[2].trim(), vars)
+  }
+  return map
+}
+
+const all = blocks()
+const BANKS = ['all', 'nubank', 'inter'] as const
+const MODES = ['light', 'dark'] as const
+
+function theme(mode: (typeof MODES)[number], bank: (typeof BANKS)[number]): Vars {
+  const layers = [all.get(':root')!]
+  if (mode === 'dark') layers.push(all.get('.dark')!)
+  if (bank !== 'all') {
+    layers.push(all.get(`:root[data-bank="${bank}"]`)!)
+    if (mode === 'dark') layers.push(all.get(`.dark[data-bank="${bank}"]`)!)
+  }
+  return Object.assign({}, ...layers)
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+const TEXT = 4.5
+const GRAPHIC = 3
+
+describe('blocos de tema', () => {
+  it('cada cartão tem bloco claro e escuro com as mesmas chaves', () => {
+    for (const bank of ['nubank', 'inter']) {
+      const light = Object.keys(all.get(`:root[data-bank="${bank}"]`) ?? {}).sort()
+      const dark = Object.keys(all.get(`.dark[data-bank="${bank}"]`) ?? {}).sort()
+      expect(light.length).toBeGreaterThan(0)
+      expect(dark).toEqual(light)
+    }
+  })
+})
+
+for (const mode of MODES) {
+  for (const bank of BANKS) {
+    describe(`contraste: ${mode} / ${bank}`, () => {
+      const t = theme(mode, bank)
+      const pairs: [string, string, string, number][] = [
+        ['texto sobre fundo', 'foreground', 'background', TEXT],
+        ['texto sobre card', 'card-foreground', 'card', TEXT],
+        ['texto secundário sobre card', 'muted-foreground', 'card', TEXT],
+        ['texto secundário sobre fundo', 'muted-foreground', 'background', TEXT],
+        ['texto secundário sobre muted', 'muted-foreground', 'muted', TEXT],
+        ['texto sobre popover', 'popover-foreground', 'popover', TEXT],
+        ['texto sobre o destaque', 'bank-accent-fg', 'bank-accent', TEXT],
+        ['destaque (texto) sobre card', 'bank-accent-ink', 'card', TEXT],
+        ['destaque (texto) sobre fundo', 'bank-accent-ink', 'background', TEXT],
+        ['gasto subiu sobre card', 'negative', 'card', TEXT],
+        ['gasto caiu sobre card', 'positive', 'card', TEXT],
+        ['gradiente A sobre card', 'bank-grad-a', 'card', GRAPHIC],
+        ['gradiente B sobre card', 'bank-grad-b', 'card', GRAPHIC],
+        ['onda Nubank A sobre card', 'wave-nubank-a', 'card', GRAPHIC],
+        ['onda Nubank B sobre card', 'wave-nubank-b', 'card', GRAPHIC],
+        ['onda Inter A sobre card', 'wave-inter-a', 'card', GRAPHIC],
+        ['onda Inter B sobre card', 'wave-inter-b', 'card', GRAPHIC],
+        ...[1, 2, 3, 4, 5, 6].map((n): [string, string, string, number] => [
+          `categoria ${n}: texto sobre o bloco`,
+          `cat-${n}-ink`,
+          `cat-${n}`,
+          TEXT,
+        ]),
+      ]
+      for (const [label, fg, bg, min] of pairs) {
+        it(`${label} (>= ${min}:1)`, () => {
+          expect(t[`--${fg}`], `--${fg} ausente`).toMatch(/^#[0-9a-f]{6}$/i)
+          expect(t[`--${bg}`], `--${bg} ausente`).toMatch(/^#[0-9a-f]{6}$/i)
+          expect(contrast(t[`--${fg}`], t[`--${bg}`])).toBeGreaterThanOrEqual(min)
+        })
+      }
+    })
+  }
+}
