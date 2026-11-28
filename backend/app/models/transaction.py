@@ -1,0 +1,63 @@
+import uuid
+from datetime import UTC, datetime
+from datetime import date as Date_  # noqa: N812  (evita conflito com o campo `date` da classe)
+from decimal import Decimal
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    UniqueConstraint,
+    Uuid,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.database import Base
+from app.models.import_log import ImportLog
+
+
+class Transaction(Base):
+    """Lançamento. Convenção de sinal: amount < 0 é saída (debit), amount > 0 é entrada (credit)."""
+
+    __tablename__ = "transactions"
+    __table_args__ = (
+        UniqueConstraint("account_id", "dedup_hash", name="uq_transactions_account_dedup"),
+        CheckConstraint("type IN ('debit', 'credit')", name="ck_transactions_type"),
+        CheckConstraint("source IN ('csv', 'manual')", name="ck_transactions_source"),
+        CheckConstraint(
+            "(type = 'debit' AND amount < 0) OR (type = 'credit' AND amount > 0)",
+            name="ck_transactions_sign",
+        ),
+        Index("ix_transactions_account_date", "account_id", "date"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id"))
+    category_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("categories.id"), default=None)
+    description: Mapped[str] = mapped_column(String(500))
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    # `date` = data do lançamento/compra; `effective_date` = data de caixa
+    # (conta corrente: igual a `date`; cartão: vencimento da fatura). O serviço preenche as duas.
+    date: Mapped[Date_] = mapped_column(Date)
+    effective_date: Mapped[Date_] = mapped_column(Date, index=True)
+    type: Mapped[str] = mapped_column(String(10))
+    source: Mapped[str] = mapped_column(String(10))
+    raw_data: Mapped[dict | None] = mapped_column(JSON, default=None)  # linha original do arquivo
+    import_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("import_logs.id"), default=None)
+    transfer_pair_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True, default=None)
+    installment_number: Mapped[int | None] = mapped_column(default=None)
+    total_installments: Mapped[int | None] = mapped_column(default=None)
+    installment_purchase_date: Mapped[Date_ | None] = mapped_column(Date, default=None)
+    exclude_from_reports: Mapped[bool] = mapped_column(Boolean, default=False)
+    dedup_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
+
+    import_log: Mapped[ImportLog | None] = relationship(back_populates="transactions")
