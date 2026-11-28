@@ -1,0 +1,14 @@
+# Referências
+
+Ideias deste projeto inspiradas no [Securo](https://github.com/securo-finance/securo) (AGPL-3.0). Nenhum código foi copiado: cada item abaixo foi reimplementado do zero.
+
+| Ideia | Consultado no Securo | Onde aplicamos |
+|---|---|---|
+| `effective_date` (data de caixa; no cartão, vencimento da fatura) | `backend/app/models/transaction.py`, `backend/app/services/credit_card_service.py` | `backend/app/models/transaction.py` (campo; o cálculo do ciclo do cartão vem depois) |
+| `raw_data` com a linha original do arquivo | `backend/app/models/transaction.py` | `backend/app/models/transaction.py` |
+| `ImportLog` com desfazer importação | `backend/app/models/import_log.py` | `backend/app/models/import_log.py` (o "desfazer" é do passo do importer) |
+| `transfer_pair_id` para transferências internas | `backend/app/services/transfer_detection_service.py` | `backend/app/models/transaction.py` (só a coluna; detecção vem depois) |
+| Motor de regras como função pura | `backend/app/services/rule_engine.py` | a definir |
+| Testes com SQLite em memória | `backend/tests/conftest.py` | `backend/tests/conftest.py` (engine `sqlite://` + `StaticPool`, fixtures próprias e síncronas) |
+
+Diferenças deliberadas em relação ao Securo: um usuário só (sem workspace/user_id), SQLAlchemy síncrono, `effective_date` sem hook automático, `CheckConstraint` de sinal×tipo e de dias do cartão.

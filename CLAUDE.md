@@ -1,0 +1,214 @@
+# CLAUDE.md
+
+Regras e contexto deste projeto para o Claude Code. Leia antes de qualquer tarefa.
+
+## O projeto
+
+App web pessoal de finanças, rodando **localmente** primeiro e depois publicado num domínio próprio.
+
+Objetivos principais:
+
+- Importar CSVs do **Nubank** (cartão e conta) e do **Banco Inter** (conta e cartão), analisar e categorizar.
+- Dashboard de gastos por categoria, por dia e por mês, com comparação entre meses.
+- **Metas**: limites por categoria (mensais ou semanais) e metas de poupança, com progresso visível.
+- **Gastos fixos** fora da fatura (academia, plano de celular etc.), com marcação de pago.
+- **Parcelas**: projetar o que ainda vai cair nas próximas faturas.
+- **Investimentos**: Caixinhas do Nubank atreladas ao CDI, com rendimento bruto e líquido de IR.
+- No futuro, integração com a API do Claude (categorização, resumo do mês, perguntas sobre os gastos).
+
+O dono do projeto é estudante e quer aprender com o código: prefira soluções claras e bem explicadas a soluções "espertas".
+
+## Estrutura
+
+A estrutura de pastas e o README já existem. **Leia o README e a árvore real do repositório antes de criar arquivos** e siga o que já está lá. Se algo deste arquivo divergir da estrutura existente, a estrutura existente vence: pergunte antes de reorganizar pastas.
+
+Referência de organização:
+
+```
+backend/
+  app/
+    main.py
+    models/       # entidades do banco
+    schemas/      # Pydantic (entrada/saída da API)
+    importers/    # um parser por formato de CSV
+    services/     # regras de negócio: categorização, metas, parcelas, CDI
+    routers/      # endpoints FastAPI
+  tests/
+    fixtures/     # CSVs de exemplo ANONIMIZADOS
+frontend/
+  src/
+    pages/        # Dashboard, Transações, Metas, Investimentos, Importar
+    components/
+    lib/          # cliente da API, formatação
+data/             # banco SQLite e CSVs reais (fora do git)
+```
+
+## Stack
+
+**Backend:** Python 3.12+, FastAPI, SQLAlchemy 2 (síncrono, estilo Mapped[]), Alembic, pandas, Pydantic v2 para os schemas da API, pytest, ruff. Config via `pydantic-settings` (`backend/.env`).
+**Banco:** SQLite em desenvolvimento, Postgres em produção. Nunca use recursos exclusivos do SQLite.
+**Frontend:** Vite, React, TypeScript (strict), Tailwind, shadcn/ui, TanStack Query, Recharts, Vitest.
+**Gerenciador Python:** uv (se o projeto já usar outro, siga o existente).
+**Ambiente de desenvolvimento:** Windows, terminal PowerShell. Comandos e caminhos devem funcionar no Windows (use `pathlib` no Python, nada de caminhos fixos com `/`).
+
+Não adicione dependências novas sem perguntar. Se precisar de uma, explique por que e qual alternativa já existe na stack.
+
+## Comandos
+
+Ajuste esta seção quando os scripts reais forem criados.
+
+```bash
+# backend
+cd backend
+uv sync
+uv run fastapi dev app/main.py     # API em http://localhost:8000
+uv run pytest
+uv run ruff check . && uv run ruff format .
+uv run alembic upgrade head
+
+# frontend
+cd frontend
+npm install
+npm run dev                        # http://localhost:5173
+npm run test
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+**Antes de dizer que uma tarefa terminou:** rode testes, lint e checagem de tipos da parte que você mexeu, e corrija o que falhar.
+
+## Regras de dinheiro e datas (críticas)
+
+- **Nunca use `float` para dinheiro.** Python: `Decimal`. Banco: `NUMERIC(12, 2)`. API: valores como string decimal (`"144.90"`). Front: converta só para exibir.
+- Exiba sempre em pt-BR: `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })` → `R$ 1.108,96`.
+- **Convenção de sinal:** no banco, `valor < 0` é saída e `valor > 0` é entrada. Cada importer normaliza para essa convenção (no CSV do cartão Nubank, compra vem positiva e deve virar negativa).
+- Datas como `date` (sem hora) para lançamentos; fuso `America/Sao_Paulo` quando houver hora.
+- Data da compra ≠ data em que o dinheiro sai. Toda transação tem `date` (data do lançamento) e `effective_date` (data de caixa). Em conta corrente as duas são iguais; no cartão, `effective_date` é o **vencimento da fatura** a que a compra pertence. Relatórios de fluxo de caixa usam `effective_date`.
+
+## Modelo de dados (núcleo)
+
+Convenções: chave primária **UUID** (`sqlalchemy.Uuid`, funciona em SQLite e Postgres); valores em `Numeric(12, 2)`; Alembic com `render_as_batch=True` (SQLite não faz ALTER completo); SQLite com `PRAGMA foreign_keys=ON`; `effective_date` é preenchida explicitamente pelo serviço (sem hook automático); checagens de integridade (tipo, sinal×tipo, dias do cartão) ficam como `CheckConstraint` no banco.
+
+**Transaction**, além de conta, categoria, descrição, valor e datas:
+
+- `type`: `debit` ou `credit`; `source`: `csv`, `manual` (e futuramente outros).
+- `raw_data` (JSON): a linha original do arquivo, para depurar e reprocessar parsers.
+- `import_id` → **ImportLog**: cada importação é registrada (arquivo, formato, conta, data, quantidade) e pode ser **desfeita inteira**.
+- `transfer_pair_id`: liga as duas pontas de uma transferência entre contas do usuário.
+- Parcelas: `installment_number`, `total_installments`, `installment_purchase_date`.
+- `exclude_from_reports`: lançamento fica salvo mas fora de dashboard e metas.
+- `dedup_hash`: único por conta.
+
+**Account** de cartão guarda `closing_day` e `due_day`, usados para calcular o ciclo da fatura e o `effective_date`.
+
+**Category**, **Rule**, **Goal**, **FixedExpense**, **Investment** e **Contribution** completam o modelo nas fases seguintes.
+
+## Importação de CSV
+
+Fluxo: **upload → detectar formato → parser → normalizar → deduplicar → categorizar → prévia → confirmar**. Nada é salvo antes da confirmação do usuário.
+
+- Um arquivo por formato em `importers/`, todos devolvendo a mesma estrutura normalizada.
+- Detecção pelo cabeçalho/conteúdo, nunca pelo nome do arquivo. Formato desconhecido → erro claro, não chute.
+- **Nubank cartão:** cabeçalho `date,title,amount`; datas `YYYY-MM-DD`; valores com **vírgula decimal entre aspas** (`"7,97"`) e às vezes com espaço após o sinal (`"- 821,85"`). Não faça `split(',')` ingênuo: use um parser de CSV de verdade.
+- **Banco Inter:** formato ainda não confirmado. **Não invente o layout.** Peça um CSV de exemplo ao usuário e crie a fixture anonimizada a partir dele.
+- **Deduplicação:** hash de (conta, data, descrição normalizada, valor, ordem de ocorrência no mesmo dia). Reimportar o mesmo arquivo não pode duplicar nada.
+- **Não são gastos:**
+  - pagamento de fatura (ex.: `Pagamento recebido` no Nubank);
+  - transferências entre contas do próprio usuário (ex.: Inter → Nubank). Marque como `transferencia_interna`.
+- **Parcelas:** títulos como `Loja - Parcela 3/4` geram registro de parcela (atual, total, valor) e projeção das restantes nas faturas seguintes.
+- Toda regra nova de parser começa com um **teste usando fixture** (TDD).
+- Ao confirmar, crie o `ImportLog` e associe todas as transações a ele. Desfazer = apagar as transações daquele `import_id`.
+
+## Categorização
+
+- Regras em tabela no banco, editáveis pela interface, avaliadas em ordem de prioridade. Cada regra tem **condições** e **ações** em JSON (ex.: `{"field": "description", "op": "contains", "value": "UBER"}` → `{"set_category": "<id>"}`).
+- O **motor de regras é uma função pura** em `services/rule_engine.py`: recebe transação e regras, devolve o resultado. Sem acesso ao banco, para ser testado isoladamente.
+- Comparação de texto normalizada: maiúsculas e sem acentos.
+- Quando o usuário corrige a categoria de um lançamento na prévia, ofereça transformar a correção em regra.
+- Regras iniciais:
+  - `uber|^99` → Transporte por app
+  - `barb` → Barbearia
+  - `spotify|netflix|youtube|disney|deezer` → Assinaturas
+  - sem regra → `Outros` (e entra na fila para revisão)
+
+## Metas
+
+- Tipos: limite por categoria (semanal ou mensal), limite total do mês, meta de poupança/aporte.
+- Progresso = gasto do período ÷ limite. Estados visuais: ok (< 80%), atenção (80–100%), estourou (> 100%).
+- Guardar histórico mensal para mostrar se cada meta foi batida.
+- Os valores iniciais das metas são pessoais: ficam em `data/seed.json` (fora do git), nunca no código.
+
+## Investimentos (CDI)
+
+- Taxa CDI oficial pela API SGS do Banco Central: série **12** (CDI diário, % a.d.) e **4389** (CDI anualizado, base 252). Faça cache local e só busque datas que faltam.
+- Rendimento da caixinha: capitalização diária em **dias úteis**, aplicando o percentual do CDI configurado (ex.: 100%).
+- IR regressivo por aporte (cada aporte tem sua própria data):
+  - até 180 dias: 22,5%
+  - 181 a 360 dias: 20%
+  - 361 a 720 dias: 17,5%
+  - acima de 720 dias: 15%
+- IOF regressivo nos resgates feitos nos primeiros 30 dias.
+- Mostre sempre bruto **e** líquido, e deixe claro que é uma estimativa.
+- Isole os cálculos em `services/` com testes cobrindo as faixas de IR.
+
+## Testes
+
+- `pytest` com banco **SQLite em memória** criado por fixture no `conftest.py`; cada teste começa com banco limpo.
+- Prefira lógica em funções puras (parsers, motor de regras, ciclo do cartão, CDI e IR) e teste-as sem banco.
+- Fixtures de CSV em `tests/fixtures/`, sempre anonimizadas.
+
+## Frontend e design
+
+- O visual deve ser **diferente do padrão genérico de dashboard**. O usuário vai trazer referências do 21st.dev e de uma skill de design: quando houver referência, siga a referência.
+- Componentes 21st.dev/shadcn vão em `components/ui/`. Ajuste tokens no tema do Tailwind, nada de cores soltas no meio dos componentes.
+- Suporte a tema claro e escuro desde o início.
+- Toda a interface em **português do Brasil**.
+- Gráficos com Recharts, sempre com tooltip formatado em R$ e estado vazio/carregando/erro.
+- Acessibilidade básica: labels em inputs, contraste, navegação por teclado.
+- Dados vêm da API via TanStack Query. Nenhum cálculo financeiro importante no front: ele só exibe o que o backend calculou.
+
+## Segurança e privacidade
+
+São dados financeiros reais. Trate como sensível.
+
+- `data/`, `*.csv` (exceto `tests/fixtures/`), `*.db`, `.env` e `data/seed.json` no `.gitignore` desde o primeiro commit.
+- Fixtures de teste sempre **anonimizadas**: troque nomes de estabelecimentos e valores.
+- Não registre em log descrições ou valores de transações.
+- A chave da API do Claude (`ANTHROPIC_API_KEY`) e o modelo (`ANTHROPIC_MODEL`) ficam no `.env` do backend. **Nunca** no frontend.
+- **Antes de qualquer deploy:** autenticação, HTTPS, CORS restrito e backup do banco.
+
+## Integração com Claude (fase futura)
+
+- SDK oficial da Anthropic em Python, chamado só pelo backend.
+- Usos previstos: categorizar lançamentos em `Outros`, gerar resumo mensal, responder perguntas sobre os gastos via **tool use** (o modelo chama funções do backend que consultam o banco; nunca recebe o banco inteiro).
+- Envie ao modelo o mínimo de dados necessário.
+
+## Referência: Securo (só para estudo)
+
+O projeto open source **Securo** (AGPL-3.0) está em `C:\refs\securo-main`, fora deste repositório. Ele serve como **referência de arquitetura e de soluções**, não como fonte de código.
+
+- **Pode:** ler o código, os testes e a documentação para entender como um problema foi resolvido, e explicar a abordagem ao usuário.
+- **Não pode:** copiar ou adaptar trechos de código, testes, migrações, seeds ou listas de regras, nem mesmo funções pequenas. Escreva a implementação do zero, com nomes e estrutura próprios. Este projeto não é AGPL e precisa continuar livre de código do Securo.
+- Quando uma solução foi inspirada no Securo, diga isso ao usuário e registre em `docs/REFERENCIAS.md` (ideia, arquivo do Securo consultado, onde foi aplicada).
+
+## Licença
+
+- O código deste projeto é original e a licença escolhida é **MIT** (arquivo `LICENSE` na raiz). Não troque sem confirmação do dono.
+- O README deve ter uma seção **Agradecimentos** citando o Securo como inspiração de arquitetura, com link para o repositório original.
+
+## Como trabalhar neste repositório
+
+- Para mudanças grandes, **apresente um plano curto antes** de editar.
+- Mudanças pequenas e focadas. Um assunto por commit, mensagens no padrão Conventional Commits (`feat:`, `fix:`, `test:`, `refactor:`, `docs:`).
+- Código (variáveis, funções, classes) em **inglês**; textos de interface e mensagens ao usuário em **pt-BR**. Se o código existente já usa outro padrão, siga o existente.
+- Ao terminar uma tarefa, explique em poucas linhas o que mudou e por quê (o dono está aprendendo).
+- Quando tomar uma decisão de arquitetura nova, atualize este arquivo.
+- Em dúvida sobre formato de banco, regra financeira ou layout: pergunte em vez de supor.
+
+## Documentação do projeto
+
+Este arquivo guarda só regras e especificações. O resto fica em `docs/`:
+
+- `docs/ROADMAP.md`: fases, tarefas e o que já foi feito. Consulte antes de começar uma tarefa e marque o que concluir.
+- `docs/REFERENCIAS.md`: ideias inspiradas no Securo e onde foram aplicadas.
