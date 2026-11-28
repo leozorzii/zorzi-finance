@@ -5,7 +5,7 @@
 - [x] 1. Setup do backend: FastAPI, ruff, pytest com SQLite em memória, config via `.env`
 - [x] 2. Modelos Account, Transaction, Category, Rule, ImportLog + 1ª migração Alembic
 - [x] 3. Importer Nubank cartão (TDD com fixture anonimizada), detecção de formato, dedup, parcelas
-- [ ] 4. Cálculo do ciclo do cartão (`effective_date`) como função pura
+- [x] 4. Cálculo do ciclo do cartão (`effective_date`) como função pura
 - [ ] 5. Motor de regras (`services/rule_engine.py`) + categorias/regras iniciais
 - [ ] 6. Endpoints: importar (prévia + confirmar), listar transações, desfazer importação
 - [ ] 7. Frontend: página Importar e lista de Transações
