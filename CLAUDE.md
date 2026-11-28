@@ -120,6 +120,9 @@ Fluxo: **upload → detectar formato → parser → normalizar → deduplicar �
   - aplicação e resgate em caixinha/investimento (ex.: "Aplicação RDB", "Resgate RDB"): marcar como movimento de investimento, fora de gastos e metas; na Fase 4 alimentam a parte de CDI.
 - **Extrato de conta** (Nubank/Inter) tem entradas e saídas (salário, Pix recebido, reembolsos), seguindo a mesma convenção de sinal: saída `< 0`, entrada `> 0`. Entrada não é "gasto negativo": relatórios de gastos só somam saídas que não estejam excluídas.
 - **Parcelas:** títulos como `Loja - Parcela 3/4` geram registro de parcela (atual, total, valor) e projeção das restantes nas faturas seguintes.
+- **API de importação** (sem estado no servidor): `POST /imports/preview` (arquivo + conta; não grava nada) e `POST /imports` (reenvia o mesmo arquivo + `category_overrides` com as correções feitas na prévia). Tudo ou nada; linhas já existentes são puladas. `DELETE /imports/{id}` desfaz o lote. O formato do arquivo precisa combinar com o tipo da conta (cartão × conta corrente).
+- **Ciclo do cartão** (`services/card_cycle.py`): compra feita no dia do fechamento já entra na próxima fatura; vence no primeiro `due_day` depois do fechamento; dias 29–31 viram o último dia do mês. Se o banco usar outra convenção, ajuste só esse arquivo.
+- Categorias e regras iniciais vêm de `app/seed.py`, aplicado de forma idempotente na inicialização da API (e nos testes, explicitamente). Lançamento sem regra vai para `Outros` com `needs_review`; pagamento de fatura fica sem categoria e com `exclude_from_reports`.
 - Toda regra nova de parser começa com um **teste usando fixture** (TDD).
 - Ao confirmar, crie o `ImportLog` e associe todas as transações a ele. Desfazer = apagar as transações daquele `import_id`.
 
