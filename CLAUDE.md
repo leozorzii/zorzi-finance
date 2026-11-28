@@ -108,7 +108,8 @@ Convenções: chave primária **UUID** (`sqlalchemy.Uuid`, funciona em SQLite e 
 
 Fluxo: **upload → detectar formato → parser → normalizar → deduplicar → categorizar → prévia → confirmar**. Nada é salvo antes da confirmação do usuário.
 
-- Um arquivo por formato em `importers/`, todos devolvendo a mesma estrutura normalizada.
+- Um arquivo por formato em `importers/`, todos devolvendo a mesma estrutura normalizada (`ParsedTransaction` em `importers/base.py`). Parsers são funções puras sobre texto, usando o módulo `csv` da biblioteca padrão (pandas não é necessário para importar). Erros de arquivo (`ImportFileError`) têm mensagem em pt-BR com número da linha, nunca com descrição ou valor. `importers/detect.py` escolhe o parser pelo cabeçalho.
+- Fixture `tests/fixtures/nubank_card_sample.csv` mantém as marcas públicas usadas pelas regras iniciais (Uber, 99, Spotify); todo o resto, valores e datas são fictícios.
 - Detecção pelo cabeçalho/conteúdo, nunca pelo nome do arquivo. Formato desconhecido → erro claro, não chute.
 - **Nubank cartão:** cabeçalho `date,title,amount`; datas `YYYY-MM-DD`; valores com **vírgula decimal entre aspas** (`"7,97"`) e às vezes com espaço após o sinal (`"- 821,85"`). Não faça `split(',')` ingênuo: use um parser de CSV de verdade.
 - **Banco Inter:** formato ainda não confirmado. **Não invente o layout.** Peça um CSV de exemplo ao usuário e crie a fixture anonimizada a partir dele.
