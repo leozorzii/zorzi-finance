@@ -14,6 +14,8 @@ class Settings(BaseSettings):
 
     database_url: str = f"sqlite:///{DEFAULT_DB_PATH.as_posix()}"
     debug: bool = False
+    # Origens autorizadas a chamar a API (CORS). Em produção, só o domínio do front.
+    cors_origins: list[str] = ["http://localhost:5173"]
 
 
 settings = Settings()

@@ -7,7 +7,7 @@
 - [x] 3. Importer Nubank cartão (TDD com fixture anonimizada), detecção de formato, dedup, parcelas
 - [x] 4. Cálculo do ciclo do cartão (`effective_date`) como função pura
 - [x] 5. Motor de regras (`services/rule_engine.py`) + categorias/regras iniciais
-- [ ] 6. Endpoints: importar (prévia + confirmar), listar transações, desfazer importação
+- [x] 6. Endpoints: importar (prévia + confirmar), listar transações, desfazer importação
 - [ ] 7. Frontend: página Importar e lista de Transações
 - [ ] Importador do extrato da conta Nubank (Pix, débito, entradas), com testes a partir de fixture anonimizada do CSV real (vou fornecer um exemplo)
 - [ ] Pagamento de fatura no extrato vira transferência interna ligada ao cartão (transfer_pair_id), nunca gasto

@@ -37,6 +37,6 @@ def session(engine: Engine) -> Iterator[Session]:
 @pytest.fixture
 def client(session: Session) -> Iterator[TestClient]:
     app.dependency_overrides[get_session] = lambda: session
-    with TestClient(app) as client:
-        yield client
+    # Sem `with`: não dispara o lifespan, que mexeria no banco real em vez do banco de teste.
+    yield TestClient(app)
     app.dependency_overrides.clear()

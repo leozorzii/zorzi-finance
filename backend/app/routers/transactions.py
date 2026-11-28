@@ -1,0 +1,59 @@
+import uuid
+from datetime import date
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.database import get_session
+from app.models import Category, Transaction
+from app.schemas.transaction import TransactionCategoryUpdate, TransactionList, TransactionRead
+
+router = APIRouter(prefix="/transactions", tags=["transactions"])
+
+
+@router.get("", response_model=TransactionList)
+def list_transactions(
+    account_id: uuid.UUID | None = None,
+    category_id: uuid.UUID | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    session: Session = Depends(get_session),
+) -> TransactionList:
+    filters = []
+    if account_id:
+        filters.append(Transaction.account_id == account_id)
+    if category_id:
+        filters.append(Transaction.category_id == category_id)
+    if date_from:
+        filters.append(Transaction.date >= date_from)
+    if date_to:
+        filters.append(Transaction.date <= date_to)
+
+    total = session.scalar(select(func.count()).select_from(Transaction).where(*filters))
+    items = session.scalars(
+        select(Transaction)
+        .where(*filters)
+        .order_by(Transaction.date.desc(), Transaction.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return TransactionList(items=[TransactionRead.model_validate(t) for t in items], total=total)
+
+
+@router.patch("/{transaction_id}/category", response_model=TransactionRead)
+def update_category(
+    transaction_id: uuid.UUID,
+    data: TransactionCategoryUpdate,
+    session: Session = Depends(get_session),
+) -> Transaction:
+    transaction = session.get(Transaction, transaction_id)
+    if transaction is None:
+        raise HTTPException(status_code=404, detail="Lançamento não encontrado.")
+    if data.category_id is not None and session.get(Category, data.category_id) is None:
+        raise HTTPException(status_code=422, detail="Categoria inexistente.")
+    transaction.category_id = data.category_id
+    session.commit()
+    return transaction
