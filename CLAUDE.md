@@ -117,6 +117,8 @@ Fluxo: **upload → detectar formato → parser → normalizar → deduplicar �
 - **Não são gastos:**
   - pagamento de fatura (ex.: `Pagamento recebido` no Nubank);
   - transferências entre contas do próprio usuário (ex.: Inter → Nubank). Marque como `transferencia_interna`.
+  - aplicação e resgate em caixinha/investimento (ex.: "Aplicação RDB", "Resgate RDB"): marcar como movimento de investimento, fora de gastos e metas; na Fase 4 alimentam a parte de CDI.
+- **Extrato de conta** (Nubank/Inter) tem entradas e saídas (salário, Pix recebido, reembolsos), seguindo a mesma convenção de sinal: saída `< 0`, entrada `> 0`. Entrada não é "gasto negativo": relatórios de gastos só somam saídas que não estejam excluídas.
 - **Parcelas:** títulos como `Loja - Parcela 3/4` geram registro de parcela (atual, total, valor) e projeção das restantes nas faturas seguintes.
 - Toda regra nova de parser começa com um **teste usando fixture** (TDD).
 - Ao confirmar, crie o `ImportLog` e associe todas as transações a ele. Desfazer = apagar as transações daquele `import_id`.

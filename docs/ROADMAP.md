@@ -9,9 +9,16 @@
 - [ ] 5. Motor de regras (`services/rule_engine.py`) + categorias/regras iniciais
 - [ ] 6. Endpoints: importar (prévia + confirmar), listar transações, desfazer importação
 - [ ] 7. Frontend: página Importar e lista de Transações
+- [ ] Importador do extrato da conta Nubank (Pix, débito, entradas), com testes a partir de fixture anonimizada do CSV real (vou fornecer um exemplo)
+- [ ] Pagamento de fatura no extrato vira transferência interna ligada ao cartão (transfer_pair_id), nunca gasto
 
 ## Fase 2: dashboard e metas
+
 ## Fase 3: importers do Inter, gastos fixos, parcelas futuras, transferências internas
+
+- [ ] Importação de planilhas .xlsx (pandas + openpyxl), com mapeamento de colunas na prévia
+- [ ] Regras de categorização por nome do destinatário do Pix
+
 ## Fase 4: investimentos com CDI, IR e projeção de reserva
 ## Fase 5: integração com Claude
 ## Fase 6: deploy (Docker, Postgres, autenticação, domínio)
