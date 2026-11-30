@@ -98,11 +98,14 @@ Convenções: chave primária **UUID** (`sqlalchemy.Uuid`, funciona em SQLite e 
 - `transfer_pair_id`: liga as duas pontas de uma transferência entre contas do usuário.
 - Parcelas: `installment_number`, `total_installments`, `installment_purchase_date`.
 - `exclude_from_reports`: lançamento fica salvo mas fora de dashboard e metas.
-- `dedup_hash`: único por conta.
+- `dedup_hash`: único por conta. Se o arquivo traz um identificador por lançamento, ele vai em `external_id` e é a base do hash (conta + `external_id`); senão vale conta + data + descrição normalizada + valor + ordem de ocorrência.
+- **Dado original é intocável:** `description` guarda exatamente o que o banco mandou (vazia se vier vazia) e `bank_type` guarda o tipo do lançamento segundo o banco (ex.: "Compra no débito", "Pagamento de fatura"). A UI mostra `bank_type` quando `description` está vazia. `note` é a anotação do usuário, editável (`PATCH /transactions/{id}/note`), separada do original.
 
 **Account** de cartão guarda `closing_day` e `due_day`, usados para calcular o ciclo da fatura e o `effective_date`.
 
-**Category**, **Rule**, **Goal**, **FixedExpense**, **Investment** e **Contribution** completam o modelo nas fases seguintes.
+**Category** tem `kind`: `expense`, `income`, `transfer`, `investment` ou `pending`. Lançamentos em categoria `transfer`, `investment` ou `pending` ficam **automaticamente** fora dos relatórios (`exclude_from_reports`), na importação e ao trocar a categoria (`PATCH /transactions/{id}/category` recalcula). Categorias padrão: Transferência interna, Repasse (transfer), Investimento, A confirmar (pending), Renda (income), Delivery e as demais de gasto.
+
+**Rule**,  **Goal**, **FixedExpense**, **Investment** e **Contribution** completam o modelo nas fases seguintes.
 
 ## Importação de CSV
 
@@ -113,16 +116,17 @@ Fluxo: **upload → detectar formato → parser → normalizar → deduplicar �
 - Detecção pelo cabeçalho/conteúdo, nunca pelo nome do arquivo. Formato desconhecido → erro claro, não chute.
 - **Nubank cartão:** cabeçalho `date,title,amount`; datas `YYYY-MM-DD`; valores com **vírgula decimal entre aspas** (`"7,97"`) e às vezes com espaço após o sinal (`"- 821,85"`). Não faça `split(',')` ingênuo: use um parser de CSV de verdade.
 - **Banco Inter:** formato ainda não confirmado. **Não invente o layout.** Peça um CSV de exemplo ao usuário e crie a fixture anonimizada a partir dele.
-- **Deduplicação:** hash de (conta, data, descrição normalizada, valor, ordem de ocorrência no mesmo dia). Reimportar o mesmo arquivo não pode duplicar nada.
+- **Deduplicação:** com `external_id` (extrato da conta Nubank), hash de (conta, `external_id`), então reimportar períodos que se sobrepõem não duplica; sem ele, hash de (conta, data, descrição normalizada, valor, ordem de ocorrência no mesmo dia). Reimportar o mesmo arquivo não pode duplicar nada.
 - **Não são gastos:**
   - pagamento de fatura (ex.: `Pagamento recebido` no Nubank);
   - transferências entre contas do próprio usuário (ex.: Inter → Nubank). Marque como `transferencia_interna`.
   - aplicação e resgate em caixinha/investimento (ex.: "Aplicação RDB", "Resgate RDB"): marcar como movimento de investimento, fora de gastos e metas; na Fase 4 alimentam a parte de CDI.
+- **Nubank extrato da conta (CSV):** cabeçalho `Data,Valor,Identificador,Descrição`; datas `DD/MM/AAAA`; valor já com sinal e ponto decimal (`-9.00`); `Identificador` é um UUID único por lançamento (vira `external_id`); `Descrição` é `Tipo - detalhe` (ou só `Tipo`, como em `Pagamento de fatura`, `Aplicação RDB`, `Resgate RDB`). Divide-se no primeiro ` - `. Só CSV: PDF não é suportado. Fixture anonimizada: `tests/fixtures/nubank_statement_sample.csv` com o gabarito em `nubank_statement_expected.csv`.
 - **Extrato de conta** (Nubank/Inter) tem entradas e saídas (salário, Pix recebido, reembolsos), seguindo a mesma convenção de sinal: saída `< 0`, entrada `> 0`. Entrada não é "gasto negativo": relatórios de gastos só somam saídas que não estejam excluídas.
 - **Parcelas:** títulos como `Loja - Parcela 3/4` geram registro de parcela (atual, total, valor) e projeção das restantes nas faturas seguintes.
 - **API de importação** (sem estado no servidor): `POST /imports/preview` (arquivo + conta; não grava nada) e `POST /imports` (reenvia o mesmo arquivo + `category_overrides` com as correções feitas na prévia). Tudo ou nada; linhas já existentes são puladas. `DELETE /imports/{id}` desfaz o lote. O formato do arquivo precisa combinar com o tipo da conta (cartão × conta corrente).
 - **Ciclo do cartão** (`services/card_cycle.py`): compra feita no dia do fechamento já entra na próxima fatura; vence no primeiro `due_day` depois do fechamento; dias 29–31 viram o último dia do mês. Se o banco usar outra convenção, ajuste só esse arquivo.
-- Categorias e regras iniciais vêm de `app/seed.py`, aplicado de forma idempotente na inicialização da API (e nos testes, explicitamente). Lançamento sem regra vai para `Outros` com `needs_review`; pagamento de fatura fica sem categoria e com `exclude_from_reports`.
+- Categorias e regras iniciais vêm de `app/seed.py`, aplicado de forma idempotente na inicialização da API (e nos testes, explicitamente). Lançamento sem regra vai para `Outros` com `needs_review` (exceção: entrada em conta corrente sem regra vai para `Renda`); pagamento de fatura vai para `Transferência interna` e fica com `exclude_from_reports`. Pessoas conhecidas (ex.: familiares) ficam em `data/seed.json` (`{"known_people": ["NOME"]}`, fora do git) e uma regra as manda para `A confirmar` até o usuário decidir se é Renda, Repasse etc.
 - Toda regra nova de parser começa com um **teste usando fixture** (TDD).
 - Ao confirmar, crie o `ImportLog` e associe todas as transações a ele. Desfazer = apagar as transações daquele `import_id`.
 
@@ -132,8 +136,12 @@ Fluxo: **upload → detectar formato → parser → normalizar → deduplicar �
 - O **motor de regras é uma função pura** em `services/rule_engine.py`: recebe transação e regras, devolve o resultado. Sem acesso ao banco, para ser testado isoladamente.
 - Comparação de texto normalizada: maiúsculas e sem acentos.
 - Quando o usuário corrige a categoria de um lançamento na prévia, ofereça transformar a correção em regra.
-- Regras iniciais:
-  - `uber|^99` → Transporte por app
+- Condições aceitam os campos `description`, `bank_type` e `amount`; ações: `set_category` e `needs_review`. Em `regex`, escreva o padrão sem acentos (o texto comparado já é normalizado).
+- Regras iniciais (o seed realinha as padrão pelo nome a cada inicialização; para uma regra própria, crie outra):
+  - `^(APLICACAO|RESGATE) RDB` no `bank_type` → Investimento
+  - boleto cujo beneficiário é exatamente `BANCO INTER S A` → Transferência interna, com selo "Revisar" (provável fatura do cartão Inter; não casa com Pix recebido do Inter)
+  - `uber|^99 TECNOLOGIA` → Transporte por app
+  - `^99 FOOD|ifood|^IFD\*` → Delivery
   - `barb` → Barbearia
   - `spotify|netflix|youtube|disney|deezer` → Assinaturas
   - sem regra → `Outros` (e entra na fila para revisão)

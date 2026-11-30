@@ -12,8 +12,10 @@
 - [ ] Backend: filtro de transações por `effective_date` (hoje o filtro de mês usa só a data da compra)
 - [ ] Backend: endpoint de regras, para oferecer "transformar correção em regra" na prévia
 - [ ] Frontend: testar o fluxo na mão com a API real (fixture `nubank_card_sample.csv`)
-- [ ] Importador do extrato da conta Nubank (Pix, débito, entradas), com testes a partir de fixture anonimizada do CSV real (vou fornecer um exemplo)
-- [ ] Pagamento de fatura no extrato vira transferência interna ligada ao cartão (transfer_pair_id), nunca gasto
+- [x] Importador do extrato da conta Nubank em CSV (Pix, débito, entradas), com fixture anonimizada, `external_id` na deduplicação, `Category.kind`, `bank_type` e `note` (branch `feat/account-statement-importer`)
+- [ ] UI: fila "A confirmar" com ações Renda / Repasse / Reembolso, e a lista de pessoas conhecidas editável (hoje só em `data/seed.json`)
+- [ ] Abater reembolsos (Pix reembolsado) do gasto da categoria no endpoint do dashboard
+- [ ] Pagamento de fatura no extrato (hoje já é transferência interna fora dos relatórios) ligado ao cartão por `transfer_pair_id`, e o boleto ao Banco Inter ligado ao cartão Inter quando o importer do Inter existir
 
 ## Fase 2: dashboard e metas
 
