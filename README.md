@@ -1,16 +1,165 @@
+<div align="center">
+
+# Zorzi Finance
+
+**Finanças pessoais que rodam no seu computador: importe os extratos do banco, categorize e veja para onde o dinheiro vai.**
+
+![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0-D71F00?logo=sqlalchemy&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![Tailwind](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
+![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)
+
+</div>
+
+App web pessoal, feito para uma pessoa só: roda **localmente** primeiro e depois pode ser publicado
+num domínio próprio. Os dados financeiros ficam no seu banco local (SQLite) e não saem da sua máquina.
+
+> Projeto de estudo: o código prioriza clareza a "esperteza", com testes e documentação para
+> aprender com ele.
+
+## O que ele faz
+
+| | Recurso | Situação |
+|---|---|---|
+| 📥 | **Importar CSV** do Nubank (fatura do cartão e extrato da conta) com prévia, deduplicação e desfazer | ✅ pronto |
+| 🏷️ | **Categorização** por regras editáveis, com cores por categoria e correção na prévia | ✅ pronto |
+| 🔎 | **Transações** com filtros por mês, conta, categoria, texto e "fora dos relatórios", mais nota por lançamento | ✅ pronto |
+| 📊 | **Dashboard** por categoria, dia e mês, com tema por cartão (claro e escuro) | 🟡 interface com dados de exemplo |
+| 🎯 | **Metas**: limites por categoria e metas de poupança | ⏳ planejado |
+| 🧾 | **Gastos fixos** e **parcelas** futuras nas próximas faturas | ⏳ planejado |
+| 🏦 | Importar **Banco Inter** (conta e cartão) | ⏳ aguarda CSV de exemplo |
+| 📈 | **Investimentos**: Caixinhas do Nubank atreladas ao CDI, rendimento bruto e líquido de IR | ⏳ planejado |
+| 🔗 | **Open Finance** via Pluggy (Meu Pluggy) | 📝 [planejado](docs/OPEN_FINANCE.md) |
+| 🤖 | Resumo do mês e perguntas sobre os gastos com a API do Claude | ⏳ futuro |
+
+O andamento detalhado está em [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Como funciona a importação
+
+```mermaid
+flowchart LR
+    A[CSV do banco] --> B[Detectar formato<br/>pelo cabeçalho]
+    B --> C[Parser<br/>função pura]
+    C --> D[Normalizar<br/>sinal e datas]
+    D --> E[Deduplicar]
+    E --> F[Categorizar<br/>motor de regras]
+    F --> G[Prévia]
+    G -->|você confirma| H[(Banco)]
+```
+
+- **Nada é salvo antes de confirmar.** Reimportar o mesmo arquivo, ou períodos que se sobrepõem, não duplica nada.
+- **O dado do banco nunca é alterado:** a descrição original fica intacta; a tela mostra um nome legível e você pode anotar cada lançamento.
+- **Cada importação pode ser desfeita inteira.**
+- **Não são gastos:** pagamento de fatura, transferências entre as suas contas e aplicações/resgates de investimento ficam fora dos relatórios automaticamente.
+
+## Stack
+
+| Camada | Tecnologias |
+|---|---|
+| **Backend** | Python 3.12+, FastAPI, SQLAlchemy 2 (síncrono), Alembic, Pydantic v2 e pydantic-settings |
+| **Banco** | SQLite em desenvolvimento; Postgres previsto para produção (sem recursos exclusivos do SQLite) |
+| **Frontend** | Vite, React 19, TypeScript (strict), Tailwind 4, TanStack Query, React Router, componentes no estilo shadcn/ui |
+| **Testes e qualidade** | pytest (SQLite em memória), Vitest + Testing Library, ruff, oxlint, `tsc` |
+| **Gerenciadores** | [uv](https://docs.astral.sh/uv/) (Python) e npm |
+
+## Especificações importantes
+
+- **Dinheiro nunca é `float`:** `Decimal` no Python, `NUMERIC(12, 2)` no banco, string decimal na API. Exibição em pt-BR (`R$ 1.108,96`).
+- **Sinal:** saída `< 0`, entrada `> 0`, normalizado por cada importer.
+- **Duas datas:** `date` (data da compra) e `effective_date` (data de caixa; no cartão, o vencimento da fatura).
+- **Importers são funções puras** sobre texto, um por formato, com fixtures de CSV **anonimizadas** e testes escritos primeiro.
+- **Motor de regras puro** (`services/rule_engine.py`): condições e ações em JSON, comparação sem acento e sem diferença de maiúsculas. Regras padrão editadas por você não são sobrescritas.
+- **Tema por cartão** (todos, Nubank, Inter), claro e escuro, com contraste WCAG conferido por teste.
+- **Interface 100% em português do Brasil.**
+
+## Como rodar
+
+Pré-requisitos: [uv](https://docs.astral.sh/uv/), Node.js e Git. O projeto foi desenvolvido no Windows com PowerShell.
+
+```bash
+# Backend (API em http://localhost:8000)
+cd backend
+uv sync
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload --reload-dir app
+
+# Frontend (http://localhost:5173), em outro terminal
+cd frontend
+npm install
+npm run dev
+```
+
+Abra http://localhost:5173/importar, envie um CSV e confira a prévia. No desenvolvimento o Vite
+repassa `/api` para o backend, então não há CORS para configurar.
+
+### Dados pessoais (opcional)
+
+O arquivo `data/seed.json` fica **fora do git** e guarda o que é só seu, como as pessoas conhecidas
+(familiares cujo Pix o app deve mandar para "A confirmar"):
+
+```json
+{ "known_people": ["NOME COMPLETO"] }
+```
+
+### Testes e qualidade
+
+```bash
+# backend
+cd backend
+uv run pytest
+uv run ruff check . && uv run ruff format .
+
+# frontend (no PowerShell: no Git Bash o Vitest falha ao carregar)
+cd frontend
+npm run test
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+## Estrutura
+
+```
 zorzi-finance/
 ├── backend/
-│ ├── app/
-│ │ ├── main.py
-│ │ ├── models/ # Conta, Transacao, Categoria, Meta, Investimento...
-│ │ ├── importers/ # nubank_cartao.py, inter_conta.py, inter_cartao.py
-│ │ ├── services/ # categorizacao, metas, parcelas, cdi
-│ │ └── routers/ # /importar, /transacoes, /metas, /investimentos
-│ └── tests/fixtures/ # CSVs de exemplo anonimizados
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── models/        # Account, Transaction, Category, Rule, ImportLog
+│   │   ├── schemas/       # Pydantic: entrada e saída da API
+│   │   ├── importers/     # um parser por formato de CSV (+ detecção)
+│   │   ├── services/      # categorização, ciclo do cartão, deduplicação, importação
+│   │   ├── routers/       # endpoints FastAPI
+│   │   └── seed.py        # categorias e regras iniciais
+│   ├── alembic/           # migrações
+│   └── tests/fixtures/    # CSVs de exemplo anonimizados
 ├── frontend/src/
-│ ├── pages/ # Dashboard, Transacoes, Metas, Investimentos, Importar
-│ └── components/
-└── docker-compose.yml # para quando for publicar
+│   ├── pages/             # Dashboard, Transações, Importar
+│   ├── components/        # inclusive components/ui
+│   ├── lib/               # cliente da API, formatação
+│   └── theme/             # tema por cartão e testes de contraste
+├── data/                  # banco SQLite e CSVs reais (fora do git)
+└── docs/                  # ROADMAP, REFERENCIAS, OPEN_FINANCE
+```
+
+## Privacidade e segurança
+
+São dados financeiros reais, então: `data/`, `*.csv` (exceto as fixtures), `*.db` e `.env` ficam fora
+do git; as fixtures de teste são anonimizadas; descrições e valores não vão para logs. Antes de
+publicar na internet serão necessários autenticação, HTTPS, CORS restrito e backup do banco.
+
+## Documentação
+
+- [docs/ROADMAP.md](docs/ROADMAP.md): fases, tarefas e o que já foi feito
+- [docs/OPEN_FINANCE.md](docs/OPEN_FINANCE.md): planejamento da integração com a Pluggy
+- [docs/REFERENCIAS.md](docs/REFERENCIAS.md): ideias aproveitadas de projetos de referência
+- [CLAUDE.md](CLAUDE.md): regras e contexto para trabalhar no repositório com o Claude Code
+
+## Licença
+
+[MIT](LICENSE).
 
 ## Agradecimentos
 
