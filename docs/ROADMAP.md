@@ -8,7 +8,10 @@
 - [x] 4. Cálculo do ciclo do cartão (`effective_date`) como função pura
 - [x] 5. Motor de regras (`services/rule_engine.py`) + categorias/regras iniciais
 - [x] 6. Endpoints: importar (prévia + confirmar), listar transações, desfazer importação
-- [ ] 7. Frontend: página Importar e lista de Transações
+- [x] 7. Frontend: página Importar (upload, prévia com categorias editáveis, confirmar, histórico com desfazer) e lista de Transações (filtros de mês, conta e categoria) (branch `feat/import-ui`)
+- [ ] Backend: filtro de transações por `effective_date` (hoje o filtro de mês usa só a data da compra)
+- [ ] Backend: endpoint de regras, para oferecer "transformar correção em regra" na prévia
+- [ ] Frontend: testar o fluxo na mão com a API real (fixture `nubank_card_sample.csv`)
 - [ ] Importador do extrato da conta Nubank (Pix, débito, entradas), com testes a partir de fixture anonimizada do CSV real (vou fornecer um exemplo)
 - [ ] Pagamento de fatura no extrato vira transferência interna ligada ao cartão (transfer_pair_id), nunca gasto
 
