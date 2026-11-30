@@ -1,0 +1,152 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mockApi } from '@/test/fetch-mock'
+import type { ImportPreview } from '@/types/api'
+import { ImportPage } from './import-page'
+
+const accounts = [
+  { id: 'acc-1', name: 'Nubank Cartão', type: 'credit_card', closing_day: 5, due_day: 12, institution: 'nubank' },
+]
+const categories = [
+  { id: 'cat-out', name: 'Outros', color: null },
+  { id: 'cat-app', name: 'Transporte por app', color: null },
+]
+const preview: ImportPreview = {
+  format: 'nubank_card',
+  account_id: 'acc-1',
+  new_count: 1,
+  duplicate_count: 1,
+  rows: [
+    {
+      index: 0,
+      date: '2026-03-02',
+      effective_date: '2026-04-12',
+      description: 'Corrida Teste',
+      original_title: 'Corrida Teste',
+      amount: '-18.90',
+      type: 'debit',
+      installment_number: null,
+      total_installments: null,
+      is_bill_payment: false,
+      category_id: 'cat-out',
+      needs_review: true,
+      status: 'new',
+    },
+    {
+      index: 1,
+      date: '2026-03-01',
+      effective_date: '2026-04-12',
+      description: 'Loja Repetida',
+      original_title: 'Loja Repetida',
+      amount: '-5.00',
+      type: 'debit',
+      installment_number: null,
+      total_installments: null,
+      is_bill_payment: false,
+      category_id: 'cat-out',
+      needs_review: false,
+      status: 'duplicate',
+    },
+  ],
+}
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <ImportPage />
+    </QueryClientProvider>,
+  )
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('ImportPage', () => {
+  it('gera prévia, envia só as correções de categoria ao confirmar e mostra o resultado', async () => {
+    const calls = mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /imports': () => [],
+      'POST /imports/preview': () => preview,
+      'POST /imports': () => ({ import_id: 'imp-1', imported: 1, skipped_duplicates: 1 }),
+    })
+    const user = userEvent.setup()
+    renderPage()
+
+    await screen.findByRole('option', { name: 'Nubank Cartão' })
+    const file = new File(['date,title,amount\n'], 'fatura.csv', { type: 'text/csv' })
+    await user.upload(screen.getByLabelText('Arquivo CSV'), file)
+    await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
+
+    const select = await screen.findByLabelText('Categoria de Corrida Teste')
+    expect(screen.getByText('Já importada')).toBeInTheDocument()
+    expect(screen.getByText('Revisar')).toBeInTheDocument()
+    await user.selectOptions(select, 'cat-app')
+    await user.click(screen.getByRole('button', { name: 'Confirmar importação' }))
+
+    await screen.findByText(/1 lançamento\(s\) importado\(s\); 1 duplicado\(s\) pulado\(s\)/)
+    const confirm = calls.find((call) => call.method === 'POST' && call.url === '/api/imports')
+    const form = confirm?.body as FormData
+    expect(form.get('account_id')).toBe('acc-1')
+    expect(JSON.parse(String(form.get('category_overrides')))).toEqual({ '0': 'cat-app' })
+  })
+
+  it('mostra a mensagem do backend quando a prévia falha', async () => {
+    mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /imports': () => [],
+      'POST /imports/preview': () =>
+        new Response(JSON.stringify({ detail: 'Formato de arquivo não reconhecido.' }), { status: 422 }),
+    })
+    const user = userEvent.setup()
+    renderPage()
+
+    await screen.findByRole('option', { name: 'Nubank Cartão' })
+    await user.upload(screen.getByLabelText('Arquivo CSV'), new File(['x'], 'ruim.csv', { type: 'text/csv' }))
+    await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Formato de arquivo não reconhecido.')
+  })
+
+  it('desfaz uma importação do histórico após confirmação inline', async () => {
+    let logs = [
+      {
+        id: 'imp-9',
+        account_id: 'acc-1',
+        filename: 'fatura-marco.csv',
+        format: 'nubank_card',
+        transaction_count: 3,
+        total_credit: '0.00',
+        total_debit: '120.00',
+        created_at: '2026-03-10T12:00:00Z',
+      },
+    ]
+    const calls = mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /imports': () => logs,
+      'DELETE /imports/imp-9': () => {
+        logs = []
+        return { removed: 3 }
+      },
+    })
+    const user = userEvent.setup()
+    renderPage()
+
+    const item = (await screen.findByText('fatura-marco.csv')).closest('li') as HTMLElement
+    await user.click(within(item).getByRole('button', { name: 'Desfazer' }))
+    await user.click(within(item).getByRole('button', { name: 'Sim, desfazer' }))
+
+    await screen.findByText(/3 lançamento\(s\) removido\(s\)/)
+    await waitFor(() => expect(screen.getByText('Nenhuma importação ainda.')).toBeInTheDocument())
+    expect(calls.some((call) => call.method === 'DELETE' && call.url === '/api/imports/imp-9')).toBe(true)
+  })
+})
