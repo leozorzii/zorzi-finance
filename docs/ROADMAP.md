@@ -29,5 +29,21 @@
 - [ ] Regras de categorização por nome do destinatário do Pix
 
 ## Fase 4: investimentos com CDI, IR e projeção de reserva
-## Fase 5: integração com Claude
-## Fase 6: deploy (Docker, Postgres, autenticação, domínio)
+## Fase 5: Open Finance (Pluggy / Meu Pluggy)
+
+Planejamento em `docs/OPEN_FINANCE.md`. Uso pessoal: até 5 conexões, atualização a cada 24 h, sem atualização manual, autorização de 1 ano.
+
+- [ ] Spike manual (script descartável): confirmar Nubank/Inter no Meu Pluggy, `itemId` único ou por banco, `providerId` × Identificador do CSV, sinal da conta corrente, Caixinhas em `/investments`, fatura aberta
+- [ ] Decisões em aberto do documento (httpx, `PENDING`, desfazer sync, `SyncLog` × `ImportLog`)
+- [ ] Modelo: `Account.provider/external_id/item_id/card_brand/card_last4/credit_limit/available_limit`, `Transaction.status/sync_id`, migração
+- [ ] `providers/pluggy.py`: cliente (auth, paginação, 429) e conversores puros para `ParsedTransaction`, com fixtures anonimizadas (TDD)
+- [ ] Regra de uma fonte por conta e migração CSV → Pluggy com corte por data e prévia
+- [ ] Conciliação de cartão (id recriado perto do fechamento, `stale`, `createdAtFrom`)
+- [ ] `services/sync.py`, `SyncLog` com desfazer, botão "Sincronizar" e sync ao iniciar (respeitando `lastUpdatedAt`)
+- [ ] Tema por instituição e `BankCardSelector` com as contas reais
+- [ ] Faturas (`/bills`) alimentando `effective_date`, mantendo o ciclo como fallback
+- [ ] Investimentos da Pluggy conferindo o saldo da Fase 4
+- [ ] Aviso de vencimento da autorização (`consentExpiresAt`) e do client secret (180 dias)
+
+## Fase 6: integração com Claude
+## Fase 7: deploy (Docker, Postgres, autenticação, domínio)
