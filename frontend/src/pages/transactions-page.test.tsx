@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mockApi } from '@/test/fetch-mock'
+import { TransactionsPage } from './transactions-page'
+
+const accounts = [
+  { id: 'acc-1', name: 'Nubank Cartão', type: 'credit_card', closing_day: 5, due_day: 12, institution: 'nubank' },
+]
+const categories = [
+  { id: 'cat-out', name: 'Outros', color: null },
+  { id: 'cat-app', name: 'Transporte por app', color: null },
+]
+const transaction = {
+  id: 'tx-1',
+  account_id: 'acc-1',
+  category_id: 'cat-out',
+  description: 'Corrida Teste',
+  amount: '-18.90',
+  date: '2026-03-02',
+  effective_date: '2026-04-12',
+  type: 'debit',
+  installment_number: 2,
+  total_installments: 4,
+  exclude_from_reports: false,
+  import_id: 'imp-1',
+}
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <TransactionsPage />
+    </QueryClientProvider>,
+  )
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('TransactionsPage', () => {
+  it('filtra por mês, conta e categoria enviando o intervalo de datas', async () => {
+    const calls = mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({ items: [transaction], total: 1 }),
+    })
+    const user = userEvent.setup()
+    renderPage()
+
+    await screen.findByText('Corrida Teste')
+    expect(screen.getByText('2/4')).toBeInTheDocument()
+    expect(screen.getByText(/18,90/)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-02' } })
+    await user.selectOptions(screen.getByLabelText('Conta'), 'acc-1')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Categoria' }), 'cat-app')
+
+    await waitFor(() => {
+      const last = calls.filter((call) => call.url.startsWith('/api/transactions?')).at(-1)
+      expect(last?.url).toBe(
+        '/api/transactions?account_id=acc-1&category_id=cat-app&date_from=2026-02-01&date_to=2026-02-28&limit=50&offset=0',
+      )
+    })
+  })
+
+  it('mostra estado vazio quando não há lançamentos', async () => {
+    mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({ items: [], total: 0 }),
+    })
+    renderPage()
+    expect(await screen.findByText('Nenhum lançamento para esses filtros.')).toBeInTheDocument()
+  })
+
+  it('mostra erro da API com opção de tentar de novo', async () => {
+    mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => new Response(JSON.stringify({ detail: 'Falha no banco.' }), { status: 500 }),
+    })
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Falha no banco.')
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+  })
+
+  it('troca a categoria de um lançamento via PATCH', async () => {
+    const calls = mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({ items: [transaction], total: 1 }),
+      'PATCH /transactions/tx-1/category': () => ({ ...transaction, category_id: 'cat-app' }),
+    })
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.selectOptions(await screen.findByLabelText('Categoria de Corrida Teste'), 'cat-app')
+
+    await waitFor(() => {
+      const patch = calls.find((call) => call.method === 'PATCH')
+      expect(JSON.parse(String(patch?.body))).toEqual({ category_id: 'cat-app' })
+    })
+  })
+})
