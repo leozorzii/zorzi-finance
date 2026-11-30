@@ -1,8 +1,7 @@
 """Motor de regras de categorização: função pura, sem acesso ao banco.
 
 Uma regra tem `conditions` (lista; TODAS precisam bater) e `actions`: `set_category` (id da
-categoria) e, opcionalmente, `needs_review` (true = o lançamento vai para a fila de revisão).
-Campos de condição: `description`, `bank_type` (tipo informado pelo banco) e `amount`.
+categoria). Campos de condição: `description`, `bank_type` (tipo informado pelo banco) e `amount`.
 Exemplo:
     conditions = [{"field": "description", "op": "contains", "value": "UBER"}]
     actions = {"set_category": "<id da categoria>"}
@@ -47,7 +46,6 @@ class RuleSpec:
 class RuleResult:
     category_id: str | None = None
     rule_id: str | None = None
-    needs_review: bool = False
 
 
 _TEXT_OPS: dict[str, Callable[[str, str], bool]] = {
@@ -71,11 +69,7 @@ def apply_rules(item: RuleInput, rules: Sequence[RuleSpec]) -> RuleResult:
         if not rule.is_active or not rule.conditions:
             continue
         if all(_matches(item, condition) for condition in rule.conditions):
-            return RuleResult(
-                category_id=rule.actions.get("set_category"),
-                rule_id=rule.id,
-                needs_review=bool(rule.actions.get("needs_review", False)),
-            )
+            return RuleResult(category_id=rule.actions.get("set_category"), rule_id=rule.id)
     return RuleResult()
 
 

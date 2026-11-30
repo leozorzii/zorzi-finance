@@ -22,6 +22,8 @@ CARD_CSV = (FIXTURES / "nubank_card_sample.csv").read_bytes()
 KNOWN_PEOPLE = ["ROBERTO ALVES TEIXEIRA", "SILVIA RAMOS TEIXEIRA"]
 EXCLUDED_CATEGORIES = {"Transferência interna", "Investimento", "A confirmar", "Repasse"}
 
+NAMED_COLORS = {f"tag-{n}" for n in range(1, 15)} | {"neutral"}
+
 
 def expected_rows() -> list[dict[str, str]]:
     with open(FIXTURES / "nubank_statement_expected.csv", encoding="utf-8", newline="") as file:
@@ -52,7 +54,6 @@ def test_preview_classifies_every_row_like_the_gabarito(
     for row, want in zip(preview.rows, expected_rows(), strict=True):
         label = f"linha {want['index']}"
         assert names[row.category_id] == want["category"], label
-        assert row.needs_review == (want["needs_review"] == "1"), label
         assert row.status == "new"
         assert row.effective_date == row.parsed.date  # conta corrente: data de caixa = data
 
@@ -160,7 +161,6 @@ def test_card_bill_payment_also_becomes_internal_transfer(session: Session) -> N
     payment = next(r for r in preview.rows if r.parsed.is_bill_payment)
 
     assert names_by_id(session)[payment.category_id] == "Transferência interna"
-    assert payment.needs_review is False
 
 
 # --- seed -----------------------------------------------------------------------------------
@@ -177,6 +177,28 @@ def test_seed_creates_categories_with_kinds(session: Session) -> None:
     assert kinds["Renda"] == "income"
     assert kinds["Outros"] == "expense"
     assert kinds["Delivery"] == "expense"
+
+
+def test_every_default_category_has_a_color_from_the_theme_palette(session: Session) -> None:
+    seed_defaults(session)
+
+    colors = {c.name: c.color for c in session.scalars(select(Category))}
+    assert all(color in NAMED_COLORS for color in colors.values()), colors
+    # Categorias de significado diferente não dividem a cor, exceto as transferências.
+    spending = {
+        n: c for n, c in colors.items() if n not in {"Transferência interna", "Repasse", "Outros"}
+    }
+    assert len(set(spending.values())) == len(spending)
+
+
+def test_every_preview_row_has_a_named_category_and_a_readable_label(
+    session: Session, checking: Account
+) -> None:
+    preview = build_preview(session, checking, STATEMENT)
+
+    for row in preview.rows:
+        assert row.category_id is not None
+        assert row.parsed.description or row.parsed.bank_type  # sempre há como identificar
 
 
 def test_seed_is_idempotent_and_updates_default_rules(session: Session) -> None:
@@ -314,3 +336,28 @@ def test_preview_api_exposes_bank_type(client: TestClient, checking: Account) ->
     rows = response.json()["rows"]
     assert rows[0]["bank_type"] == "Compra no débito"
     assert next(r for r in rows if r["is_bill_payment"])["description"] == ""
+
+
+# --- busca --------------------------------------------------------------------------------
+
+
+def test_transactions_can_be_searched_by_text(client: TestClient, imported_id: str) -> None:
+    def search(text: str) -> list[dict]:
+        return client.get("/transactions", params={"q": text, "limit": 500}).json()["items"]
+
+    assert {t["description"] for t in search("cantina")} == {"CANTINA BLOCO 7"}
+    assert len(search("cantina")) == 8
+    assert all("99 FOOD" in t["description"] for t in search("99 food"))
+    # Acha pelo tipo do banco quando a descrição é vazia.
+    assert [t["bank_type"] for t in search("pagamento de fatura")] == ["Pagamento de fatura"]
+    assert search("nada disso existe") == []
+    assert len(search("   ")) == 78  # busca em branco não filtra
+
+
+def test_search_also_looks_at_the_user_note(client: TestClient, imported_id: str) -> None:
+    client.patch(f"/transactions/{imported_id}/note", json={"note": "aniversário da Ana"})
+
+    found = client.get("/transactions", params={"q": "aniversário"}).json()
+
+    assert [t["id"] for t in found["items"]] == [imported_id]
+    assert found["total"] == 1

@@ -1,8 +1,8 @@
 """Categorias e regras iniciais. Idempotente: pode rodar a cada inicialização.
 
 As categorias e regras padrão pertencem ao app: a cada execução o seed cria o que falta e
-realinha `kind` e as regras padrão (pelo nome) com as definições abaixo. Para uma regra própria,
-crie uma regra nova em vez de editar uma padrão.
+realinha `kind`, `color` e as regras padrão (pelo nome) com as definições abaixo. Para uma regra
+própria, crie uma regra nova em vez de editar uma padrão.
 
 Dados pessoais (pessoas conhecidas) não ficam no código: vêm de `data/seed.json`, fora do git:
     {"known_people": ["NOME DA PESSOA", ...]}
@@ -26,18 +26,25 @@ TRANSFER_CATEGORY = "Transferência interna"
 INVESTMENT_CATEGORY = "Investimento"
 PENDING_CATEGORY = "A confirmar"
 
-# (nome, kind)
+# (nome, kind, cor). A cor é o nome de um token do tema do front (`tag-1` a `tag-14`, definidos
+# em frontend/src/index.css) ou `neutral`. O front nunca recebe um hex solto.
 DEFAULT_CATEGORIES = [
-    ("Transporte por app", "expense"),
-    ("Delivery", "expense"),
-    ("Barbearia", "expense"),
-    ("Assinaturas", "expense"),
-    (FALLBACK_CATEGORY, "expense"),
-    (INCOME_CATEGORY, "income"),
-    (TRANSFER_CATEGORY, "transfer"),
-    ("Repasse", "transfer"),
-    (INVESTMENT_CATEGORY, "investment"),
-    (PENDING_CATEGORY, "pending"),
+    ("Transporte por app", "expense", "tag-1"),
+    ("Delivery", "expense", "tag-7"),
+    ("Alimentação", "expense", "tag-3"),
+    ("Saúde", "expense", "tag-4"),
+    ("Educação", "expense", "tag-12"),
+    ("Lazer", "expense", "tag-5"),
+    ("Barbearia", "expense", "tag-9"),
+    ("Assinaturas", "expense", "tag-11"),
+    ("Compras online", "expense", "tag-14"),
+    ("Pix para pessoas", "expense", "tag-13"),
+    (FALLBACK_CATEGORY, "expense", "neutral"),
+    (INCOME_CATEGORY, "income", "tag-2"),
+    (TRANSFER_CATEGORY, "transfer", "tag-8"),
+    ("Repasse", "transfer", "tag-8"),
+    (INVESTMENT_CATEGORY, "investment", "tag-6"),
+    (PENDING_CATEGORY, "pending", "tag-10"),
 ]
 
 KNOWN_PEOPLE_RULE = "Pessoas conhecidas (a confirmar)"
@@ -47,20 +54,19 @@ def _text(field: str, op: str, value: str) -> dict[str, str]:
     return {"field": field, "op": op, "value": value}
 
 
-# (nome, condições, categoria, prioridade, vai para revisão?)
+# (nome, condições, categoria, prioridade). Menor prioridade avalia primeiro.
 # Em `regex`, o padrão é escrito sem acentos: o texto comparado já foi normalizado.
-DEFAULT_RULES: list[tuple[str, list[dict[str, str]], str, int, bool]] = [
+DEFAULT_RULES: list[tuple[str, list[dict[str, str]], str, int]] = [
     (
         "Investimentos (aplicação e resgate)",
         [_text("bank_type", "regex", r"^(APLICACAO|RESGATE) RDB")],
         INVESTMENT_CATEGORY,
         6,
-        False,
     ),
     (
         # Boleto ao Banco Inter = provável pagamento da fatura do cartão Inter (transferência
         # interna). Ancorado no tipo e no nome inteiro: o Pix recebido "... - BANCO INTER (0077)"
-        # não casa. Fica com selo "Revisar" porque é uma suposição.
+        # não casa.
         "Boleto ao Banco Inter (fatura do cartão)",
         [
             _text("bank_type", "equals", "Pagamento de boleto efetuado"),
@@ -68,29 +74,75 @@ DEFAULT_RULES: list[tuple[str, list[dict[str, str]], str, int, bool]] = [
         ],
         TRANSFER_CATEGORY,
         7,
-        True,
     ),
     (
         "Apps de transporte",
         [_text("description", "regex", r"uber|^99 TECNOLOGIA")],
         "Transporte por app",
         10,
-        False,
     ),
-    (
-        "Delivery",
-        [_text("description", "regex", r"^99 FOOD|IFOOD|^IFD\*")],
-        "Delivery",
-        15,
-        False,
-    ),
-    ("Barbearia", [_text("description", "regex", "barb")], "Barbearia", 20, False),
+    ("Delivery", [_text("description", "regex", r"^99 FOOD|IFOOD|^IFD\*|RAPPI")], "Delivery", 15),
+    ("Barbearia", [_text("description", "regex", "barb")], "Barbearia", 20),
     (
         "Assinaturas",
         [_text("description", "regex", "spotify|netflix|youtube|disney|deezer")],
         "Assinaturas",
         30,
-        False,
+    ),
+    (
+        "Alimentação",
+        [
+            _text(
+                "description",
+                "regex",
+                r"CANTINA|RESTAURANTE|LANCHONETE|PADARIA|SALGAD|FOOD TRUCK|HAMBURGUER|PIZZA|"
+                r"CAFE|SORVETE|ACAI|SUPERMERCADO|MERCADO(?! PAGO)",
+            )
+        ],
+        "Alimentação",
+        40,
+    ),
+    (
+        "Saúde",
+        [
+            _text(
+                "description",
+                "regex",
+                r"FARMACIA|DROGARIA|LABORATORIO|ODONTO|DIAGNOS|CLINICA|HOSPITAL|SAUDE|"
+                r"ACADEMIA|SUPLEMENT",
+            )
+        ],
+        "Saúde",
+        45,
+    ),
+    (
+        "Educação",
+        [_text("description", "regex", r"UNIVERSIDADE|FACULDADE|ESCOLA|COLEGIO|CURSO")],
+        "Educação",
+        50,
+    ),
+    (
+        "Lazer",
+        [_text("description", "regex", r"\bBAR\b|LOUNGE|CINEMA|CLUBE|BOATE|INGRESSO")],
+        "Lazer",
+        55,
+    ),
+    (
+        "Compras online",
+        [_text("description", "regex", r"MARKETPLACE|STRIPE|EBANX|SHOPEE|AMAZON|TIKTOK")],
+        "Compras online",
+        60,
+    ),
+    (
+        # Pix enviado a uma pessoa: o banco marca com "(Transferência enviada)" ou com o CPF
+        # mascarado. Só saídas: Pix recebido de pessoa é renda.
+        "Pix para pessoas",
+        [
+            _text("description", "regex", r"\(TRANSFERENCIA ENVIADA\)|•••"),
+            {"field": "amount", "op": "lt", "value": "0"},
+        ],
+        "Pix para pessoas",
+        90,
     ),
 ]
 
@@ -113,19 +165,18 @@ def load_known_people(path: Path) -> list[str]:
 
 def seed_defaults(session: Session, known_people: Sequence[str] = ()) -> None:
     categories = {c.name: c for c in session.scalars(select(Category))}
-    for name, kind in DEFAULT_CATEGORIES:
+    for name, kind, color in DEFAULT_CATEGORIES:
         if name not in categories:
-            categories[name] = Category(name=name, kind=kind)
+            categories[name] = Category(name=name, kind=kind, color=color)
             session.add(categories[name])
         else:
             categories[name].kind = kind
+            categories[name].color = color
     session.flush()
 
     existing = {rule.name: rule for rule in session.scalars(select(Rule))}
-    for name, conditions, category_name, priority, needs_review in DEFAULT_RULES:
+    for name, conditions, category_name, priority in DEFAULT_RULES:
         actions: dict[str, Any] = {"set_category": str(categories[category_name].id)}
-        if needs_review:
-            actions["needs_review"] = True
         _upsert_rule(session, existing, name, priority, conditions, actions)
 
     _sync_known_people_rule(session, existing, categories, known_people)
@@ -170,6 +221,6 @@ def _sync_known_people_rule(
         KNOWN_PEOPLE_RULE,
         5,
         [_text("description", "regex", f"(?:{pattern})")],
-        {"set_category": str(categories[PENDING_CATEGORY].id), "needs_review": True},
+        {"set_category": str(categories[PENDING_CATEGORY].id)},
     )
     rule.is_active = True

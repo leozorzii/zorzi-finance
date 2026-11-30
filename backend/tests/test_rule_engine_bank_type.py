@@ -47,17 +47,17 @@ def test_conditions_on_type_and_description_must_all_match() -> None:
     assert apply_rules(other_boleto, [rule]).category_id is None
 
 
-def test_rule_can_ask_for_review() -> None:
+def test_amount_condition_separates_outgoing_from_incoming() -> None:
     rule = spec(
-        [{"field": "description", "op": "contains", "value": "TESTE"}],
-        {"set_category": "c", "needs_review": True},
+        [
+            {"field": "description", "op": "contains", "value": "FULANO"},
+            {"field": "amount", "op": "lt", "value": "0"},
+        ],
+        {"set_category": "pix-pessoas"},
     )
 
-    result = apply_rules(item("um teste"), [rule])
-
-    assert result.category_id == "c"
-    assert result.needs_review is True
-    assert apply_rules(item("nada"), [rule]).needs_review is False
+    assert apply_rules(RuleInput("FULANO", Decimal("-5.00")), [rule]).category_id == "pix-pessoas"
+    assert apply_rules(RuleInput("FULANO", Decimal("5.00")), [rule]).category_id is None
 
 
 def test_bank_type_defaults_to_empty_for_formats_without_it() -> None:

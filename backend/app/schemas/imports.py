@@ -19,7 +19,6 @@ class PreviewRowRead(BaseModel):
     total_installments: int | None
     is_bill_payment: bool
     category_id: uuid.UUID | None
-    needs_review: bool
     status: str  # "new" | "duplicate"
 
 

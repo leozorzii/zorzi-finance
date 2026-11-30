@@ -2,7 +2,7 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_session
@@ -24,6 +24,7 @@ def list_transactions(
     category_id: uuid.UUID | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    q: str | None = None,
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_session),
@@ -37,6 +38,16 @@ def list_transactions(
         filters.append(Transaction.date >= date_from)
     if date_to:
         filters.append(Transaction.date <= date_to)
+    if q and q.strip():
+        # Busca no texto original do banco, no tipo e na nota do usuário.
+        pattern = f"%{q.strip()}%"
+        filters.append(
+            or_(
+                Transaction.description.ilike(pattern),
+                Transaction.bank_type.ilike(pattern),
+                Transaction.note.ilike(pattern),
+            )
+        )
 
     total = session.scalar(select(func.count()).select_from(Transaction).where(*filters))
     items = session.scalars(

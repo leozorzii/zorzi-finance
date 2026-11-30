@@ -33,7 +33,6 @@ class PreviewRow:
     effective_date: date
     dedup_hash: str
     category_id: str | None
-    needs_review: bool  # nenhuma regra bateu: foi para "Outros" e precisa de revisão
     status: str  # "new" | "duplicate"
 
 
@@ -71,7 +70,7 @@ def build_preview(session: Session, account: Account, content: bytes) -> ImportP
 
     rows = []
     for index, (parsed, dedup_hash) in enumerate(zip(parsed_rows, hashes, strict=True)):
-        category_id, needs_review = _categorize(parsed, account, rules, category_ids)
+        category_id = _categorize(parsed, account, rules, category_ids)
         rows.append(
             PreviewRow(
                 index=index,
@@ -81,7 +80,6 @@ def build_preview(session: Session, account: Account, content: bytes) -> ImportP
                 ),
                 dedup_hash=dedup_hash,
                 category_id=category_id,
-                needs_review=needs_review,
                 status="duplicate" if dedup_hash in existing else "new",
             )
         )
@@ -93,20 +91,20 @@ def _categorize(
     account: Account,
     rules: list[RuleSpec],
     category_ids: dict[str, str],
-) -> tuple[str | None, bool]:
-    """Devolve (categoria, precisa de revisão) de um lançamento."""
+) -> str | None:
+    """Devolve a categoria de um lançamento. Todo lançamento sai com uma categoria nomeada."""
     if parsed.is_bill_payment:
         # Pagamento de fatura é movimento entre contas do próprio usuário: nunca é gasto.
-        return category_ids.get(TRANSFER_CATEGORY), False
+        return category_ids.get(TRANSFER_CATEGORY)
     result = apply_rules(
         RuleInput(parsed.description, parsed.amount, parsed.bank_type or ""), rules
     )
     if result.category_id is not None:
-        return result.category_id, result.needs_review
+        return result.category_id
     if account.type == "checking" and parsed.amount > 0:
         # Entrada em conta corrente sem regra (salário, Pix recebido): conta como renda.
-        return category_ids.get(INCOME_CATEGORY), False
-    return category_ids.get(FALLBACK_CATEGORY), True
+        return category_ids.get(INCOME_CATEGORY)
+    return category_ids.get(FALLBACK_CATEGORY)
 
 
 def confirm_import(
