@@ -14,15 +14,16 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.importers.base import ImportFileError, ParsedTransaction
-from app.importers.detect import NUBANK_CARD, parse_file
+from app.importers.detect import NUBANK_CARD, NUBANK_STATEMENT, parse_file
 from app.models import Account, Category, ImportLog, Rule, Transaction
-from app.seed import FALLBACK_CATEGORY
+from app.models.category import EXCLUDED_KINDS
+from app.seed import FALLBACK_CATEGORY, INCOME_CATEGORY, TRANSFER_CATEGORY
 from app.services.card_cycle import effective_date_for
 from app.services.dedup import build_dedup_hashes
 from app.services.rule_engine import RuleInput, RuleSpec, apply_rules
 
 # Qual tipo de conta aceita cada formato de arquivo.
-FORMAT_ACCOUNT_TYPE = {NUBANK_CARD: "credit_card"}
+FORMAT_ACCOUNT_TYPE = {NUBANK_CARD: "credit_card", NUBANK_STATEMENT: "checking"}
 
 
 @dataclass(frozen=True)
@@ -32,7 +33,6 @@ class PreviewRow:
     effective_date: date
     dedup_hash: str
     category_id: str | None
-    needs_review: bool  # nenhuma regra bateu: foi para "Outros" e precisa de revisão
     status: str  # "new" | "duplicate"
 
 
@@ -64,19 +64,13 @@ def build_preview(session: Session, account: Account, content: bytes) -> ImportP
         )
     )
     rules = _load_rules(session)
-    fallback_id = session.scalars(
-        select(Category.id).where(Category.name == FALLBACK_CATEGORY)
-    ).first()
+    category_ids = {
+        name: str(cid) for cid, name in session.execute(select(Category.id, Category.name))
+    }
 
     rows = []
     for index, (parsed, dedup_hash) in enumerate(zip(parsed_rows, hashes, strict=True)):
-        category_id, needs_review = None, False
-        if not parsed.is_bill_payment:
-            result = apply_rules(RuleInput(parsed.description, parsed.amount), rules)
-            category_id = result.category_id
-            if category_id is None:
-                category_id = str(fallback_id) if fallback_id else None
-                needs_review = True
+        category_id = _categorize(parsed, account, rules, category_ids)
         rows.append(
             PreviewRow(
                 index=index,
@@ -86,11 +80,31 @@ def build_preview(session: Session, account: Account, content: bytes) -> ImportP
                 ),
                 dedup_hash=dedup_hash,
                 category_id=category_id,
-                needs_review=needs_review,
                 status="duplicate" if dedup_hash in existing else "new",
             )
         )
     return ImportPreview(format=fmt, rows=rows)
+
+
+def _categorize(
+    parsed: ParsedTransaction,
+    account: Account,
+    rules: list[RuleSpec],
+    category_ids: dict[str, str],
+) -> str | None:
+    """Devolve a categoria de um lançamento. Todo lançamento sai com uma categoria nomeada."""
+    if parsed.is_bill_payment:
+        # Pagamento de fatura é movimento entre contas do próprio usuário: nunca é gasto.
+        return category_ids.get(TRANSFER_CATEGORY)
+    result = apply_rules(
+        RuleInput(parsed.description, parsed.amount, parsed.bank_type or ""), rules
+    )
+    if result.category_id is not None:
+        return result.category_id
+    if account.type == "checking" and parsed.amount > 0:
+        # Entrada em conta corrente sem regra (salário, Pix recebido): conta como renda.
+        return category_ids.get(INCOME_CATEGORY)
+    return category_ids.get(FALLBACK_CATEGORY)
 
 
 def confirm_import(
@@ -120,13 +134,15 @@ def confirm_import(
     session.add(log)
     session.flush()  # gera log.id
 
+    kinds = {cid: kind for cid, kind in session.execute(select(Category.id, Category.kind))}
     for row in new_rows:
         chosen = category_overrides.get(row.index)
         parsed = row.parsed
+        category_id = chosen or (uuid.UUID(row.category_id) if row.category_id else None)
         session.add(
             Transaction(
                 account_id=account.id,
-                category_id=chosen or (uuid.UUID(row.category_id) if row.category_id else None),
+                category_id=category_id,
                 description=parsed.description,
                 amount=parsed.amount,
                 date=parsed.date,
@@ -134,10 +150,15 @@ def confirm_import(
                 type=parsed.type,
                 source="csv",
                 raw_data=parsed.raw_data,
+                bank_type=parsed.bank_type,
+                external_id=parsed.external_id,
                 import_id=log.id,
                 installment_number=parsed.installment_number,
                 total_installments=parsed.total_installments,
-                exclude_from_reports=parsed.is_bill_payment,  # pagamento de fatura não é gasto
+                # Fora dos relatórios: pagamento de fatura e categorias de transferência,
+                # investimento ou "a confirmar" (o que vale é a categoria final, já com a correção).
+                exclude_from_reports=parsed.is_bill_payment
+                or kinds.get(category_id) in EXCLUDED_KINDS,
                 dedup_hash=row.dedup_hash,
             )
         )

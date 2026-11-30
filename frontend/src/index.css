@@ -68,6 +68,35 @@
   --cat-5-ink: #10200a;
   --cat-6: #475569;
   --cat-6-ink: #ffffff;
+  /* Etiquetas de categoria (chips): cada par fundo + texto é autocontido e igual no claro e no escuro. */
+  --tag-1: #2563eb;
+  --tag-1-ink: #ffffff;
+  --tag-2: #15803d;
+  --tag-2-ink: #ffffff;
+  --tag-3: #fbbf24;
+  --tag-3-ink: #1f1500;
+  --tag-4: #e11d48;
+  --tag-4-ink: #ffffff;
+  --tag-5: #7c3aed;
+  --tag-5-ink: #ffffff;
+  --tag-6: #2dd4bf;
+  --tag-6-ink: #04201c;
+  --tag-7: #c2410c;
+  --tag-7-ink: #ffffff;
+  --tag-8: #475569;
+  --tag-8-ink: #ffffff;
+  --tag-9: #be185d;
+  --tag-9-ink: #ffffff;
+  --tag-10: #a3e635;
+  --tag-10-ink: #10200a;
+  --tag-11: #38bdf8;
+  --tag-11-ink: #04202e;
+  --tag-12: #4f46e5;
+  --tag-12-ink: #ffffff;
+  --tag-13: #92400e;
+  --tag-13-ink: #ffffff;
+  --tag-14: #22d3ee;
+  --tag-14-ink: #042024;
 
   /* Identidade dos bancos nas ondas do card "Nubank × Inter" (não mudam com o cartão). */
   --wave-nubank-a: #a24be0;

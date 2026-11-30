@@ -1,0 +1,260 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { DescriptionText } from '@/components/description-text'
+import { CategoryChipSelect } from '@/components/category-chip'
+import { CategorySelect, Field, StateMessage, controlClass, ghostButtonClass } from '@/components/field'
+import { NoteInput } from '@/components/transactions/note-input'
+import { useDebouncedValue } from '@/hooks/use-debounced-value'
+import { useAccounts, useCategories } from '@/hooks/use-reference-data'
+import { fetchTransactions, updateTransactionCategory, updateTransactionNote } from '@/lib/api-client'
+import { displayName } from '@/lib/display-name'
+import { makeFormatters, toNumber } from '@/lib/format'
+import { formatDate } from '@/lib/format-date'
+import { currentMonth, monthRange } from '@/lib/month-range'
+import { queryKeys } from '@/lib/query-keys'
+import { cn } from '@/lib/utils'
+import type { TransactionFilters } from '@/types/api'
+
+const PAGE_SIZE = 50
+const fmt = makeFormatters()
+
+export function TransactionsPage() {
+  const queryClient = useQueryClient()
+  const accounts = useAccounts()
+  const categories = useCategories()
+
+  const [month, setMonth] = useState(currentMonth())
+  const [accountId, setAccountId] = useState('')
+  const [categoryId, setCategoryId] = useState('')
+  const [search, setSearch] = useState('')
+  const [reportScope, setReportScope] = useState<'' | 'excluded' | 'counted'>('')
+  const [page, setPage] = useState(0)
+  const q = useDebouncedValue(search, 300)
+
+  const range = monthRange(month)
+  const filters: TransactionFilters = {
+    accountId: accountId || undefined,
+    categoryId: categoryId || undefined,
+    dateFrom: range?.from,
+    dateTo: range?.to,
+    q: q.trim() || undefined,
+    excludeFromReports: reportScope === '' ? undefined : reportScope === 'excluded',
+    limit: PAGE_SIZE,
+    offset: page * PAGE_SIZE,
+  }
+
+  const list = useQuery({
+    queryKey: queryKeys.transactions(filters),
+    queryFn: () => fetchTransactions(filters),
+    placeholderData: keepPreviousData,
+  })
+
+  const changeCategory = useMutation({
+    mutationFn: ({ id, category }: { id: string; category: string }) =>
+      updateTransactionCategory(id, category || null),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll }),
+  })
+
+  const changeNote = useMutation({
+    mutationFn: ({ id, note }: { id: string; note: string }) =>
+      updateTransactionNote(id, note.trim() || null),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll }),
+  })
+
+  // Qualquer mudança de filtro volta para a primeira página.
+  const withReset = (setter: (value: string) => void) => (value: string) => {
+    setter(value)
+    setPage(0)
+  }
+
+  const total = list.data?.total ?? 0
+  const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1)
+  const accountName = (id: string) => accounts.data?.find((account) => account.id === id)?.name ?? '—'
+
+  return (
+    <div className="flex flex-col gap-6">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-[-0.03em]">Transações</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          O filtro de mês usa a data da compra, não o vencimento da fatura.
+        </p>
+      </header>
+
+      <form
+        className="grid gap-4 rounded-[28px] border border-border bg-card p-6 sm:grid-cols-2 lg:grid-cols-4"
+        onSubmit={(event) => event.preventDefault()}
+        aria-label="Filtros"
+      >
+        <Field label="Buscar" htmlFor="filter-search">
+          <input
+            id="filter-search"
+            type="search"
+            placeholder="Nome, tipo ou nota"
+            className={controlClass}
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setPage(0)
+            }}
+          />
+        </Field>
+        <Field label="Mês" htmlFor="filter-month">
+          <input
+            id="filter-month"
+            type="month"
+            className={controlClass}
+            value={month}
+            onChange={(event) => withReset(setMonth)(event.target.value)}
+          />
+        </Field>
+        <Field label="Conta" htmlFor="filter-account">
+          <select
+            id="filter-account"
+            className={controlClass}
+            value={accountId}
+            onChange={(event) => withReset(setAccountId)(event.target.value)}
+          >
+            <option value="">Todas as contas</option>
+            {accounts.data?.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Categoria" htmlFor="filter-category">
+          <CategorySelect
+            id="filter-category"
+            label="Categoria"
+            categories={categories.data ?? []}
+            value={categoryId}
+            onChange={withReset(setCategoryId)}
+            allowEmpty
+            emptyLabel="Todas as categorias"
+          />
+        </Field>
+        <Field label="Relatórios" htmlFor="filter-scope">
+          <select
+            id="filter-scope"
+            className={controlClass}
+            value={reportScope}
+            onChange={(event) => {
+              setReportScope(event.target.value as '' | 'excluded' | 'counted')
+              setPage(0)
+            }}
+          >
+            <option value="">Todos os lançamentos</option>
+            <option value="counted">Só os que entram nos relatórios</option>
+            <option value="excluded">Fora dos relatórios (transferência, investimento, a confirmar)</option>
+          </select>
+        </Field>
+      </form>
+
+      {changeCategory.isError && <StateMessage tone="error">{changeCategory.error.message}</StateMessage>}
+      {changeNote.isError && <StateMessage tone="error">{changeNote.error.message}</StateMessage>}
+
+      {list.isPending ? (
+        <StateMessage>Carregando lançamentos…</StateMessage>
+      ) : list.isError ? (
+        <StateMessage tone="error">
+          {list.error.message}{' '}
+          <button type="button" className="underline" onClick={() => void list.refetch()}>
+            Tentar de novo
+          </button>
+        </StateMessage>
+      ) : list.data.items.length === 0 ? (
+        <StateMessage>Nenhum lançamento para esses filtros.</StateMessage>
+      ) : (
+        <div className="overflow-x-auto rounded-[28px] border border-border bg-card" aria-busy={list.isFetching}>
+          <table className="w-full min-w-[900px] text-left text-sm">
+            <caption className="sr-only">Lançamentos</caption>
+            <thead className="text-muted-foreground">
+              <tr className="border-b border-border">
+                <th scope="col" className="px-4 py-3 font-medium">Data</th>
+                <th scope="col" className="px-4 py-3 font-medium">Descrição</th>
+                <th scope="col" className="px-4 py-3 font-medium">Conta</th>
+                <th scope="col" className="px-4 py-3 font-medium">Categoria</th>
+                <th scope="col" className="px-4 py-3 font-medium">Nota</th>
+                <th scope="col" className="px-4 py-3 text-right font-medium">Valor</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.data.items.map((transaction) => {
+                const amount = toNumber(transaction.amount)
+                return (
+                  <tr key={transaction.id} className="border-b border-border last:border-0">
+                    <td className="whitespace-nowrap px-4 py-3">{formatDate(transaction.date)}</td>
+                    <td className="px-4 py-3">
+                      <DescriptionText description={transaction.description} bankType={transaction.bank_type} />
+                      {transaction.total_installments && (
+                        <span className="ml-2 text-muted-foreground">
+                          {transaction.installment_number}/{transaction.total_installments}
+                        </span>
+                      )}
+                      {transaction.exclude_from_reports && (
+                        <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
+                          Fora dos relatórios
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">{accountName(transaction.account_id)}</td>
+                    <td className="px-4 py-3">
+                      <CategoryChipSelect
+                        id={`tx-${transaction.id}`}
+                        label={`Categoria de ${displayName(transaction.description, transaction.bank_type)}`}
+                        categories={categories.data ?? []}
+                        value={transaction.category_id ?? ''}
+                        onChange={(value) => changeCategory.mutate({ id: transaction.id, category: value })}
+                        allowEmpty
+                      />
+                    </td>
+                    <td className="px-4 py-3">
+                      <NoteInput
+                        id={`note-${transaction.id}`}
+                        label={`Nota de ${displayName(transaction.description, transaction.bank_type)}`}
+                        value={transaction.note ?? ''}
+                        onSave={(note) => changeNote.mutate({ id: transaction.id, note })}
+                      />
+                    </td>
+                    <td
+                      className={cn(
+                        'whitespace-nowrap px-4 py-3 text-right tabular-nums',
+                        amount < 0 ? 'text-negative' : 'text-positive',
+                      )}
+                    >
+                      {fmt.moneyExact(amount)}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {total > PAGE_SIZE && (
+        <nav aria-label="Paginação" className="flex items-center justify-between gap-4">
+          <button
+            type="button"
+            className={ghostButtonClass}
+            disabled={page === 0}
+            onClick={() => setPage((current) => current - 1)}
+          >
+            Anterior
+          </button>
+          <span className="text-sm text-muted-foreground">
+            Página {page + 1} de {lastPage + 1} · {total} lançamentos
+          </span>
+          <button
+            type="button"
+            className={ghostButtonClass}
+            disabled={page >= lastPage}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            Próxima
+          </button>
+        </nav>
+      )}
+    </div>
+  )
+}

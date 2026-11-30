@@ -61,7 +61,8 @@ Ajuste esta seção quando os scripts reais forem criados.
 # backend
 cd backend
 uv sync
-uv run fastapi dev app/main.py     # API em http://localhost:8000
+uv run uvicorn app.main:app --reload --reload-dir app   # API em http://localhost:8000
+# (use uvicorn, não `fastapi dev`: ele vigia o projeto todo, incluindo .venv e data/, e o reload trava)
 uv run pytest
 uv run ruff check . && uv run ruff format .
 uv run alembic upgrade head
@@ -98,11 +99,14 @@ Convenções: chave primária **UUID** (`sqlalchemy.Uuid`, funciona em SQLite e 
 - `transfer_pair_id`: liga as duas pontas de uma transferência entre contas do usuário.
 - Parcelas: `installment_number`, `total_installments`, `installment_purchase_date`.
 - `exclude_from_reports`: lançamento fica salvo mas fora de dashboard e metas.
-- `dedup_hash`: único por conta.
+- `dedup_hash`: único por conta. Se o arquivo traz um identificador por lançamento, ele vai em `external_id` e é a base do hash (conta + `external_id`); senão vale conta + data + descrição normalizada + valor + ordem de ocorrência.
+- **Dado original é intocável:** `description` guarda exatamente o que o banco mandou (vazia se vier vazia) e `bank_type` guarda o tipo do lançamento segundo o banco (ex.: "Compra no débito", "Pagamento de fatura"). A UI mostra `bank_type` quando `description` está vazia. `note` é a anotação do usuário, editável (`PATCH /transactions/{id}/note`), separada do original.
 
 **Account** de cartão guarda `closing_day` e `due_day`, usados para calcular o ciclo da fatura e o `effective_date`.
 
-**Category**, **Rule**, **Goal**, **FixedExpense**, **Investment** e **Contribution** completam o modelo nas fases seguintes.
+**Category** tem `kind`: `expense`, `income`, `transfer`, `investment` ou `pending`. Lançamentos em categoria `transfer`, `investment` ou `pending` ficam **automaticamente** fora dos relatórios (`exclude_from_reports`), na importação e ao trocar a categoria (`PATCH /transactions/{id}/category` recalcula). Categorias padrão: Transferência interna, Repasse (transfer), Investimento, A confirmar (pending), Renda (income), Delivery e as demais de gasto.
+
+**Rule**,  **Goal**, **FixedExpense**, **Investment** e **Contribution** completam o modelo nas fases seguintes.
 
 ## Importação de CSV
 
@@ -113,16 +117,17 @@ Fluxo: **upload → detectar formato → parser → normalizar → deduplicar �
 - Detecção pelo cabeçalho/conteúdo, nunca pelo nome do arquivo. Formato desconhecido → erro claro, não chute.
 - **Nubank cartão:** cabeçalho `date,title,amount`; datas `YYYY-MM-DD`; valores com **vírgula decimal entre aspas** (`"7,97"`) e às vezes com espaço após o sinal (`"- 821,85"`). Não faça `split(',')` ingênuo: use um parser de CSV de verdade.
 - **Banco Inter:** formato ainda não confirmado. **Não invente o layout.** Peça um CSV de exemplo ao usuário e crie a fixture anonimizada a partir dele.
-- **Deduplicação:** hash de (conta, data, descrição normalizada, valor, ordem de ocorrência no mesmo dia). Reimportar o mesmo arquivo não pode duplicar nada.
+- **Deduplicação:** com `external_id` (extrato da conta Nubank), hash de (conta, `external_id`), então reimportar períodos que se sobrepõem não duplica; sem ele, hash de (conta, data, descrição normalizada, valor, ordem de ocorrência no mesmo dia). Reimportar o mesmo arquivo não pode duplicar nada.
 - **Não são gastos:**
   - pagamento de fatura (ex.: `Pagamento recebido` no Nubank);
   - transferências entre contas do próprio usuário (ex.: Inter → Nubank). Marque como `transferencia_interna`.
   - aplicação e resgate em caixinha/investimento (ex.: "Aplicação RDB", "Resgate RDB"): marcar como movimento de investimento, fora de gastos e metas; na Fase 4 alimentam a parte de CDI.
+- **Nubank extrato da conta (CSV):** cabeçalho `Data,Valor,Identificador,Descrição`; datas `DD/MM/AAAA`; valor já com sinal e ponto decimal (`-9.00`); `Identificador` é um UUID único por lançamento (vira `external_id`); `Descrição` é `Tipo - detalhe` (ou só `Tipo`, como em `Pagamento de fatura`, `Aplicação RDB`, `Resgate RDB`). Divide-se no primeiro ` - `. Só CSV: PDF não é suportado. Fixture anonimizada: `tests/fixtures/nubank_statement_sample.csv` com o gabarito em `nubank_statement_expected.csv`.
 - **Extrato de conta** (Nubank/Inter) tem entradas e saídas (salário, Pix recebido, reembolsos), seguindo a mesma convenção de sinal: saída `< 0`, entrada `> 0`. Entrada não é "gasto negativo": relatórios de gastos só somam saídas que não estejam excluídas.
 - **Parcelas:** títulos como `Loja - Parcela 3/4` geram registro de parcela (atual, total, valor) e projeção das restantes nas faturas seguintes.
 - **API de importação** (sem estado no servidor): `POST /imports/preview` (arquivo + conta; não grava nada) e `POST /imports` (reenvia o mesmo arquivo + `category_overrides` com as correções feitas na prévia). Tudo ou nada; linhas já existentes são puladas. `DELETE /imports/{id}` desfaz o lote. O formato do arquivo precisa combinar com o tipo da conta (cartão × conta corrente).
 - **Ciclo do cartão** (`services/card_cycle.py`): compra feita no dia do fechamento já entra na próxima fatura; vence no primeiro `due_day` depois do fechamento; dias 29–31 viram o último dia do mês. Se o banco usar outra convenção, ajuste só esse arquivo.
-- Categorias e regras iniciais vêm de `app/seed.py`, aplicado de forma idempotente na inicialização da API (e nos testes, explicitamente). Lançamento sem regra vai para `Outros` com `needs_review`; pagamento de fatura fica sem categoria e com `exclude_from_reports`.
+- Categorias e regras iniciais vêm de `app/seed.py`, aplicado de forma idempotente na inicialização da API (e nos testes, explicitamente). Todo lançamento sai com uma categoria nomeada: sem regra vai para `Outros` (entrada em conta corrente sem regra vai para `Renda`); pagamento de fatura vai para `Transferência interna` e fica com `exclude_from_reports`. Não existe etapa de revisão: assume-se que o banco manda os dados certos, e o usuário só ajusta categoria se quiser. Pessoas conhecidas (ex.: familiares) ficam em `data/seed.json` (`{"known_people": ["NOME"]}`, fora do git) e uma regra as manda para `A confirmar` até o usuário decidir se é Renda, Repasse etc.
 - Toda regra nova de parser começa com um **teste usando fixture** (TDD).
 - Ao confirmar, crie o `ImportLog` e associe todas as transações a ele. Desfazer = apagar as transações daquele `import_id`.
 
@@ -132,11 +137,16 @@ Fluxo: **upload → detectar formato → parser → normalizar → deduplicar �
 - O **motor de regras é uma função pura** em `services/rule_engine.py`: recebe transação e regras, devolve o resultado. Sem acesso ao banco, para ser testado isoladamente.
 - Comparação de texto normalizada: maiúsculas e sem acentos.
 - Quando o usuário corrige a categoria de um lançamento na prévia, ofereça transformar a correção em regra.
-- Regras iniciais:
-  - `uber|^99` → Transporte por app
+- Condições aceitam os campos `description`, `bank_type` e `amount`; ação: `set_category`. Em `regex`, escreva o padrão sem acentos (o texto comparado já é normalizado).
+- Regras iniciais (o seed realinha as padrão pelo nome a cada inicialização, exceto as que o usuário editou, reconhecidas por `Rule.seed_signature`):
+  - `^(APLICACAO|RESGATE) RDB` no `bank_type` → Investimento
+  - boleto cujo beneficiário é exatamente `BANCO INTER S A` → Transferência interna (provável fatura do cartão Inter; não casa com Pix recebido do Inter)
+  - `uber|^99 TECNOLOGIA` → Transporte por app
+  - `^99 FOOD|ifood|^IFD\*` → Delivery
   - `barb` → Barbearia
   - `spotify|netflix|youtube|disney|deezer` → Assinaturas
-  - sem regra → `Outros` (e entra na fila para revisão)
+  - `CANTINA|RESTAURANTE|PADARIA|…` → Alimentação; `FARMACIA|LABORATORIO|ODONTO|SAUDE|ACADEMIA|…` → Saúde; `UNIVERSIDADE|ESCOLA|…` → Educação; `BAR|LOUNGE|CLUBE|…` → Lazer; `MARKETPLACE|STRIPE|TIKTOK|…` → Compras online; Pix enviado a pessoa (`(Transferência enviada)` ou CPF mascarado, só saídas) → Pix para pessoas
+  - sem regra → `Outros`
 
 ## Metas
 
@@ -173,6 +183,12 @@ Fluxo: **upload → detectar formato → parser → normalizar → deduplicar �
 - Gráficos: o dashboard usa o **Analytics Bento** (SVG próprio, de vasnev.art, em `components/ui/analytics-bento.tsx`), uma exceção deliberada ao Recharts; gráficos novos fora do bento usam Recharts. Sempre com tooltip formatado em R$ e estado vazio/carregando/erro.
 - **Tema por cartão:** `BankThemeProvider` grava `data-bank="all|nubank|inter"` no `<html>`; o claro/escuro é a classe `dark`. Todas as cores vivem como variáveis em `src/index.css` (hex, em blocos `:root`, `.dark`, `[data-bank]`). `src/theme/contrast.test.ts` confere o contraste WCAG de cada par em todas as combinações: ao mexer em cor, rode os testes.
 - **Delta de gasto:** aumento = vermelho com seta para cima; queda = verde com seta para baixo (`deltaSemantics` em `lib/format.ts`).
+- **Cores das categorias:** o backend manda `Category.color` como nome de token (`tag-1` a `tag-14`, ou `neutral`); o front pinta com `var(--tag-N)` e `var(--tag-N-ink)` (par fundo + texto, definido em `index.css` e conferido por `contrast.test.ts`). Categoria sem cor ganha uma etiqueta estável pelo nome (`lib/category-style.ts`). Nunca use hex solto nem a cor do cartão (`--cat-*`) para categorias.
+- **Nome legível:** `lib/display-name.ts` tira CNPJ, agência e conta só para exibir; o texto original do banco nunca é alterado (fica no tooltip) e, se a descrição vier vazia, o nome é o tipo do lançamento (`bank_type`). Nada aparece sem nome nem sem categoria.
+- **Busca:** a prévia de importação busca no cliente (nome, tipo, categoria, valor e data; sem acento; ignora números de CNPJ/conta) e filtra por categoria e movimento, mostrando totais de entradas e saídas para conferir com o banco. Transações busca no servidor (`q`, em descrição, tipo e nota).
+- **Conta sugerida:** `lib/file-kind.ts` lê o cabeçalho do CSV e escolhe a conta do tipo certo (cartão ou conta corrente); o backend continua sendo quem valida.
+- **Rotas e dados da API:** `react-router` (`/`, `/transacoes`, `/importar`, navbar em `components/app-nav.tsx`) e TanStack Query nas páginas Importar e Transações. Chamadas HTTP só por `lib/api-client.ts` (usa `lib/api.ts`, que lança `ApiError` com a mensagem pt-BR do backend); chaves de cache em `lib/query-keys.ts`. No dev o Vite repassa `/api` para `http://localhost:8000` (sem CORS). O backend não tem filtro por mês: `lib/month-range.ts` converte o mês em `date_from`/`date_to` (data da compra).
+- **Testes de tela:** arquivos `.test.tsx` com `// @vitest-environment jsdom` na primeira linha, Testing Library e `fetch` mockado por `src/test/fetch-mock.ts`. Testes de lógica pura continuam em node.
 - **Dados do dashboard:** só via `lib/dashboard-api.ts`. Hoje devolve `mocks/dashboard.ts` já no formato da API (`types/dashboard.ts`: snake_case, dinheiro em string decimal); trocar pelo endpoint real e por TanStack Query sem mudar os componentes.
 - O selo "por vasnev.art" no rodapé do bento é o crédito do componente de origem: mantenha.
 - Acessibilidade básica: labels em inputs, contraste, navegação por teclado.

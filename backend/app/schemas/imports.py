@@ -12,13 +12,13 @@ class PreviewRowRead(BaseModel):
     effective_date: date
     description: str
     original_title: str
+    bank_type: str | None  # tipo segundo o banco; a UI o mostra se a descrição vier vazia
     amount: Money
     type: str
     installment_number: int | None
     total_installments: int | None
     is_bill_payment: bool
     category_id: uuid.UUID | None
-    needs_review: bool
     status: str  # "new" | "duplicate"
 
 

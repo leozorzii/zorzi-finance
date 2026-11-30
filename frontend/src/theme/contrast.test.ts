@@ -89,6 +89,12 @@ for (const mode of MODES) {
         ['mockup Nubank: nome sobre o fim', 'art-nubank-ink', 'art-nubank-b', TEXT],
         ['mockup Inter: nome sobre o início', 'art-inter-ink', 'art-inter-a', TEXT],
         ['mockup Inter: nome sobre o fim', 'art-inter-ink', 'art-inter-b', TEXT],
+        ...Array.from({ length: 14 }, (_, i) => i + 1).map((n): [string, string, string, number] => [
+          `etiqueta de categoria ${n}: texto sobre o fundo`,
+          `tag-${n}-ink`,
+          `tag-${n}`,
+          TEXT,
+        ]),
         ...[1, 2, 3, 4, 5, 6].map((n): [string, string, string, number] => [
           `categoria ${n}: texto sobre o bloco`,
           `cat-${n}-ink`,

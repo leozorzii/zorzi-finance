@@ -1,16 +1,33 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { BrowserRouter, Route, Routes } from 'react-router'
+import { AppNav } from '@/components/app-nav'
 import { AppShell } from '@/components/app-shell'
 import { DashboardPage } from '@/pages/dashboard-page'
+import { ImportPage } from '@/pages/import-page'
+import { TransactionsPage } from '@/pages/transactions-page'
 import { BankThemeProvider } from '@/theme/bank-theme-provider'
 import { ThemeProvider } from '@/theme/theme-provider'
 
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+})
+
 export default function App() {
   return (
-    <ThemeProvider>
-      <BankThemeProvider>
-        <AppShell>
-          <DashboardPage />
-        </AppShell>
-      </BankThemeProvider>
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <BankThemeProvider>
+          <BrowserRouter>
+            <AppShell navbar={<AppNav />}>
+              <Routes>
+                <Route path="/" element={<DashboardPage />} />
+                <Route path="/importar" element={<ImportPage />} />
+                <Route path="/transacoes" element={<TransactionsPage />} />
+              </Routes>
+            </AppShell>
+          </BrowserRouter>
+        </BankThemeProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
   )
 }

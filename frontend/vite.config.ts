@@ -9,8 +9,20 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
+  server: {
+    // No dev, o front chama /api/... e o Vite repassa para o FastAPI (sem CORS).
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/api/, ''),
+      },
+    },
+  },
   test: {
+    // Testes de lógica pura rodam em node; testes de tela (.test.tsx) pedem jsdom
+    // com o comentário `// @vitest-environment jsdom` no topo do arquivo.
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 })

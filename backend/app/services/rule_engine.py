@@ -1,12 +1,14 @@
 """Motor de regras de categorização: função pura, sem acesso ao banco.
 
-Uma regra tem `conditions` (lista; TODAS precisam bater) e `actions` (hoje só `set_category`).
+Uma regra tem `conditions` (lista; TODAS precisam bater) e `actions`: `set_category` (id da
+categoria). Campos de condição: `description`, `bank_type` (tipo informado pelo banco) e `amount`.
 Exemplo:
     conditions = [{"field": "description", "op": "contains", "value": "UBER"}]
     actions = {"set_category": "<id da categoria>"}
 
 As regras são avaliadas em ordem de `priority` (menor primeiro) e a primeira que bate vence.
 Texto é comparado normalizado (maiúsculas, sem acentos); valores numéricos usam Decimal.
+Em `regex`, escreva o padrão sem acentos: o texto já foi normalizado (caixa tanto faz).
 """
 
 import re
@@ -28,6 +30,7 @@ class RuleInput:
 
     description: str
     amount: Decimal
+    bank_type: str = ""  # tipo do lançamento segundo o banco (vazio nos formatos sem ele)
 
 
 @dataclass(frozen=True)
@@ -74,6 +77,8 @@ def _matches(item: RuleInput, condition: dict[str, Any]) -> bool:
     field, op, value = condition.get("field"), condition.get("op"), condition.get("value")
     if field == "description":
         return _match_text(normalize_text(item.description), op, value)
+    if field == "bank_type":
+        return _match_text(normalize_text(item.bank_type), op, value)
     if field == "amount":
         return _match_number(item.amount, op, value)
     raise InvalidRuleError(f"campo desconhecido: {field!r}")

@@ -38,3 +38,8 @@ class ParsedTransaction:
     installment_number: int | None = None
     total_installments: int | None = None
     is_bill_payment: bool = False  # pagamento de fatura: não é gasto
+    # Tipo do lançamento como o banco informa ("Compra no débito", "Aplicação RDB"). Só existe
+    # nos formatos que trazem esse dado (extrato da conta); `description` nunca o inclui.
+    bank_type: str | None = None
+    # Identificador único do lançamento dado pelo banco. Quando existe, é a base da deduplicação.
+    external_id: str | None = None

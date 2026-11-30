@@ -48,23 +48,22 @@ def test_preview_applies_effective_date_and_initial_rules(session: Session, card
     assert len(preview.rows) == 11
     assert str(first.effective_date) == "2025-02-10"
     assert first.category_id == category_id(session, "Transporte por app")
-    assert first.needs_review is False
 
 
-def test_uncategorized_rows_go_to_fallback_and_need_review(session: Session, card: Account) -> None:
+def test_uncategorized_rows_go_to_the_named_fallback_category(
+    session: Session, card: Account
+) -> None:
     preview = build_preview(session, card, FIXTURE)
     store = next(r for r in preview.rows if r.parsed.description == "Pg *Loja Exemplo")
 
     assert store.category_id == category_id(session, "Outros")
-    assert store.needs_review is True
 
 
-def test_bill_payment_is_excluded_and_not_in_review_queue(session: Session, card: Account) -> None:
+def test_bill_payment_becomes_an_internal_transfer(session: Session, card: Account) -> None:
     preview = build_preview(session, card, FIXTURE)
     payment = next(r for r in preview.rows if r.parsed.is_bill_payment)
 
-    assert payment.category_id is None
-    assert payment.needs_review is False
+    assert payment.category_id == category_id(session, "Transferência interna")
 
 
 def test_confirm_saves_rows_and_creates_import_log(session: Session, card: Account) -> None:

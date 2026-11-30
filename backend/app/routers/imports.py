@@ -56,13 +56,13 @@ def _to_read(account_id: uuid.UUID, preview: ImportPreview) -> ImportPreviewRead
             effective_date=row.effective_date,
             description=row.parsed.description,
             original_title=row.parsed.original_title,
+            bank_type=row.parsed.bank_type,
             amount=row.parsed.amount,
             type=row.parsed.type,
             installment_number=row.parsed.installment_number,
             total_installments=row.parsed.total_installments,
             is_bill_payment=row.parsed.is_bill_payment,
             category_id=uuid.UUID(row.category_id) if row.category_id else None,
-            needs_review=row.needs_review,
             status=row.status,
         )
         for row in preview.rows
