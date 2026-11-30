@@ -71,6 +71,29 @@ describe('TransactionsPage', () => {
     })
   })
 
+  it('filtra os lançamentos fora dos relatórios', async () => {
+    const calls = mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({ items: [transaction], total: 1 }),
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Corrida Teste')
+
+    await user.selectOptions(screen.getByLabelText('Relatórios'), 'excluded')
+    await waitFor(() => {
+      const last = calls.filter((call) => call.url.startsWith('/api/transactions?')).at(-1)
+      expect(last?.url).toContain('exclude_from_reports=true')
+    })
+
+    await user.selectOptions(screen.getByLabelText('Relatórios'), 'counted')
+    await waitFor(() => {
+      const last = calls.filter((call) => call.url.startsWith('/api/transactions?')).at(-1)
+      expect(last?.url).toContain('exclude_from_reports=false')
+    })
+  })
+
   it('mostra estado vazio quando não há lançamentos', async () => {
     mockApi({
       'GET /accounts': () => accounts,

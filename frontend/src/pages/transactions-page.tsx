@@ -27,6 +27,7 @@ export function TransactionsPage() {
   const [accountId, setAccountId] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [search, setSearch] = useState('')
+  const [reportScope, setReportScope] = useState<'' | 'excluded' | 'counted'>('')
   const [page, setPage] = useState(0)
   const q = useDebouncedValue(search, 300)
 
@@ -37,6 +38,7 @@ export function TransactionsPage() {
     dateFrom: range?.from,
     dateTo: range?.to,
     q: q.trim() || undefined,
+    excludeFromReports: reportScope === '' ? undefined : reportScope === 'excluded',
     limit: PAGE_SIZE,
     offset: page * PAGE_SIZE,
   }
@@ -130,6 +132,21 @@ export function TransactionsPage() {
             allowEmpty
             emptyLabel="Todas as categorias"
           />
+        </Field>
+        <Field label="Relatórios" htmlFor="filter-scope">
+          <select
+            id="filter-scope"
+            className={controlClass}
+            value={reportScope}
+            onChange={(event) => {
+              setReportScope(event.target.value as '' | 'excluded' | 'counted')
+              setPage(0)
+            }}
+          >
+            <option value="">Todos os lançamentos</option>
+            <option value="counted">Só os que entram nos relatórios</option>
+            <option value="excluded">Fora dos relatórios (transferência, investimento, a confirmar)</option>
+          </select>
         </Field>
       </form>
 

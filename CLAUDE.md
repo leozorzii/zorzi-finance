@@ -61,7 +61,8 @@ Ajuste esta seção quando os scripts reais forem criados.
 # backend
 cd backend
 uv sync
-uv run fastapi dev app/main.py     # API em http://localhost:8000
+uv run uvicorn app.main:app --reload --reload-dir app   # API em http://localhost:8000
+# (use uvicorn, não `fastapi dev`: ele vigia o projeto todo, incluindo .venv e data/, e o reload trava)
 uv run pytest
 uv run ruff check . && uv run ruff format .
 uv run alembic upgrade head
@@ -137,7 +138,7 @@ Fluxo: **upload → detectar formato → parser → normalizar → deduplicar �
 - Comparação de texto normalizada: maiúsculas e sem acentos.
 - Quando o usuário corrige a categoria de um lançamento na prévia, ofereça transformar a correção em regra.
 - Condições aceitam os campos `description`, `bank_type` e `amount`; ação: `set_category`. Em `regex`, escreva o padrão sem acentos (o texto comparado já é normalizado).
-- Regras iniciais (o seed realinha as padrão pelo nome a cada inicialização; para uma regra própria, crie outra):
+- Regras iniciais (o seed realinha as padrão pelo nome a cada inicialização, exceto as que o usuário editou, reconhecidas por `Rule.seed_signature`):
   - `^(APLICACAO|RESGATE) RDB` no `bank_type` → Investimento
   - boleto cujo beneficiário é exatamente `BANCO INTER S A` → Transferência interna (provável fatura do cartão Inter; não casa com Pix recebido do Inter)
   - `uber|^99 TECNOLOGIA` → Transporte por app

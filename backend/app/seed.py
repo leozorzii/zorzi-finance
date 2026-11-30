@@ -1,13 +1,15 @@
 """Categorias e regras iniciais. Idempotente: pode rodar a cada inicialização.
 
 As categorias e regras padrão pertencem ao app: a cada execução o seed cria o que falta e
-realinha `kind`, `color` e as regras padrão (pelo nome) com as definições abaixo. Para uma regra
-própria, crie uma regra nova em vez de editar uma padrão.
+realinha `kind`, `color` e as regras padrão (pelo nome) com as definições abaixo. Uma regra padrão
+que o usuário editou (prioridade, condições ou ações) é reconhecida por `Rule.seed_signature` e
+fica como está; as que ele não mexeu continuam recebendo as atualizações.
 
 Dados pessoais (pessoas conhecidas) não ficam no código: vêm de `data/seed.json`, fora do git:
     {"known_people": ["NOME DA PESSOA", ...]}
 """
 
+import hashlib
 import json
 import re
 from collections.abc import Sequence
@@ -191,14 +193,32 @@ def _upsert_rule(
     conditions: list[dict[str, str]],
     actions: dict[str, Any],
 ) -> Rule:
+    signature = _signature(priority, conditions, actions)
     rule = existing.get(name)
     if rule is None:
-        rule = Rule(name=name, priority=priority, conditions=conditions, actions=actions)
+        rule = Rule(
+            name=name,
+            priority=priority,
+            conditions=conditions,
+            actions=actions,
+            seed_signature=signature,
+        )
         session.add(rule)
         existing[name] = rule
-    else:
+    elif rule.seed_signature is None or rule.seed_signature == _signature(
+        rule.priority, rule.conditions, rule.actions
+    ):
+        # Regra que o seed gravou e ninguém mexeu (ou de antes da coluna existir): realinha.
         rule.priority, rule.conditions, rule.actions = priority, conditions, actions
+        rule.seed_signature = signature
+    # Senão o usuário editou a regra padrão: preserva a edição.
     return rule
+
+
+def _signature(priority: int, conditions: Any, actions: Any) -> str:
+    """Impressão digital estável do conteúdo de uma regra."""
+    payload = json.dumps([priority, conditions, actions], sort_keys=True, ensure_ascii=True)
+    return hashlib.sha256(payload.encode()).hexdigest()
 
 
 def _sync_known_people_rule(

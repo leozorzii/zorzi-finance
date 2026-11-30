@@ -206,6 +206,7 @@ def test_seed_is_idempotent_and_updates_default_rules(session: Session) -> None:
     seed_defaults(session, known_people=KNOWN_PEOPLE)
     old = session.scalars(select(Rule).where(Rule.name == "Apps de transporte")).one()
     old.conditions = [{"field": "description", "op": "regex", "value": "uber|^99"}]  # regra antiga
+    old.seed_signature = None  # gravada antes da coluna existir: ainda é do seed
     session.commit()
 
     seed_defaults(session, known_people=KNOWN_PEOPLE)
@@ -218,6 +219,45 @@ def test_seed_is_idempotent_and_updates_default_rules(session: Session) -> None:
         )
         == 1
     )
+
+
+def test_default_rule_edited_by_the_user_is_not_overwritten_by_the_seed(session: Session) -> None:
+    seed_defaults(session, known_people=KNOWN_PEOPLE)
+    categories = {c.name: c for c in session.scalars(select(Category))}
+    rule = session.scalars(select(Rule).where(Rule.name == "Apps de transporte")).one()
+    rule.actions = {"set_category": str(categories["Lazer"].id)}  # usuário trocou a categoria
+    rule.priority = 3
+    session.commit()
+
+    seed_defaults(session, known_people=KNOWN_PEOPLE)  # próxima inicialização
+
+    session.refresh(rule)
+    assert rule.actions == {"set_category": str(categories["Lazer"].id)}
+    assert rule.priority == 3
+    # As regras que o usuário não mexeu continuam sendo realinhadas.
+    other = session.scalars(select(Rule).where(Rule.name == "Delivery")).one()
+    assert other.seed_signature is not None
+
+
+def test_untouched_default_rules_still_receive_seed_updates(session: Session) -> None:
+    seed_defaults(session, known_people=KNOWN_PEOPLE)
+    rule = session.scalars(select(Rule).where(Rule.name == "Barbearia")).one()
+    stale_signature = rule.seed_signature  # o que o seed gravou na versão anterior
+    rule.conditions = [{"field": "description", "op": "contains", "value": "ANTIGO"}]
+    rule.seed_signature = _signature_of(rule)  # simula um seed antigo: ninguém editou depois
+    session.commit()
+
+    seed_defaults(session, known_people=KNOWN_PEOPLE)
+
+    session.refresh(rule)
+    assert rule.conditions != [{"field": "description", "op": "contains", "value": "ANTIGO"}]
+    assert rule.seed_signature == stale_signature
+
+
+def _signature_of(rule: Rule) -> str:
+    from app.seed import _signature
+
+    return _signature(rule.priority, rule.conditions, rule.actions)
 
 
 def test_known_people_rule_is_deactivated_when_the_list_is_emptied(session: Session) -> None:
@@ -352,6 +392,20 @@ def test_transactions_can_be_searched_by_text(client: TestClient, imported_id: s
     assert [t["bank_type"] for t in search("pagamento de fatura")] == ["Pagamento de fatura"]
     assert search("nada disso existe") == []
     assert len(search("   ")) == 78  # busca em branco não filtra
+
+
+def test_transactions_can_be_filtered_by_exclusion_from_reports(
+    client: TestClient, imported_id: str
+) -> None:
+    def count(flag: str | None) -> int:
+        params = {"limit": 500}
+        if flag is not None:
+            params["exclude_from_reports"] = flag
+        return client.get("/transactions", params=params).json()["total"]
+
+    assert count(None) == 78
+    assert count("true") == 10  # transferência, investimento, a confirmar e fatura
+    assert count("false") == 68
 
 
 def test_search_also_looks_at_the_user_note(client: TestClient, imported_id: str) -> None:

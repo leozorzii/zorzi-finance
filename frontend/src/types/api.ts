@@ -91,6 +91,8 @@ export interface TransactionFilters {
   dateFrom?: string
   dateTo?: string
   q?: string
+  /** true = só fora dos relatórios (transferência, investimento, a confirmar); false = só os que entram. */
+  excludeFromReports?: boolean
   limit: number
   offset: number
 }

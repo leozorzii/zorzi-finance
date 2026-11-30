@@ -25,6 +25,7 @@ def list_transactions(
     date_from: date | None = None,
     date_to: date | None = None,
     q: str | None = None,
+    exclude_from_reports: bool | None = None,
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_session),
@@ -38,6 +39,9 @@ def list_transactions(
         filters.append(Transaction.date >= date_from)
     if date_to:
         filters.append(Transaction.date <= date_to)
+    if exclude_from_reports is not None:
+        # true = só os lançamentos fora dos relatórios; false = só os que entram neles.
+        filters.append(Transaction.exclude_from_reports == exclude_from_reports)
     if q and q.strip():
         # Busca no texto original do banco, no tipo e na nota do usuário.
         pattern = f"%{q.strip()}%"
