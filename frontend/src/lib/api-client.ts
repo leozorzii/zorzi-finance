@@ -40,6 +40,7 @@ export function transactionsQuery(filters: TransactionFilters): string {
   if (filters.categoryId) params.set('category_id', filters.categoryId)
   if (filters.dateFrom) params.set('date_from', filters.dateFrom)
   if (filters.dateTo) params.set('date_to', filters.dateTo)
+  if (filters.q?.trim()) params.set('q', filters.q.trim())
   params.set('limit', String(filters.limit))
   params.set('offset', String(filters.offset))
   return params.toString()

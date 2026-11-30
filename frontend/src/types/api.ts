@@ -35,7 +35,6 @@ export interface ImportPreviewRow {
   total_installments: number | null
   is_bill_payment: boolean
   category_id: string | null
-  needs_review: boolean
   status: PreviewStatus
 }
 
@@ -91,6 +90,7 @@ export interface TransactionFilters {
   categoryId?: string
   dateFrom?: string
   dateTo?: string
+  q?: string
   limit: number
   offset: number
 }

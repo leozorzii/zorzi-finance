@@ -5,6 +5,7 @@ import { ImportHistory } from '@/components/import/import-history'
 import { ImportPreviewTable } from '@/components/import/import-preview-table'
 import { useAccounts, useCategories } from '@/hooks/use-reference-data'
 import { confirmImport, previewImport } from '@/lib/api-client'
+import { ACCOUNT_KIND_LABEL, accountKindForCsv, readHead, type AccountKind } from '@/lib/file-kind'
 import { buildCategoryOverrides } from '@/lib/import-overrides'
 import { queryKeys } from '@/lib/query-keys'
 import type { ImportConfirm, ImportPreview } from '@/types/api'
@@ -16,15 +17,22 @@ export function ImportPage() {
   const accounts = useAccounts()
   const categories = useCategories()
 
-  const [accountId, setAccountId] = useState('')
+  // null = o usuário ainda não escolheu: vale a conta sugerida pelo tipo do arquivo.
+  const [chosenAccountId, setChosenAccountId] = useState<string | null>(null)
+  const [fileKind, setFileKind] = useState<AccountKind | null>(null)
   const [file, setFile] = useState<File | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [chosen, setChosen] = useState<Record<number, string>>({})
   const [result, setResult] = useState<ImportConfirm | null>(null)
 
-  // Sem escolha explícita, vale a primeira conta da lista (é o que o select mostra).
-  const selectedAccount = accountId || accounts.data?.[0]?.id || ''
+  // O tipo do CSV (fatura do cartão ou extrato) decide a conta sugerida; escolher à mão vence.
+  const accountList = accounts.data ?? []
+  const suggested = fileKind ? accountList.find((account) => account.type === fileKind) : undefined
+  const selectedAccount = chosenAccountId ?? suggested?.id ?? accountList[0]?.id ?? ''
+  const selectedType = accountList.find((account) => account.id === selectedAccount)?.type
+  const missingAccount = fileKind !== null && !accountList.some((account) => account.type === fileKind)
+  const mismatch = fileKind !== null && selectedType !== undefined && selectedType !== fileKind
 
   const previewMutation = useMutation({
     mutationFn: () => previewImport(selectedAccount, file as File),
@@ -47,7 +55,8 @@ export function ImportPage() {
     },
   })
 
-  const canPreview = Boolean(selectedAccount && file && !fileError) && !previewMutation.isPending
+  const canPreview =
+    Boolean(selectedAccount && file && !fileError && !mismatch) && !previewMutation.isPending
 
   function onFileChange(next: File | null) {
     setPreview(null)
@@ -61,6 +70,9 @@ export function ImportPage() {
     }
     setFileError(null)
     setFile(next)
+    setChosenAccountId(null)
+    setFileKind(null)
+    if (next) void readHead(next).then((head) => setFileKind(accountKindForCsv(head)))
   }
 
   function cancelPreview() {
@@ -96,11 +108,11 @@ export function ImportPage() {
               className={controlClass}
               value={selectedAccount}
               disabled={accounts.isPending || !accounts.data?.length}
-              onChange={(event) => setAccountId(event.target.value)}
+              onChange={(event) => setChosenAccountId(event.target.value)}
             >
               {accounts.data?.map((account) => (
                 <option key={account.id} value={account.id}>
-                  {account.name}
+                  {account.name} · {account.type === 'checking' ? 'conta corrente' : 'cartão'}
                 </option>
               ))}
             </select>
@@ -115,6 +127,22 @@ export function ImportPage() {
             />
           </Field>
         </div>
+        {fileKind && !missingAccount && (
+          <p className="text-sm text-muted-foreground" data-testid="file-kind">
+            Arquivo reconhecido: {ACCOUNT_KIND_LABEL[fileKind]}.
+          </p>
+        )}
+        {missingAccount && fileKind && (
+          <StateMessage tone="error">
+            Este arquivo é {ACCOUNT_KIND_LABEL[fileKind]}, mas não há{' '}
+            {fileKind === 'checking' ? 'conta corrente' : 'conta de cartão'} cadastrada. Cadastre uma antes de importar.
+          </StateMessage>
+        )}
+        {mismatch && !missingAccount && fileKind && (
+          <p role="alert" className="text-sm text-negative">
+            Este arquivo é {ACCOUNT_KIND_LABEL[fileKind]}. Escolha {fileKind === 'checking' ? 'uma conta corrente' : 'uma conta de cartão'}.
+          </p>
+        )}
         {fileError && (
           <p role="alert" className="text-sm text-negative">
             {fileError}

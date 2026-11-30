@@ -11,8 +11,8 @@ const accounts = [
   { id: 'acc-1', name: 'Nubank Cartão', type: 'credit_card', closing_day: 5, due_day: 12, institution: 'nubank' },
 ]
 const categories = [
-  { id: 'cat-out', name: 'Outros', color: null, kind: 'expense' },
-  { id: 'cat-app', name: 'Transporte por app', color: null, kind: 'expense' },
+  { id: 'cat-out', name: 'Outros', color: 'neutral', kind: 'expense' },
+  { id: 'cat-app', name: 'Transporte por app', color: 'tag-1', kind: 'expense' },
 ]
 const transaction = {
   id: 'tx-1',

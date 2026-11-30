@@ -16,7 +16,6 @@ function row(partial: Partial<ImportPreviewRow>): ImportPreviewRow {
     total_installments: null,
     is_bill_payment: false,
     category_id: 'cat-a',
-    needs_review: false,
     status: 'new',
     ...partial,
   }

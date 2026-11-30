@@ -8,12 +8,12 @@ import { mockApi } from '@/test/fetch-mock'
 import type { ImportPreview } from '@/types/api'
 import { ImportPage } from './import-page'
 
-const accounts = [
-  { id: 'acc-1', name: 'Nubank Cartão', type: 'credit_card', closing_day: 5, due_day: 12, institution: 'nubank' },
-]
+const card = { id: 'acc-1', name: 'Nubank Cartão', type: 'credit_card', closing_day: 5, due_day: 12, institution: 'nubank' }
+const accounts = [card]
 const categories = [
-  { id: 'cat-out', name: 'Outros', color: null, kind: 'expense' },
-  { id: 'cat-app', name: 'Transporte por app', color: null, kind: 'expense' },
+  { id: 'cat-out', name: 'Outros', color: 'neutral', kind: 'expense' },
+  { id: 'cat-app', name: 'Transporte por app', color: 'tag-1', kind: 'expense' },
+  { id: 'cat-transfer', name: 'Transferência interna', color: 'tag-8', kind: 'transfer' },
 ]
 const preview: ImportPreview = {
   format: 'nubank_card',
@@ -34,7 +34,6 @@ const preview: ImportPreview = {
       total_installments: null,
       is_bill_payment: false,
       category_id: 'cat-out',
-      needs_review: true,
       status: 'new',
     },
     {
@@ -50,7 +49,6 @@ const preview: ImportPreview = {
       total_installments: null,
       is_bill_payment: false,
       category_id: 'cat-out',
-      needs_review: false,
       status: 'duplicate',
     },
     {
@@ -65,8 +63,7 @@ const preview: ImportPreview = {
       installment_number: null,
       total_installments: null,
       is_bill_payment: true,
-      category_id: 'cat-out',
-      needs_review: false,
+      category_id: 'cat-transfer',
       status: 'new',
     },
   ],
@@ -98,14 +95,17 @@ describe('ImportPage', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await screen.findByRole('option', { name: 'Nubank Cartão' })
+    await screen.findByRole('option', { name: /Nubank Cartão/ })
     const file = new File(['date,title,amount\n'], 'fatura.csv', { type: 'text/csv' })
     await user.upload(screen.getByLabelText('Arquivo CSV'), file)
     await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
 
     const select = await screen.findByLabelText('Categoria de Corrida Teste')
     expect(screen.getByText('Já importada')).toBeInTheDocument()
-    expect(screen.getByText('Revisar')).toBeInTheDocument()
+    // A categoria sempre aparece com nome e cor; pagamento de fatura é transferência fora dos relatórios.
+    expect(screen.getByText('Transferência interna', { selector: 'span' })).toBeInTheDocument()
+    expect(screen.getByText('Fora dos relatórios')).toBeInTheDocument()
+    expect(screen.queryByText('Revisar')).not.toBeInTheDocument()
     // O banco não mandou descrição: a tela mostra o tipo do lançamento, sem inventar texto.
     expect(screen.getAllByText('Pagamento de fatura').length).toBeGreaterThan(0)
     await user.selectOptions(select, 'cat-app')
@@ -129,7 +129,7 @@ describe('ImportPage', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await screen.findByRole('option', { name: 'Nubank Cartão' })
+    await screen.findByRole('option', { name: /Nubank Cartão/ })
     await user.upload(screen.getByLabelText('Arquivo CSV'), new File(['x'], 'ruim.csv', { type: 'text/csv' }))
     await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
 

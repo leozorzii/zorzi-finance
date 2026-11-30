@@ -1,11 +1,13 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { DescriptionText } from '@/components/description-text'
-import { describe } from '@/lib/describe'
+import { CategoryChipSelect } from '@/components/category-chip'
 import { CategorySelect, Field, StateMessage, controlClass, ghostButtonClass } from '@/components/field'
 import { NoteInput } from '@/components/transactions/note-input'
+import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { useAccounts, useCategories } from '@/hooks/use-reference-data'
 import { fetchTransactions, updateTransactionCategory, updateTransactionNote } from '@/lib/api-client'
+import { displayName } from '@/lib/display-name'
 import { makeFormatters, toNumber } from '@/lib/format'
 import { formatDate } from '@/lib/format-date'
 import { currentMonth, monthRange } from '@/lib/month-range'
@@ -24,7 +26,9 @@ export function TransactionsPage() {
   const [month, setMonth] = useState(currentMonth())
   const [accountId, setAccountId] = useState('')
   const [categoryId, setCategoryId] = useState('')
+  const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
+  const q = useDebouncedValue(search, 300)
 
   const range = monthRange(month)
   const filters: TransactionFilters = {
@@ -32,6 +36,7 @@ export function TransactionsPage() {
     categoryId: categoryId || undefined,
     dateFrom: range?.from,
     dateTo: range?.to,
+    q: q.trim() || undefined,
     limit: PAGE_SIZE,
     offset: page * PAGE_SIZE,
   }
@@ -74,10 +79,23 @@ export function TransactionsPage() {
       </header>
 
       <form
-        className="grid gap-4 rounded-[28px] border border-border bg-card p-6 sm:grid-cols-3"
+        className="grid gap-4 rounded-[28px] border border-border bg-card p-6 sm:grid-cols-2 lg:grid-cols-4"
         onSubmit={(event) => event.preventDefault()}
         aria-label="Filtros"
       >
+        <Field label="Buscar" htmlFor="filter-search">
+          <input
+            id="filter-search"
+            type="search"
+            placeholder="Nome, tipo ou nota"
+            className={controlClass}
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setPage(0)
+            }}
+          />
+        </Field>
         <Field label="Mês" htmlFor="filter-month">
           <input
             id="filter-month"
@@ -164,20 +182,19 @@ export function TransactionsPage() {
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">{accountName(transaction.account_id)}</td>
                     <td className="px-4 py-3">
-                      <CategorySelect
+                      <CategoryChipSelect
                         id={`tx-${transaction.id}`}
-                        label={`Categoria de ${describe(transaction.description, transaction.bank_type)}`}
+                        label={`Categoria de ${displayName(transaction.description, transaction.bank_type)}`}
                         categories={categories.data ?? []}
                         value={transaction.category_id ?? ''}
                         onChange={(value) => changeCategory.mutate({ id: transaction.id, category: value })}
                         allowEmpty
-                        compact
                       />
                     </td>
                     <td className="px-4 py-3">
                       <NoteInput
                         id={`note-${transaction.id}`}
-                        label={`Nota de ${describe(transaction.description, transaction.bank_type)}`}
+                        label={`Nota de ${displayName(transaction.description, transaction.bank_type)}`}
                         value={transaction.note ?? ''}
                         onSave={(note) => changeNote.mutate({ id: transaction.id, note })}
                       />
