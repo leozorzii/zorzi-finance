@@ -13,6 +13,8 @@ class TransactionRead(BaseModel):
     account_id: uuid.UUID
     category_id: uuid.UUID | None
     description: str
+    bank_type: str | None
+    note: str | None
     amount: Money
     date: date
     effective_date: date
@@ -30,3 +32,7 @@ class TransactionList(BaseModel):
 
 class TransactionCategoryUpdate(BaseModel):
     category_id: uuid.UUID | None
+
+
+class TransactionNoteUpdate(BaseModel):
+    note: str | None

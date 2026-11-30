@@ -12,6 +12,7 @@ class PreviewRowRead(BaseModel):
     effective_date: date
     description: str
     original_title: str
+    bank_type: str | None  # tipo segundo o banco; a UI o mostra se a descrição vier vazia
     amount: Money
     type: str
     installment_number: int | None

@@ -56,6 +56,7 @@ def _to_read(account_id: uuid.UUID, preview: ImportPreview) -> ImportPreviewRead
             effective_date=row.effective_date,
             description=row.parsed.description,
             original_title=row.parsed.original_title,
+            bank_type=row.parsed.bank_type,
             amount=row.parsed.amount,
             type=row.parsed.type,
             installment_number=row.parsed.installment_number,

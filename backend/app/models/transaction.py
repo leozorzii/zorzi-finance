@@ -13,6 +13,7 @@ from sqlalchemy import (
     Index,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
     Uuid,
 )
@@ -49,6 +50,12 @@ class Transaction(Base):
     type: Mapped[str] = mapped_column(String(10))
     source: Mapped[str] = mapped_column(String(10))
     raw_data: Mapped[dict | None] = mapped_column(JSON, default=None)  # linha original do arquivo
+    # Tipo do lançamento como o banco informa (ex.: "Compra no débito"). Nunca é editado.
+    bank_type: Mapped[str | None] = mapped_column(String(100), default=None)
+    # Identificador único dado pelo banco, quando o arquivo traz (base do dedup_hash).
+    external_id: Mapped[str | None] = mapped_column(String(100), default=None)
+    # Anotação do usuário. É separada de `description`, que guarda o texto original do banco.
+    note: Mapped[str | None] = mapped_column(Text, default=None)
     import_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("import_logs.id"), default=None)
     transfer_pair_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True, default=None)
     installment_number: Mapped[int | None] = mapped_column(default=None)

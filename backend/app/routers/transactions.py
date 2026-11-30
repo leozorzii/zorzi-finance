@@ -7,7 +7,13 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_session
 from app.models import Category, Transaction
-from app.schemas.transaction import TransactionCategoryUpdate, TransactionList, TransactionRead
+from app.models.category import EXCLUDED_KINDS
+from app.schemas.transaction import (
+    TransactionCategoryUpdate,
+    TransactionList,
+    TransactionNoteUpdate,
+    TransactionRead,
+)
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 
@@ -52,8 +58,29 @@ def update_category(
     transaction = session.get(Transaction, transaction_id)
     if transaction is None:
         raise HTTPException(status_code=404, detail="Lançamento não encontrado.")
-    if data.category_id is not None and session.get(Category, data.category_id) is None:
-        raise HTTPException(status_code=422, detail="Categoria inexistente.")
+    category = None
+    if data.category_id is not None:
+        category = session.get(Category, data.category_id)
+        if category is None:
+            raise HTTPException(status_code=422, detail="Categoria inexistente.")
     transaction.category_id = data.category_id
+    if category is not None:
+        # Transferência, investimento e "a confirmar" ficam fora dos relatórios; o resto entra.
+        transaction.exclude_from_reports = category.kind in EXCLUDED_KINDS
+    session.commit()
+    return transaction
+
+
+@router.patch("/{transaction_id}/note", response_model=TransactionRead)
+def update_note(
+    transaction_id: uuid.UUID,
+    data: TransactionNoteUpdate,
+    session: Session = Depends(get_session),
+) -> Transaction:
+    """Anotação do usuário. Não toca em `description`, que é o texto original do banco."""
+    transaction = session.get(Transaction, transaction_id)
+    if transaction is None:
+        raise HTTPException(status_code=404, detail="Lançamento não encontrado.")
+    transaction.note = (data.note or "").strip() or None
     session.commit()
     return transaction

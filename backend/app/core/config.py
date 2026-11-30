@@ -14,6 +14,8 @@ class Settings(BaseSettings):
 
     database_url: str = f"sqlite:///{DEFAULT_DB_PATH.as_posix()}"
     debug: bool = False
+    # Dados pessoais do seed (pessoas conhecidas etc.); fica em data/, fora do git.
+    seed_file: Path = REPO_ROOT / "data" / "seed.json"
     # Origens autorizadas a chamar a API (CORS). Em produção, só o domínio do front.
     cors_origins: list[str] = ["http://localhost:5173"]
 

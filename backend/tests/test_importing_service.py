@@ -63,7 +63,7 @@ def test_bill_payment_is_excluded_and_not_in_review_queue(session: Session, card
     preview = build_preview(session, card, FIXTURE)
     payment = next(r for r in preview.rows if r.parsed.is_bill_payment)
 
-    assert payment.category_id is None
+    assert payment.category_id == category_id(session, "Transferência interna")
     assert payment.needs_review is False
 
 

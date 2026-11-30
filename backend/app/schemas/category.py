@@ -9,3 +9,4 @@ class CategoryRead(BaseModel):
     id: uuid.UUID
     name: str
     color: str | None
+    kind: str
