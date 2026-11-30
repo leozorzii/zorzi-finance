@@ -1,4 +1,6 @@
 import { CategorySelect } from '@/components/field'
+import { DescriptionText } from '@/components/description-text'
+import { describe } from '@/lib/describe'
 import { cn } from '@/lib/utils'
 import { formatDate } from '@/lib/format-date'
 import { makeFormatters, toNumber } from '@/lib/format'
@@ -44,7 +46,7 @@ export function ImportPreviewTable({
                 <td className="whitespace-nowrap px-4 py-3">{formatDate(row.date)}</td>
                 <td className="whitespace-nowrap px-4 py-3">{formatDate(row.effective_date)}</td>
                 <td className="px-4 py-3">
-                  {row.description}
+                  <DescriptionText description={row.description} bankType={row.bank_type} />
                   {row.total_installments && (
                     <span className="ml-2 text-muted-foreground">
                       {row.installment_number}/{row.total_installments}
@@ -57,7 +59,7 @@ export function ImportPreviewTable({
                   ) : (
                     <CategorySelect
                       id={`cat-${row.index}`}
-                      label={`Categoria de ${row.description}`}
+                      label={`Categoria de ${describe(row.description, row.bank_type)}`}
                       categories={categories}
                       value={chosen[row.index] ?? row.category_id ?? ''}
                       onChange={(value) => onChoose(row.index, value)}

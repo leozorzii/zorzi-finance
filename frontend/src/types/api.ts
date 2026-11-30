@@ -17,6 +17,7 @@ export interface Category {
   id: string
   name: string
   color: string | null
+  kind: 'expense' | 'income' | 'transfer' | 'investment' | 'pending'
 }
 
 export type PreviewStatus = 'new' | 'duplicate'
@@ -27,6 +28,7 @@ export interface ImportPreviewRow {
   effective_date: string
   description: string
   original_title: string
+  bank_type: string | null
   amount: Money
   type: 'debit' | 'credit'
   installment_number: number | null
@@ -67,6 +69,8 @@ export interface Transaction {
   account_id: string
   category_id: string | null
   description: string
+  bank_type: string | null
+  note: string | null
   amount: Money
   date: string
   effective_date: string

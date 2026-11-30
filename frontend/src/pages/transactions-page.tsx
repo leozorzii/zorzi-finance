@@ -1,8 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { DescriptionText } from '@/components/description-text'
+import { describe } from '@/lib/describe'
 import { CategorySelect, Field, StateMessage, controlClass, ghostButtonClass } from '@/components/field'
+import { NoteInput } from '@/components/transactions/note-input'
 import { useAccounts, useCategories } from '@/hooks/use-reference-data'
-import { fetchTransactions, updateTransactionCategory } from '@/lib/api-client'
+import { fetchTransactions, updateTransactionCategory, updateTransactionNote } from '@/lib/api-client'
 import { makeFormatters, toNumber } from '@/lib/format'
 import { formatDate } from '@/lib/format-date'
 import { currentMonth, monthRange } from '@/lib/month-range'
@@ -42,6 +45,12 @@ export function TransactionsPage() {
   const changeCategory = useMutation({
     mutationFn: ({ id, category }: { id: string; category: string }) =>
       updateTransactionCategory(id, category || null),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll }),
+  })
+
+  const changeNote = useMutation({
+    mutationFn: ({ id, note }: { id: string; note: string }) =>
+      updateTransactionNote(id, note.trim() || null),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll }),
   })
 
@@ -107,6 +116,7 @@ export function TransactionsPage() {
       </form>
 
       {changeCategory.isError && <StateMessage tone="error">{changeCategory.error.message}</StateMessage>}
+      {changeNote.isError && <StateMessage tone="error">{changeNote.error.message}</StateMessage>}
 
       {list.isPending ? (
         <StateMessage>Carregando lançamentos…</StateMessage>
@@ -121,7 +131,7 @@ export function TransactionsPage() {
         <StateMessage>Nenhum lançamento para esses filtros.</StateMessage>
       ) : (
         <div className="overflow-x-auto rounded-[28px] border border-border bg-card" aria-busy={list.isFetching}>
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-[900px] text-left text-sm">
             <caption className="sr-only">Lançamentos</caption>
             <thead className="text-muted-foreground">
               <tr className="border-b border-border">
@@ -129,6 +139,7 @@ export function TransactionsPage() {
                 <th scope="col" className="px-4 py-3 font-medium">Descrição</th>
                 <th scope="col" className="px-4 py-3 font-medium">Conta</th>
                 <th scope="col" className="px-4 py-3 font-medium">Categoria</th>
+                <th scope="col" className="px-4 py-3 font-medium">Nota</th>
                 <th scope="col" className="px-4 py-3 text-right font-medium">Valor</th>
               </tr>
             </thead>
@@ -139,7 +150,7 @@ export function TransactionsPage() {
                   <tr key={transaction.id} className="border-b border-border last:border-0">
                     <td className="whitespace-nowrap px-4 py-3">{formatDate(transaction.date)}</td>
                     <td className="px-4 py-3">
-                      {transaction.description}
+                      <DescriptionText description={transaction.description} bankType={transaction.bank_type} />
                       {transaction.total_installments && (
                         <span className="ml-2 text-muted-foreground">
                           {transaction.installment_number}/{transaction.total_installments}
@@ -155,12 +166,20 @@ export function TransactionsPage() {
                     <td className="px-4 py-3">
                       <CategorySelect
                         id={`tx-${transaction.id}`}
-                        label={`Categoria de ${transaction.description}`}
+                        label={`Categoria de ${describe(transaction.description, transaction.bank_type)}`}
                         categories={categories.data ?? []}
                         value={transaction.category_id ?? ''}
                         onChange={(value) => changeCategory.mutate({ id: transaction.id, category: value })}
                         allowEmpty
                         compact
+                      />
+                    </td>
+                    <td className="px-4 py-3">
+                      <NoteInput
+                        id={`note-${transaction.id}`}
+                        label={`Nota de ${describe(transaction.description, transaction.bank_type)}`}
+                        value={transaction.note ?? ''}
+                        onSave={(note) => changeNote.mutate({ id: transaction.id, note })}
                       />
                     </td>
                     <td

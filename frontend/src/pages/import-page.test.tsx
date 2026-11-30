@@ -12,13 +12,13 @@ const accounts = [
   { id: 'acc-1', name: 'Nubank Cartão', type: 'credit_card', closing_day: 5, due_day: 12, institution: 'nubank' },
 ]
 const categories = [
-  { id: 'cat-out', name: 'Outros', color: null },
-  { id: 'cat-app', name: 'Transporte por app', color: null },
+  { id: 'cat-out', name: 'Outros', color: null, kind: 'expense' },
+  { id: 'cat-app', name: 'Transporte por app', color: null, kind: 'expense' },
 ]
 const preview: ImportPreview = {
   format: 'nubank_card',
   account_id: 'acc-1',
-  new_count: 1,
+  new_count: 2,
   duplicate_count: 1,
   rows: [
     {
@@ -27,6 +27,7 @@ const preview: ImportPreview = {
       effective_date: '2026-04-12',
       description: 'Corrida Teste',
       original_title: 'Corrida Teste',
+      bank_type: 'Compra no débito',
       amount: '-18.90',
       type: 'debit',
       installment_number: null,
@@ -42,6 +43,7 @@ const preview: ImportPreview = {
       effective_date: '2026-04-12',
       description: 'Loja Repetida',
       original_title: 'Loja Repetida',
+      bank_type: null,
       amount: '-5.00',
       type: 'debit',
       installment_number: null,
@@ -50,6 +52,22 @@ const preview: ImportPreview = {
       category_id: 'cat-out',
       needs_review: false,
       status: 'duplicate',
+    },
+    {
+      index: 2,
+      date: '2026-03-09',
+      effective_date: '2026-03-09',
+      description: '',
+      original_title: 'Pagamento de fatura',
+      bank_type: 'Pagamento de fatura',
+      amount: '-794.63',
+      type: 'debit',
+      installment_number: null,
+      total_installments: null,
+      is_bill_payment: true,
+      category_id: 'cat-out',
+      needs_review: false,
+      status: 'new',
     },
   ],
 }
@@ -88,6 +106,8 @@ describe('ImportPage', () => {
     const select = await screen.findByLabelText('Categoria de Corrida Teste')
     expect(screen.getByText('Já importada')).toBeInTheDocument()
     expect(screen.getByText('Revisar')).toBeInTheDocument()
+    // O banco não mandou descrição: a tela mostra o tipo do lançamento, sem inventar texto.
+    expect(screen.getAllByText('Pagamento de fatura').length).toBeGreaterThan(0)
     await user.selectOptions(select, 'cat-app')
     await user.click(screen.getByRole('button', { name: 'Confirmar importação' }))
 

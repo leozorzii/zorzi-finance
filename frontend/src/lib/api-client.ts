@@ -48,6 +48,13 @@ export function transactionsQuery(filters: TransactionFilters): string {
 export const fetchTransactions = (filters: TransactionFilters) =>
   request<TransactionList>(`/transactions?${transactionsQuery(filters)}`)
 
+export const updateTransactionNote = (id: string, note: string | null) =>
+  request<Transaction>(`/transactions/${id}/note`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ note }),
+  })
+
 export const updateTransactionCategory = (id: string, categoryId: string | null) =>
   request<Transaction>(`/transactions/${id}/category`, {
     method: 'PATCH',

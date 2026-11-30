@@ -9,6 +9,7 @@ function row(partial: Partial<ImportPreviewRow>): ImportPreviewRow {
     effective_date: '2026-02-10',
     description: 'Loja Teste',
     original_title: 'Loja Teste',
+    bank_type: null,
     amount: '-10.00',
     type: 'debit',
     installment_number: null,

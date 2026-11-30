@@ -11,14 +11,16 @@ const accounts = [
   { id: 'acc-1', name: 'Nubank Cartão', type: 'credit_card', closing_day: 5, due_day: 12, institution: 'nubank' },
 ]
 const categories = [
-  { id: 'cat-out', name: 'Outros', color: null },
-  { id: 'cat-app', name: 'Transporte por app', color: null },
+  { id: 'cat-out', name: 'Outros', color: null, kind: 'expense' },
+  { id: 'cat-app', name: 'Transporte por app', color: null, kind: 'expense' },
 ]
 const transaction = {
   id: 'tx-1',
   account_id: 'acc-1',
   category_id: 'cat-out',
   description: 'Corrida Teste',
+  bank_type: 'Compra no débito',
+  note: null,
   amount: '-18.90',
   date: '2026-03-02',
   effective_date: '2026-04-12',
@@ -88,6 +90,42 @@ describe('TransactionsPage', () => {
     renderPage()
     expect(await screen.findByRole('alert')).toHaveTextContent('Falha no banco.')
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+  })
+
+  it('mostra o tipo quando a descrição do banco vem vazia', async () => {
+    mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({
+        items: [{ ...transaction, description: '', bank_type: 'Pagamento de fatura', installment_number: null, total_installments: null }],
+        total: 1,
+      }),
+    })
+    renderPage()
+
+    expect(await screen.findByText('Pagamento de fatura')).toBeInTheDocument()
+    expect(screen.getByLabelText('Categoria de Pagamento de fatura')).toBeInTheDocument()
+  })
+
+  it('salva a nota ao sair do campo, sem mexer na descrição do banco', async () => {
+    const calls = mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({ items: [transaction], total: 1 }),
+      'PATCH /transactions/tx-1/note': () => ({ ...transaction, note: 'almoço' }),
+    })
+    const user = userEvent.setup()
+    renderPage()
+
+    const input = await screen.findByLabelText('Nota de Corrida Teste')
+    await user.type(input, 'almoço')
+    await user.tab()
+
+    await waitFor(() => {
+      const patch = calls.find((call) => call.method === 'PATCH' && call.url.endsWith('/note'))
+      expect(JSON.parse(String(patch?.body))).toEqual({ note: 'almoço' })
+    })
+    expect(screen.getByText('Corrida Teste')).toBeInTheDocument()
   })
 
   it('troca a categoria de um lançamento via PATCH', async () => {
