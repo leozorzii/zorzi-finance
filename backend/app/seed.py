@@ -111,7 +111,7 @@ DEFAULT_RULES: list[tuple[str, list[dict[str, str]], str, int]] = [
                 "description",
                 "regex",
                 r"FARMACIA|DROGARIA|LABORATORIO|ODONTO|DIAGNOS|CLINICA|HOSPITAL|SAUDE|"
-                r"ACADEMIA|SUPLEMENT",
+                r"ACADEMIA|\bPROFIT\b|SUPLEMENT|LABIMED",
             )
         ],
         "Saúde",

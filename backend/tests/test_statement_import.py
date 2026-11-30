@@ -415,3 +415,25 @@ def test_search_also_looks_at_the_user_note(client: TestClient, imported_id: str
 
     assert [t["id"] for t in found["items"]] == [imported_id]
     assert found["total"] == 1
+
+
+@pytest.mark.parametrize(
+    ("description", "expected"),
+    [
+        ("PROFIT SANTA MARIA", True),  # academia
+        ("LABIMED ANALISES CLINI", True),  # laboratório
+        ("PROFITABLE LTDA", False),  # \bPROFIT\b não pega palavras maiores
+    ],
+)
+def test_health_rule_covers_gym_and_lab_names(
+    session: Session, description: str, expected: bool
+) -> None:
+    import re
+
+    from app.services.text import normalize_text
+
+    seed_defaults(session)
+    rule = session.scalars(select(Rule).where(Rule.name == "Saúde")).one()
+    pattern = rule.conditions[0]["value"]
+
+    assert bool(re.search(pattern, normalize_text(description))) is expected
