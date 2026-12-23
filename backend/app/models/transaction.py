@@ -16,11 +16,13 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    event,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 from app.models.import_log import ImportLog
+from app.services.text import build_search_text
 
 
 class Transaction(Base):
@@ -62,9 +64,27 @@ class Transaction(Base):
     total_installments: Mapped[int | None] = mapped_column(default=None)
     installment_purchase_date: Mapped[Date_ | None] = mapped_column(Date, default=None)
     exclude_from_reports: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Quem escolheu a categoria: True = o usuário; False = as regras; None = lançamento antigo,
+    # de antes desta coluna (não dá para saber). Reaplicar regras nunca mexe no que é True.
+    category_chosen_by_user: Mapped[bool | None] = mapped_column(Boolean, default=None)
+    # Descrição + tipo + nota, sem acento e em maiúsculas. Derivado: ver `_fill_search_text`.
+    search_text: Mapped[str] = mapped_column(Text, default="", server_default="")
     dedup_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
 
     import_log: Mapped[ImportLog | None] = relationship(back_populates="transactions")
+
+
+@event.listens_for(Transaction, "before_insert")
+@event.listens_for(Transaction, "before_update")
+def _fill_search_text(_mapper, _connection, transaction: Transaction) -> None:
+    """Mantém `search_text` em dia sempre que o lançamento é gravado.
+
+    É um evento (e não uma linha em cada serviço) porque o campo é só uma cópia derivada: se
+    alguém esquecesse de atualizá-lo, a busca falharia em silêncio.
+    """
+    transaction.search_text = build_search_text(
+        transaction.description, transaction.bank_type, transaction.note
+    )
