@@ -9,9 +9,12 @@
 - [x] 5. Motor de regras (`services/rule_engine.py`) + categorias/regras iniciais
 - [x] 6. Endpoints: importar (prévia + confirmar), listar transações, desfazer importação
 - [x] 7. Frontend: página Importar (upload, prévia com categorias editáveis, confirmar, histórico com desfazer) e lista de Transações (filtros de mês, conta e categoria) (branch `feat/import-ui`)
+- [x] Correções de regras e busca: falsos positivos (BARBOSA, Mercado Livre, Uberlândia, SALGADO, nomes curtos em `known_people`), regex inválida, busca sem acento e com `%`/`_` literais, importações simultâneas, categoria vazia voltando aos relatórios, seed respeitando edições (branch `arena/claude`)
+- [x] Contas pela interface: criar, editar (com recálculo opcional da data de caixa) e excluir (só sem lançamentos)
 - [ ] Backend: filtro de transações por `effective_date` (hoje o filtro de mês usa só a data da compra)
-- [ ] Backend: endpoint de regras, para oferecer "transformar correção em regra" na prévia
-- [ ] Frontend: testar o fluxo na mão com a API real (fixture `nubank_card_sample.csv`)
+- [x] Regras pela interface (criar, editar, reordenar, ativar, excluir, testar antes de salvar) e "transformar correção em regra" na prévia
+- [x] Reaplicar as regras ao histórico, com prévia, proteção do que o usuário escolheu e desfazer (`services/rule_runs.py`)
+- [x] Frontend: testar o fluxo com a API real e as duas fixtures
 - [x] Importador do extrato da conta Nubank em CSV (Pix, débito, entradas), com fixture anonimizada, `external_id` na deduplicação, `Category.kind`, `bank_type` e `note` (branch `feat/account-statement-importer`)
 - [ ] UI: fila "A confirmar" com ações Renda / Repasse / Reembolso, e a lista de pessoas conhecidas editável (hoje só em `data/seed.json`)
 - [ ] Abater reembolsos (Pix reembolsado) do gasto da categoria no endpoint do dashboard
@@ -20,7 +23,8 @@
 ## Fase 2: dashboard e metas
 
 - [x] UI do dashboard com dados mockados (branch `feat/dashboard-ui`): bento, seletor de cartão e tema por cartão
-- [ ] Endpoint do dashboard no backend e troca do mock por TanStack Query
+- [x] Endpoint do dashboard (`GET /dashboard`), troca do mock por TanStack Query, escolha do mês e visão por data da compra ou de caixa
+- [ ] Desenhar no dashboard o que ainda vai cair (parcelas futuras; ver Fase 3)
 - [ ] Metas com progresso
 
 ## Fase 3: importers do Inter, gastos fixos, parcelas futuras, transferências internas
@@ -47,3 +51,8 @@ Planejamento em `docs/OPEN_FINANCE.md`. Uso pessoal: até 5 conexões, atualiza�
 
 ## Fase 6: integração com Claude
 ## Fase 7: deploy (Docker, Postgres, autenticação, domínio)
+
+- [x] Docker Compose com Postgres, API, front, healthchecks e `/ready`
+- [x] CI no GitHub Actions: testes nos dois bancos, lint, tipos, build, migrações e Compose
+- [ ] Backup e restauração do banco
+- [ ] Autenticação, HTTPS e domínio
