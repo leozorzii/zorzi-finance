@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { AppNav } from '@/components/app-nav'
 import { AppShell } from '@/components/app-shell'
+import { AccountsPage } from '@/pages/accounts-page'
+import { RulesPage } from '@/pages/rules-page'
 import { DashboardPage } from '@/pages/dashboard-page'
 import { ImportPage } from '@/pages/import-page'
 import { TransactionsPage } from '@/pages/transactions-page'
@@ -21,6 +23,8 @@ export default function App() {
             <AppShell navbar={<AppNav />}>
               <Routes>
                 <Route path="/" element={<DashboardPage />} />
+                <Route path="/contas" element={<AccountsPage />} />
+                <Route path="/regras" element={<RulesPage />} />
                 <Route path="/importar" element={<ImportPage />} />
                 <Route path="/transacoes" element={<TransactionsPage />} />
               </Routes>

@@ -1,6 +1,7 @@
 import { request } from '@/lib/api'
 import type {
   Account,
+  Rule,
   Category,
   ImportConfirm,
   ImportLog,
@@ -9,6 +10,23 @@ import type {
   TransactionFilters,
   TransactionList,
 } from '@/types/api'
+
+function send<T>(url: string, method: string, body: unknown) {
+  return request<T>(url, {
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  })
+}
+
+export const saveAccount = ({ id, ...body }: Account) =>
+  send<Account>(id ? `/accounts/${id}` : '/accounts', id ? 'PUT' : 'POST', body)
+export const deleteAccount = (id: string) => request(`/accounts/${id}`, { method: 'DELETE' })
+export const fetchRules = () => request<Rule[]>('/rules')
+export const saveRule = ({ id, ...body }: Rule) =>
+  send<Rule>(id ? `/rules/${id}` : '/rules', id ? 'PUT' : 'POST', body)
+export const testRule = (rule: Rule) =>
+  send<{ matches: number }>('/rules/test', 'POST', { ...rule, id: undefined })
+export const deleteRule = (id: string) => request(`/rules/${id}`, { method: 'DELETE' })
+export const reorderRules = (ids: string[]) => send('/rules/order', 'PUT', ids)
 
 export const fetchAccounts = () => request<Account[]>('/accounts')
 
