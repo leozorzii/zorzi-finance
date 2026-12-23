@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgres:16-bookworm
+    user: postgres
+    environment:
+      POSTGRES_DB: finance
+      POSTGRES_USER: finance
+    # Apenas o socket compartilhado com a API. Nenhuma conexão TCP.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        export POSTGRES_PASSWORD="$$(cat /proc/sys/kernel/random/uuid)"
+        exec docker-entrypoint.sh postgres -c listen_addresses='' -c log_statement=none -c log_min_error_statement=panic
+    volumes:
+      - database:/var/lib/postgresql/data
+      - socket:/var/run/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finance -d finance && test -f /var/lib/postgresql/data/PG_VERSION"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+  api:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://finance@/finance?host=/var/run/postgresql
+    volumes:
+      - socket:/var/run/postgresql:ro
+    ports:
+      - "127.0.0.1:8102:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready',timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  front:
+    build: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5182:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+volumes:
+  database:
+  socket:
