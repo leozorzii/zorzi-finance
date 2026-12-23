@@ -3,7 +3,6 @@
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import func, select
@@ -144,7 +143,7 @@ def try_rule(
             ).order_by(Transaction.date.desc(), Transaction.id)
         )
         if matches_all(
-            RuleInput(row.description, Decimal(row.amount), row.bank_type or ""), conditions
+            RuleInput(row.description, row.amount, row.bank_type or ""), conditions
         )
     ]
     return RuleTestRead(
