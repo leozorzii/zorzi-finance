@@ -30,3 +30,11 @@ class Rule(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
+
+
+class CustomizedDefault(Base):
+    """O seed não recria regras padrão que o usuário renomeou ou excluiu."""
+
+    __tablename__ = "customized_defaults"
+
+    name: Mapped[str] = mapped_column(String(100), primary_key=True)

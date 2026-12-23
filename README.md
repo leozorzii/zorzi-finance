@@ -27,7 +27,9 @@ num domínio próprio. Os dados financeiros ficam no seu banco local (SQLite) e 
 | 📥 | **Importar CSV** do Nubank (fatura do cartão e extrato da conta) com prévia, deduplicação e desfazer | ✅ pronto |
 | 🏷️ | **Categorização** por regras editáveis, com cores por categoria e correção na prévia | ✅ pronto |
 | 🔎 | **Transações** com filtros por mês, conta, categoria, texto e "fora dos relatórios", mais nota por lançamento | ✅ pronto |
-| 📊 | **Dashboard** por categoria, dia e mês, com tema por cartão (claro e escuro) | 🟡 interface com dados de exemplo |
+| 📊 | **Dashboard** por categoria, dia e mês, com tema por cartão (claro e escuro) | ✅ dados reais por compra ou caixa |
+| ⚙️ | **Contas e regras** com teste, ordem de aplicação e criação na prévia | ✅ pronto |
+| 📋 | **Relatório mensal de gastos** por categoria e por dia, com CSV | ✅ pronto |
 | 🎯 | **Metas**: limites por categoria e metas de poupança | ⏳ planejado |
 | 🧾 | **Gastos fixos** e **parcelas** futuras nas próximas faturas | ⏳ planejado |
 | 🏦 | Importar **Banco Inter** (conta e cartão) | ⏳ aguarda CSV de exemplo |
@@ -60,7 +62,7 @@ flowchart LR
 | Camada | Tecnologias |
 |---|---|
 | **Backend** | Python 3.12+, FastAPI, SQLAlchemy 2 (síncrono), Alembic, Pydantic v2 e pydantic-settings |
-| **Banco** | SQLite em desenvolvimento; Postgres previsto para produção (sem recursos exclusivos do SQLite) |
+| **Banco** | SQLite em desenvolvimento; Postgres 16 no Compose e na CI |
 | **Frontend** | Vite, React 19, TypeScript (strict), Tailwind 4, TanStack Query, React Router, componentes no estilo shadcn/ui |
 | **Testes e qualidade** | pytest (SQLite em memória), Vitest + Testing Library, ruff, oxlint, `tsc` |
 | **Gerenciadores** | [uv](https://docs.astral.sh/uv/) (Python) e npm |
@@ -77,7 +79,7 @@ flowchart LR
 
 ## Como rodar
 
-Pré-requisitos: [uv](https://docs.astral.sh/uv/), Node.js e Git. O projeto foi desenvolvido no Windows com PowerShell.
+Pré-requisitos: [uv](https://docs.astral.sh/uv/), Node.js 24.14.1 (veja `.nvmrc`) e Git. O projeto foi desenvolvido no Windows com PowerShell.
 
 ```bash
 # Backend (API em http://localhost:8000)
@@ -92,8 +94,42 @@ npm install
 npm run dev
 ```
 
-Abra http://localhost:5173/importar, envie um CSV e confira a prévia. No desenvolvimento o Vite
+Abra http://localhost:5173/contas, crie uma conta e envie o CSV em Importar. No desenvolvimento o Vite
 repassa `/api` para o backend, então não há CORS para configurar.
+
+### Alternativa local com Postgres
+
+Na raiz, com o Docker Desktop em execução, rode `docker compose up --build -d --wait`.
+Abra [o painel](http://127.0.0.1:5182) e confira [a prontidão](http://127.0.0.1:8102/ready).
+A API aplica as migrações no início. O Postgres escuta só no socket compartilhado com a API.
+Os três processos rodam sem root. O volume do banco sobrevive a `docker compose down`.
+Este banco começa vazio e é independente do SQLite. Os CSVs e o seed pessoal ficam fora das imagens.
+O aplicativo é local e ainda não tem login.
+
+### Conferir o mês
+
+Na Visão geral, escolha banco, mês e data. Em **Compra**, o cartão entra no dia do lançamento.
+Em **Caixa**, entra no vencimento. A conta corrente usa a mesma data nas duas visões.
+Uma conta com histórico permite apenas mudar o nome. Para excluí-la ou alterar o ciclo,
+desfaça os lotes primeiro. Desfazer remove os lançamentos daquele lote, inclusive notas e ajustes.
+
+O painel soma saídas de categorias de gasto ou sem categoria, exceto lançamentos excluídos.
+“Todos” inclui as demais instituições como “Outros”. Em São Paulo, o mês atual vai até hoje.
+Meses anteriores são completos. A semana começa na segunda-feira e termina no corte escolhido.
+A comparação usa a mesma extensão do período anterior, limitada ao fim daquele mês.
+Cada categoria tem seu próprio bloco e conserva sua cor. O radar mostra o ano até o mês escolhido
+e o ano anterior. Meses transcorridos sem gasto contam como zero.
+
+Abra **Relatório mensal de gastos** para conferir os centavos por categoria, banco e dia.
+O CSV traz as despesas do filtro atual, com as duas datas e valores positivos em reais
+(UTF-8 com BOM, separador ponto e vírgula). Ele contém dados privados. O arquivo protege
+campos de texto iniciados por sinais de fórmula e mantém os originais intactos no banco.
+
+Em **Regras**, teste quantos lançamentos satisfazem as condições antes de salvar.
+O teste considera a regra isolada. Na importação vence a primeira ativa que combinar.
+Na prévia, corrija uma categoria e use **Criar regra**. A regra salva vale nas próximas
+importações mesmo se cancelar o lote. As categorias do lote atual continuam como exibidas.
+As novas regras iniciais não recategorizam o histórico. Corrija lançamentos antigos em Transações.
 
 ### Dados pessoais (opcional)
 
@@ -119,6 +155,11 @@ npm run lint
 npx tsc --noEmit
 npm run build
 ```
+
+Para repetir os testes em Postgres, defina `TEST_DATABASE_URL` com uma URL
+`postgresql+psycopg` de um banco isolado com nome terminado em `_test` e permissão de criar
+schemas. O pytest cria e remove apenas um schema temporário. Para exercitar também o Alembic,
+aponte `DATABASE_URL` para esse banco descartável. A CI executa os dois modos.
 
 ## Estrutura
 

@@ -15,7 +15,7 @@ export function AppShell({ children, navbar }: { children: ReactNode; navbar?: R
         Pular para o conteúdo
       </a>
       <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-[var(--navbar-h)] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex min-h-[var(--navbar-h)] max-w-[1440px] flex-wrap items-center justify-between gap-x-3 px-4 sm:px-6 lg:px-8">
           <span className="text-[15px] font-semibold tracking-[-0.02em]">Zorzi Finance</span>
           {/* Slot da navbar (futuro). */}
           {navbar ?? <nav aria-label="Principal" data-slot="navbar" className="flex-1" />}

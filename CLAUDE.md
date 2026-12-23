@@ -55,7 +55,7 @@ Não adicione dependências novas sem perguntar. Se precisar de uma, explique po
 
 ## Comandos
 
-Ajuste esta seção quando os scripts reais forem criados.
+Use Node 24.14.1 e Python 3.12. O Compose local usa as portas 8102 e 5182.
 
 ```bash
 # backend
@@ -133,7 +133,7 @@ Fluxo: **upload → detectar formato → parser → normalizar → deduplicar �
 
 ## Categorização
 
-- Regras em tabela no banco, editáveis pela interface, avaliadas em ordem de prioridade. Cada regra tem **condições** e **ações** em JSON (ex.: `{"field": "description", "op": "contains", "value": "UBER"}` → `{"set_category": "<id>"}`).
+- Regras em tabela no banco, editáveis pela interface, avaliadas em ordem de prioridade. A tabela customized_defaults preserva também a renomeação e a exclusão de regras iniciais. Categorias existentes mantêm tipo e cor. Cada regra tem **condições** e **ações** em JSON (ex.: `{"field": "description", "op": "contains", "value": "UBER"}` → `{"set_category": "<id>"}`).
 - O **motor de regras é uma função pura** em `services/rule_engine.py`: recebe transação e regras, devolve o resultado. Sem acesso ao banco, para ser testado isoladamente.
 - Comparação de texto normalizada: maiúsculas e sem acentos.
 - Quando o usuário corrige a categoria de um lançamento na prévia, ofereça transformar a correção em regra.
@@ -141,11 +141,11 @@ Fluxo: **upload → detectar formato → parser → normalizar → deduplicar �
 - Regras iniciais (o seed realinha as padrão pelo nome a cada inicialização, exceto as que o usuário editou, reconhecidas por `Rule.seed_signature`):
   - `^(APLICACAO|RESGATE) RDB` no `bank_type` → Investimento
   - boleto cujo beneficiário é exatamente `BANCO INTER S A` → Transferência interna (provável fatura do cartão Inter; não casa com Pix recebido do Inter)
-  - `uber|^99 TECNOLOGIA` → Transporte por app
+  - `Uber como palavra inteira ou ^99 TECNOLOGIA` → Transporte por app
   - `^99 FOOD|ifood|^IFD\*` → Delivery
-  - `barb` → Barbearia
+  - Barbearia, Barbeiro, Barber ou Barbershop como palavras inteiras → Barbearia
   - `spotify|netflix|youtube|disney|deezer` → Assinaturas
-  - `CANTINA|RESTAURANTE|PADARIA|…` → Alimentação; `FARMACIA|LABORATORIO|ODONTO|SAUDE|ACADEMIA|…` → Saúde; `UNIVERSIDADE|ESCOLA|…` → Educação; `BAR|LOUNGE|CLUBE|…` → Lazer; `MARKETPLACE|STRIPE|TIKTOK|…` → Compras online; Pix enviado a pessoa (`(Transferência enviada)` ou CPF mascarado, só saídas) → Pix para pessoas
+  - `CANTINA|RESTAURANTE|PADARIA|…` → Alimentação; `FARMACIA|LABORATORIO|ODONTO|SAUDE|ACADEMIA|…` → Saúde; `UNIVERSIDADE|ESCOLA|…` → Educação; `BAR|LOUNGE|CLUBE|…` → Lazer; `MERCADO ?LIVRE|MARKETPLACE|STRIPE|TIKTOK|…` → Compras online; Pix enviado a pessoa (`(Transferência enviada)` ou CPF mascarado, só saídas) → Pix para pessoas
   - sem regra → `Outros`
 
 ## Metas
@@ -187,9 +187,11 @@ Fluxo: **upload → detectar formato → parser → normalizar → deduplicar �
 - **Nome legível:** `lib/display-name.ts` tira CNPJ, agência e conta só para exibir; o texto original do banco nunca é alterado (fica no tooltip) e, se a descrição vier vazia, o nome é o tipo do lançamento (`bank_type`). Nada aparece sem nome nem sem categoria.
 - **Busca:** a prévia de importação busca no cliente (nome, tipo, categoria, valor e data; sem acento; ignora números de CNPJ/conta) e filtra por categoria e movimento, mostrando totais de entradas e saídas para conferir com o banco. Transações busca no servidor (`q`, em descrição, tipo e nota).
 - **Conta sugerida:** `lib/file-kind.ts` lê o cabeçalho do CSV e escolhe a conta do tipo certo (cartão ou conta corrente); o backend continua sendo quem valida.
-- **Rotas e dados da API:** `react-router` (`/`, `/transacoes`, `/importar`, navbar em `components/app-nav.tsx`) e TanStack Query nas páginas Importar e Transações. Chamadas HTTP só por `lib/api-client.ts` (usa `lib/api.ts`, que lança `ApiError` com a mensagem pt-BR do backend); chaves de cache em `lib/query-keys.ts`. No dev o Vite repassa `/api` para `http://localhost:8000` (sem CORS). O backend não tem filtro por mês: `lib/month-range.ts` converte o mês em `date_from`/`date_to` (data da compra).
+- **Rotas e dados da API:** `react-router` (`/`, `/transacoes`, `/importar`, `/contas`, `/regras`, navbar em `components/app-nav.tsx`) e TanStack Query nas páginas. Fora do dashboard, chamadas HTTP só por `lib/api-client.ts` (usa `lib/api.ts`, que lança `ApiError` com a mensagem pt-BR do backend); chaves de cache em `lib/query-keys.ts`. No dev o Vite repassa `/api` para `http://localhost:8000` (sem CORS). Em Transações, `lib/month-range.ts` converte o mês em `date_from`/`date_to` (data da compra).
 - **Testes de tela:** arquivos `.test.tsx` com `// @vitest-environment jsdom` na primeira linha, Testing Library e `fetch` mockado por `src/test/fetch-mock.ts`. Testes de lógica pura continuam em node.
-- **Dados do dashboard:** só via `lib/dashboard-api.ts`. Hoje devolve `mocks/dashboard.ts` já no formato da API (`types/dashboard.ts`: snake_case, dinheiro em string decimal); trocar pelo endpoint real e por TanStack Query sem mudar os componentes.
+- **Dados do dashboard:** só via `lib/dashboard-api.ts`. O hook usa TanStack Query e GET /dashboard com bank, month e basis. O mock serve só para testes. Cada grupo representa uma categoria e usa o mesmo token. O relatório CSV compartilha a consulta de saídas do dashboard. Somar em Decimal após leitura de cada NUMERIC.
+- **Contas e regras**. Impedir mudança de instituição, tipo e ciclo ou exclusão com histórico. O teste da regra avalia as condições isoladamente. Uma regra salva na prévia não pertence ao lote. Preservar as escolhas exibidas ao confirmar.
+- **Verificação**. /health indica processo ativo e /ready exige conexão e revisão atual do Alembic. Testes em Postgres exigem TEST_DATABASE_URL com sufixo _test. Veja o README.
 - O selo "por vasnev.art" no rodapé do bento é o crédito do componente de origem: mantenha.
 - Acessibilidade básica: labels em inputs, contraste, navegação por teclado.
 - Dados vêm da API via TanStack Query. Nenhum cálculo financeiro importante no front: ele só exibe o que o backend calculou.

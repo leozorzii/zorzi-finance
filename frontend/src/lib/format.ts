@@ -24,6 +24,7 @@ export function makeFormatters(locale = 'pt-BR', currency = 'BRL'): Formatters {
   const compactMoney = new Intl.NumberFormat(locale, {
     ...base,
     notation: 'compact',
+    minimumFractionDigits: 0,
     maximumFractionDigits: 1,
   })
   const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 })

@@ -63,6 +63,20 @@ _NUMBER_OPS: dict[str, Callable[[Decimal, Decimal], bool]] = {
 }
 
 
+def validate_rule(conditions: object) -> None:
+    """Verifica todas as condições, inclusive após uma que não casa."""
+    if not isinstance(conditions, list) or not conditions:
+        raise InvalidRuleError("Adicione uma condição.")
+    sample = RuleInput("", Decimal(0))
+    for condition in conditions:
+        if not isinstance(condition, dict) or not isinstance(condition.get("op"), str):
+            raise InvalidRuleError("Condição inválida.")
+        value = condition.get("value")
+        if not isinstance(value, (str, int)) or not str(value).strip():
+            raise InvalidRuleError("Informe o valor da condição.")
+        _matches(sample, condition)
+
+
 def apply_rules(item: RuleInput, rules: Sequence[RuleSpec]) -> RuleResult:
     """Devolve o resultado da primeira regra ativa que bate, ou um resultado vazio."""
     for rule in sorted(rules, key=lambda r: r.priority):
@@ -88,7 +102,7 @@ def _match_text(text: str, op: Any, value: Any) -> bool:
     if op == "regex":
         try:
             return re.search(str(value), text, re.IGNORECASE) is not None
-        except re.error as error:
+        except (re.error, OverflowError, RecursionError) as error:
             raise InvalidRuleError(f"regex inválida: {error}") from None
     if op not in _TEXT_OPS:
         raise InvalidRuleError(f"operador inválido para texto: {op!r}")
@@ -102,4 +116,6 @@ def _match_number(amount: Decimal, op: Any, value: Any) -> bool:
         number = Decimal(str(value))
     except InvalidOperation:
         raise InvalidRuleError(f"número inválido: {value!r}") from None
+    if not number.is_finite():
+        raise InvalidRuleError("Valor inválido.")
     return _NUMBER_OPS[op](amount, number)

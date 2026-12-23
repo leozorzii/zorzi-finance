@@ -39,10 +39,12 @@ export function ImportPreviewTable({
   categories,
   chosen,
   onChoose,
+  onRule,
 }: {
   preview: ImportPreview
   categories: Category[]
   chosen: Record<number, string>
+  onRule?: (row: ImportPreviewRow, categoryId: string) => void
   onChoose: (index: number, categoryId: string) => void
 }) {
   const [query, setQuery] = useState('')
@@ -172,7 +174,7 @@ export function ImportPreviewTable({
         </div>
       ) : (
         <div className="overflow-x-auto rounded-[28px] border border-border bg-card">
-          <table className="w-full min-w-[820px] text-left text-sm">
+          <table className="ledger preview-ledger w-full lg:min-w-[820px] text-left text-sm">
             <caption className="sr-only">Prévia da importação</caption>
             <thead className="text-muted-foreground">
               <tr className="border-b border-border">
@@ -217,6 +219,9 @@ export function ImportPreviewTable({
                           onChange={(value) => onChoose(row.index, value)}
                         />
                       )}
+                      {onRule && chosen[row.index] && chosen[row.index] !== row.category_id &&
+                        <button type="button" className="block min-h-10 text-sm text-bank-ink underline"
+                          onClick={() => onRule(row, chosen[row.index])}>Criar regra</button>}
                     </td>
                     <td
                       className={cn(

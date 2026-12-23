@@ -1,4 +1,5 @@
 import type { AnalyticsBentoProps, WaveSet } from '@/components/ui/analytics-bento'
+import { categoryStyle } from '@/lib/category-style'
 import { makeFormatters, toNumber } from '@/lib/format'
 import { BANK_LABEL } from '@/types/bank'
 import type { DashboardResponse, Percent, PeriodKey, SingleBank } from '@/types/dashboard'
@@ -13,6 +14,7 @@ const PERIOD_COMPARE: Record<PeriodKey, string> = {
 
 const WAVE_COLORS: Record<SingleBank, [string, string]> = {
   nubank: ['var(--wave-nubank-a)', 'var(--wave-nubank-b)'],
+  other: ['var(--muted-foreground)', 'var(--foreground)'],
   inter: ['var(--wave-inter-a)', 'var(--wave-inter-b)'],
 }
 
@@ -20,7 +22,7 @@ const percent = (value: Percent): number | null => (value === null ? null : Numb
 
 /** Não há o que desenhar: sem lançamentos suficientes no mês. */
 export function isDashboardEmpty(data: DashboardResponse): boolean {
-  return data.banks_by_day.series.length === 0 || data.month_spending.daily_cumulative.length < 2
+  return Number(data.month_spending.total) === 0
 }
 
 /**
@@ -36,7 +38,7 @@ export function toBentoProps(data: DashboardResponse): Omit<AnalyticsBentoProps,
   const wave = (bank: SingleBank): WaveSet | undefined => {
     const series = data.banks_by_day.series.find((s) => s.bank === bank)
     return series && {
-      label: BANK_LABEL[bank],
+      label: bank === 'other' ? 'Outros' : BANK_LABEL[bank],
       colors: WAVE_COLORS[bank],
       current: series.current.map(toNumber),
       previous: series.previous.map((month) => month.map(toNumber)),
@@ -59,21 +61,22 @@ export function toBentoProps(data: DashboardResponse): Omit<AnalyticsBentoProps,
       })),
     },
     waves: {
-      label: data.bank === 'all' ? 'Nubank × Inter' : BANK_LABEL[data.bank],
+      label: data.bank === 'all' ? 'Todos os bancos' : BANK_LABEL[data.bank],
       value: toNumber(data.banks_by_day.average_per_day),
       delta: percent(data.banks_by_day.delta_pct),
       note: `Média por dia · ${monthName}`,
       days: data.period.days_in_month,
       up: wave('nubank'),
       down: wave('inter'),
+      other: wave('other'),
     },
     categories: {
       title: 'Gastos por categoria',
       groups: data.categories.groups.map((g) => ({
         id: g.id,
         name: g.name,
-        color: `var(--cat-${g.color_token})`,
-        ink: `var(--cat-${g.color_token}-ink)`,
+        color: String(categoryStyle(g.color_token, g.name).style?.backgroundColor ?? "var(--secondary)"),
+        ink: String(categoryStyle(g.color_token, g.name).style?.color ?? "var(--secondary-foreground)"),
       })),
       periods: data.categories.periods.map((p) => ({
         label: PERIOD_LABEL[p.key],
@@ -87,9 +90,9 @@ export function toBentoProps(data: DashboardResponse): Omit<AnalyticsBentoProps,
         values: periodKeys.map((key) => toNumber(item.values[key])),
       })),
       table: {
-        columns: ['Cartão', ...periodKeys.map((key) => PERIOD_LABEL[key])],
+        columns: ['Banco', ...periodKeys.map((key) => PERIOD_LABEL[key])],
         rows: data.categories.by_bank.map((row) => ({
-          label: BANK_LABEL[row.bank],
+          label: row.bank === 'other' ? 'Outros' : BANK_LABEL[row.bank],
           values: periodKeys.map((key) => f.money(toNumber(row[key]))),
         })),
       },
@@ -117,7 +120,7 @@ export function toBentoProps(data: DashboardResponse): Omit<AnalyticsBentoProps,
                 : `vs ${f.money(toNumber(y.previous_total))} (${y.year - 1})`,
           },
         ],
-        rows: y.by_bank.map((row) => ({ label: BANK_LABEL[row.bank], value: f.money(toNumber(row.total)) })),
+        rows: y.by_bank.map((row) => ({ label: row.bank === 'other' ? 'Outros' : BANK_LABEL[row.bank], value: f.money(toNumber(row.total)) })),
       })),
     },
   }

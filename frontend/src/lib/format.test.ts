@@ -25,6 +25,7 @@ describe('makeFormatters (pt-BR)', () => {
 
   it('formata compacto sem inglês', () => {
     expect(nbsp(f.compactMoney(9000))).toMatch(/^R\$ 9 mil$/)
+    expect(nbsp(f.compactMoney(7500))).toBe('R$ 7,5 mil')
     expect(nbsp(f.compact(7500))).toBe('7,5 mil')
   })
 

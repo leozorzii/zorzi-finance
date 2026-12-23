@@ -1,5 +1,15 @@
 // Tipos que espelham os schemas do backend (snake_case). Dinheiro é sempre string decimal.
 
+export type Condition = { field: string; op: string; value: string }
+export interface Rule {
+  id: string
+  name: string
+  priority: number
+  is_active: boolean
+  conditions: Condition[]
+  actions: { set_category: string }
+}
+
 export type Money = string
 
 export type AccountType = 'checking' | 'credit_card'

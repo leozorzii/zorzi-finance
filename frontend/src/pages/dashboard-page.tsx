@@ -1,3 +1,7 @@
+import { useState } from 'react'
+import { controlClass, Field } from '@/components/field'
+import { MonthReport } from '@/components/dashboard/month-report'
+import { reportUrl, type Basis } from '@/lib/dashboard-api'
 import { BankCardSelector } from '@/components/bank-card-selector'
 import { isDashboardEmpty } from '@/components/dashboard/to-bento-props'
 import { SpendingBento } from '@/components/dashboard/spending-bento'
@@ -14,7 +18,12 @@ function monthTitle(data: DashboardResponse | undefined): string {
 
 export function DashboardPage() {
   const { bank, setBank } = useBankTheme()
-  const { data, status, retry } = useDashboard(bank)
+  const [current] = useState(() => new Intl.DateTimeFormat('sv-SE', {
+    year: 'numeric', month: '2-digit', timeZone: 'America/Sao_Paulo',
+  }).format(new Date()))
+  const [month, setMonth] = useState(current)
+  const [basis, setBasis] = useState<Basis>('date')
+  const { data, status, retry } = useDashboard(bank, month, basis)
 
   return (
     <div>
@@ -26,6 +35,24 @@ export function DashboardPage() {
         <BankCardSelector value={bank} onChange={setBank} />
       </div>
 
+      <div className="mt-5 flex flex-wrap items-end gap-4">
+        <Field label="Mês de referência" htmlFor="month">
+          <input type="month" id="month" className={controlClass} min="1900-01" max={current}
+            value={month} onChange={e => setMonth(e.target.value || current)} />
+        </Field>
+        <Field label="Agrupar gastos por" htmlFor="basis">
+          <select id="basis" className={controlClass} value={basis}
+            onChange={e => setBasis(e.target.value as Basis)}>
+            <option value="date">Data da compra</option>
+            <option value="effective_date">Data de caixa</option>
+          </select>
+        </Field>
+        <p className="max-w-sm py-2 text-sm text-muted-foreground">
+          {basis === 'date' ? 'Compras no cartão entram no dia da compra.' :
+            'Compras no cartão entram no vencimento da fatura.'}
+        </p>
+      </div>
+      {data && !isDashboardEmpty(data) && <MonthReport data={data} url={reportUrl(bank, month, basis)} />}
       <div className="mt-6" aria-busy={status === 'loading' || status === 'refreshing'}>
         {status === 'loading' && <DashboardSkeleton />}
         {status === 'error' && !data && <DashboardError onRetry={retry} />}

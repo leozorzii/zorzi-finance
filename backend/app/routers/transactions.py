@@ -2,10 +2,12 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_session
+from app.importers.nubank_card import BILL_PAYMENT_TITLE
+from app.importers.nubank_statement import BILL_PAYMENT_TYPE
 from app.models import Category, Transaction
 from app.models.category import EXCLUDED_KINDS
 from app.schemas.transaction import (
@@ -14,6 +16,7 @@ from app.schemas.transaction import (
     TransactionNoteUpdate,
     TransactionRead,
 )
+from app.services.text import normalize_text
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 
@@ -42,24 +45,34 @@ def list_transactions(
     if exclude_from_reports is not None:
         # true = só os lançamentos fora dos relatórios; false = só os que entram neles.
         filters.append(Transaction.exclude_from_reports == exclude_from_reports)
+    order = (Transaction.date.desc(), Transaction.created_at.desc(), Transaction.id.desc())
     if q and q.strip():
-        # Busca no texto original do banco, no tipo e na nota do usuário.
-        pattern = f"%{q.strip()}%"
-        filters.append(
-            or_(
-                Transaction.description.ilike(pattern),
-                Transaction.bank_type.ilike(pattern),
-                Transaction.note.ilike(pattern),
-            )
+        # SQLite e Postgres divergem no tratamento de acentos. Compare como texto literal
+        # em lotes e guarde só os IDs da página pedida. Nunca pagine antes da busca.
+        needle = normalize_text(q)
+        candidates = (
+            select(Transaction.id, Transaction.description, Transaction.bank_type, Transaction.note)
+            .where(*filters)
+            .order_by(*order)
+            .execution_options(yield_per=500)
+        )
+        page_ids = []
+        total = 0
+        for tid, description, bank_type, note in session.execute(candidates):
+            if any(
+                needle in normalize_text(field) for field in (description, bank_type, note) if field
+            ):
+                if offset <= total < offset + limit:
+                    page_ids.append(tid)
+                total += 1
+        page = select(Transaction).where(Transaction.id.in_(page_ids)).order_by(*order)
+        return TransactionList(
+            items=[TransactionRead.model_validate(t) for t in session.scalars(page)], total=total
         )
 
     total = session.scalar(select(func.count()).select_from(Transaction).where(*filters))
     items = session.scalars(
-        select(Transaction)
-        .where(*filters)
-        .order_by(Transaction.date.desc(), Transaction.created_at.desc())
-        .limit(limit)
-        .offset(offset)
+        select(Transaction).where(*filters).order_by(*order).limit(limit).offset(offset)
     )
     return TransactionList(items=[TransactionRead.model_validate(t) for t in items], total=total)
 
@@ -79,9 +92,17 @@ def update_category(
         if category is None:
             raise HTTPException(status_code=422, detail="Categoria inexistente.")
     transaction.category_id = data.category_id
-    if category is not None:
-        # Transferência, investimento e "a confirmar" ficam fora dos relatórios; o resto entra.
-        transaction.exclude_from_reports = category.kind in EXCLUDED_KINDS
+    # O pagamento continua sendo uma transferência, mesmo ao remover a categoria.
+    payment = transaction.source == "csv" and (
+        normalize_text(transaction.bank_type or "") == BILL_PAYMENT_TYPE
+        or (
+            transaction.bank_type is None
+            and normalize_text(transaction.description).startswith(BILL_PAYMENT_TITLE)
+        )
+    )
+    transaction.exclude_from_reports = payment or (
+        category is not None and category.kind in EXCLUDED_KINDS
+    )
     session.commit()
     return transaction
 

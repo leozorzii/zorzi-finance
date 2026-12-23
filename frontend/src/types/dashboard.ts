@@ -8,7 +8,7 @@ import type { Bank } from './bank'
 export type Money = string
 export type Percent = string | null // null = sem base de comparação
 
-export type SingleBank = Exclude<Bank, 'all'>
+export type SingleBank = Exclude<Bank, 'all'> | 'other'
 export type PeriodKey = 'week' | 'month' | 'year'
 
 export interface DashboardResponse {
@@ -39,7 +39,7 @@ export interface DashboardResponse {
   }
   /** Treemap + tabela. */
   categories: {
-    groups: { id: string; name: string; color_token: 1 | 2 | 3 | 4 | 5 | 6 }[]
+    groups: { id: string; name: string; color_token: string | null }[]
     periods: { key: PeriodKey; total: Money; delta_pct: Percent; previous_total: Money }[]
     items: { id: string; name: string; group_id: string; values: Record<PeriodKey, Money> }[]
     by_bank: ({ bank: SingleBank } & Record<PeriodKey, Money>)[]
