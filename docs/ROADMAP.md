@@ -10,8 +10,8 @@
 - [x] 6. Endpoints: importar (prévia + confirmar), listar transações, desfazer importação
 - [x] 7. Frontend: página Importar (upload, prévia com categorias editáveis, confirmar, histórico com desfazer) e lista de Transações (filtros de mês, conta e categoria) (branch `feat/import-ui`)
 - [ ] Backend: filtro de transações por `effective_date` (hoje o filtro de mês usa só a data da compra)
-- [ ] Backend: endpoint de regras, para oferecer "transformar correção em regra" na prévia
-- [ ] Frontend: testar o fluxo na mão com a API real (fixture `nubank_card_sample.csv`)
+- [x] Backend: endpoint de regras, para oferecer "transformar correção em regra" na prévia
+- [x] Frontend: testar o fluxo na mão com a API real (fixture `nubank_card_sample.csv`)
 - [x] Importador do extrato da conta Nubank em CSV (Pix, débito, entradas), com fixture anonimizada, `external_id` na deduplicação, `Category.kind`, `bank_type` e `note` (branch `feat/account-statement-importer`)
 - [ ] UI: fila "A confirmar" com ações Renda / Repasse / Reembolso, e a lista de pessoas conhecidas editável (hoje só em `data/seed.json`)
 - [ ] Abater reembolsos (Pix reembolsado) do gasto da categoria no endpoint do dashboard
@@ -20,7 +20,10 @@
 ## Fase 2: dashboard e metas
 
 - [x] UI do dashboard com dados mockados (branch `feat/dashboard-ui`): bento, seletor de cartão e tema por cartão
-- [ ] Endpoint do dashboard no backend e troca do mock por TanStack Query
+- [x] Endpoint do dashboard e TanStack Query por banco, mês e data da compra ou de caixa
+- [x] Relatório mensal com exportação CSV, valores por categoria e dia
+- [x] Contas e regras pela interface, teste de condições e criação pela prévia
+- [x] Listas de transações e prévia adaptadas a telas pequenas
 - [ ] Metas com progresso
 
 ## Fase 3: importers do Inter, gastos fixos, parcelas futuras, transferências internas
@@ -47,3 +50,7 @@ Planejamento em `docs/OPEN_FINANCE.md`. Uso pessoal: até 5 conexões, atualiza�
 
 ## Fase 6: integração com Claude
 ## Fase 7: deploy (Docker, Postgres, autenticação, domínio)
+
+- [x] Compose local com Postgres, API e front, migrações e prontidão
+- [x] CI para SQLite, Postgres e frontend
+- [ ] Autenticação, HTTPS e backup antes de publicar
