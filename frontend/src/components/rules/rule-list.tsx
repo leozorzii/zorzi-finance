@@ -11,9 +11,14 @@ const ORIGIN_LABEL: Record<Rule['origin'], string> = {
   user: 'Criada por você',
 }
 const smallButton =
-  'inline-flex min-h-11 items-center justify-center rounded-full px-3 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-30'
+  'inline-flex min-h-11 items-center justify-center rounded-full px-3 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground aria-disabled:opacity-30'
 
-/** Regras na ordem em que valem: a primeira que casar com o lançamento decide a categoria. */
+/**
+ * Regras na ordem em que valem: a primeira que casar com o lançamento decide a categoria.
+ *
+ * Os botões usam `aria-disabled` em vez de `disabled`: desabilitar o botão que tem o foco joga o
+ * foco para o topo da página, e quem usa teclado teria de voltar tudo a cada posição.
+ */
 export function RuleList({
   rules,
   categories,
@@ -67,8 +72,8 @@ export function RuleList({
               <button
                 type="button"
                 aria-label={`Subir ${rule.name}`}
-                disabled={busy || index === 0}
-                onClick={() => onMove(index, -1)}
+                aria-disabled={index === 0}
+                onClick={() => !busy && index > 0 && onMove(index, -1)}
                 className={smallButton}
               >
                 <ArrowUp aria-hidden className="size-4" />
@@ -76,8 +81,8 @@ export function RuleList({
               <button
                 type="button"
                 aria-label={`Descer ${rule.name}`}
-                disabled={busy || index === rules.length - 1}
-                onClick={() => onMove(index, 1)}
+                aria-disabled={index === rules.length - 1}
+                onClick={() => !busy && index < rules.length - 1 && onMove(index, 1)}
                 className={smallButton}
               >
                 <ArrowDown aria-hidden className="size-4" />
@@ -88,8 +93,7 @@ export function RuleList({
                   role="switch"
                   aria-label={`${rule.name} ativa`}
                   checked={rule.is_active}
-                  disabled={busy}
-                  onChange={() => onToggle(rule)}
+                  onChange={() => !busy && onToggle(rule)}
                   className="size-4 accent-[var(--bank-accent-ink)]"
                 />
                 Ativa
@@ -102,8 +106,7 @@ export function RuleList({
                 ariaLabel={`Excluir ${rule.name}`}
                 question="Excluir esta regra?"
                 confirmLabel="Sim, excluir"
-                disabled={busy}
-                onConfirm={() => onDelete(rule)}
+                onConfirm={() => !busy && onDelete(rule)}
                 className={smallButton}
               />
             </div>

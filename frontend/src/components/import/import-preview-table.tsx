@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react'
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { CategoryBadge, CategoryChipSelect } from '@/components/category-chip'
 import { DescriptionText } from '@/components/description-text'
 import { controlClass } from '@/components/field'
@@ -55,6 +55,11 @@ export function ImportPreviewTable({
   const [categoryFilter, setCategoryFilter] = useState('')
   const [direction, setDirection] = useState<Direction>('all')
   const [ruleRow, setRuleRow] = useState<number | null>(null) // linha com o formulário de regra aberto
+  const ruleRowElement = useRef<HTMLTableRowElement>(null)
+  function closeRuleForm() {
+    setRuleRow(null)
+    ruleRowElement.current?.querySelector('select')?.focus() // o formulário some; o foco volta à linha
+  }
 
   const lines = useMemo<Line[]>(
     () =>
@@ -235,7 +240,10 @@ export function ImportPreviewTable({
                         <button
                           type="button"
                           aria-label={`Criar regra a partir de ${label}`}
-                          onClick={() => setRuleRow(row.index)}
+                          onClick={(event) => {
+                            ruleRowElement.current = event.currentTarget.closest('tr')
+                            setRuleRow(row.index)
+                          }}
                           className="mt-1 block min-h-9 text-left text-xs font-medium text-bank-ink underline underline-offset-4"
                         >
                           Fazer sempre assim
@@ -271,9 +279,9 @@ export function ImportPreviewTable({
                           key={category.id}
                           initial={draftRule(row, category.id)}
                           categories={categories}
-                          onCancel={() => setRuleRow(null)}
+                          onCancel={closeRuleForm}
                           onSaved={() => {
-                            setRuleRow(null)
+                            closeRuleForm()
                             onRuleCreated()
                           }}
                         />

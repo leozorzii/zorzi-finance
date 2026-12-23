@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ghostButtonClass } from '@/components/field'
 
 /**
  * Botão que pede confirmação ali mesmo, sem janela por cima. Ao abrir, o foco vai para "Cancelar":
- * um Enter repetido sem querer não apaga nada.
+ * um Enter repetido sem querer não apaga nada. Ao cancelar, ele volta para o botão de origem.
  */
 export function ConfirmButton({
   label,
@@ -23,9 +23,25 @@ export function ConfirmButton({
   className?: string
 }) {
   const [asking, setAsking] = useState(false)
+  const returnFocus = useRef(false)
+  const close = () => {
+    returnFocus.current = true
+    setAsking(false)
+  }
+
   if (!asking) {
     return (
-      <button type="button" aria-label={ariaLabel} className={className} disabled={disabled} onClick={() => setAsking(true)}>
+      <button
+        type="button"
+        aria-label={ariaLabel}
+        className={className}
+        disabled={disabled}
+        ref={(element) => {
+          if (element && returnFocus.current) element.focus()
+          returnFocus.current = false
+        }}
+        onClick={() => setAsking(true)}
+      >
         {label}
       </button>
     )
@@ -38,13 +54,13 @@ export function ConfirmButton({
         className={ghostButtonClass}
         disabled={disabled}
         onClick={() => {
-          setAsking(false)
+          close()
           onConfirm()
         }}
       >
         {confirmLabel}
       </button>
-      <button type="button" autoFocus className={ghostButtonClass} onClick={() => setAsking(false)}>
+      <button type="button" autoFocus className={ghostButtonClass} onClick={() => close()}>
         Cancelar
       </button>
     </div>

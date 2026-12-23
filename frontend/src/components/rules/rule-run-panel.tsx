@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CategoryBadge } from '@/components/category-chip'
 import { ConfirmButton } from '@/components/confirm-button'
 import { DescriptionText } from '@/components/description-text'
@@ -22,6 +22,7 @@ export function RuleRunPanel({ categories }: { categories: Category[] }) {
   const runs = useQuery({ queryKey: queryKeys.ruleRuns, queryFn: fetchRuleRuns })
   const [open, setOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null) // recebe o foco quando o botão usado some
   const preview = useQuery({
     queryKey: queryKeys.ruleRunPreview,
     queryFn: fetchRuleRunPreview,
@@ -37,6 +38,7 @@ export function RuleRunPanel({ categories }: { categories: Category[] }) {
         `${restored} lançamento(s) voltaram à categoria anterior.` +
           (skipped ? ` ${skipped} ficaram como estão, porque mudaram depois.` : ''),
       )
+      heading.current?.focus()
       invalidateTransactionData(queryClient)
     },
   })
@@ -45,7 +47,7 @@ export function RuleRunPanel({ categories }: { categories: Category[] }) {
     <section aria-labelledby="reaplicar" className="flex flex-col gap-4 rounded-[28px] border border-border bg-card p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
-          <h2 id="reaplicar" className="m-0 text-lg font-semibold tracking-[-0.02em]">
+          <h2 ref={heading} tabIndex={-1} id="reaplicar" className="m-0 text-lg font-semibold tracking-[-0.02em] outline-none">
             Aplicar ao que já foi importado
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -60,6 +62,7 @@ export function RuleRunPanel({ categories }: { categories: Category[] }) {
             onClick={() => {
               setNotice(null)
               setOpen(true)
+              heading.current?.focus()
             }}
           >
             Ver o que mudaria
@@ -81,10 +84,14 @@ export function RuleRunPanel({ categories }: { categories: Category[] }) {
           key={preview.dataUpdatedAt} // prévia nova = seleção nova
           preview={preview.data}
           categories={categories}
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            setOpen(false)
+            heading.current?.focus()
+          }}
           onRefresh={() => void preview.refetch()}
           onApplied={(changed) => {
             setOpen(false)
+            heading.current?.focus()
             setNotice(`${changed} lançamento(s) mudaram de categoria.`)
             invalidateTransactionData(queryClient)
           }}

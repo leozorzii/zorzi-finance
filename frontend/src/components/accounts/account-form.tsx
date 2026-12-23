@@ -58,7 +58,7 @@ export function AccountForm({
       className="flex flex-col gap-4 rounded-[28px] border border-border bg-card p-4 sm:p-6"
       onSubmit={(event) => {
         event.preventDefault()
-        save.mutate()
+        if (!save.isPending) save.mutate()
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -69,6 +69,7 @@ export function AccountForm({
             value={name}
             required
             maxLength={100}
+            autoFocus
             placeholder="Ex.: Nubank Cartão"
             onChange={(event) => setName(event.target.value)}
           />
@@ -152,7 +153,7 @@ export function AccountForm({
         <button
           type="submit"
           className={primaryButtonClass}
-          disabled={!name.trim() || (isCard && (!closingDay || !dueDay)) || save.isPending}
+          disabled={!name.trim() || (isCard && (!closingDay || !dueDay))}
         >
           {save.isPending ? 'Salvando…' : 'Salvar conta'}
         </button>

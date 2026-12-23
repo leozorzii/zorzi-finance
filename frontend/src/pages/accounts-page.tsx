@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { AccountForm } from '@/components/accounts/account-form'
 import { ConfirmButton } from '@/components/confirm-button'
@@ -15,11 +15,13 @@ export function AccountsPage() {
   const accounts = useAccounts()
   const [editing, setEditing] = useState<string | 'new' | null>(null) // id da conta em edição
   const [notice, setNotice] = useState<string | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null) // recebe o foco quando o que o tinha some
 
   const remove = useMutation({
     mutationFn: (account: Account) => deleteAccount(account.id),
     onSuccess: (_data, account) => {
       setNotice(`Conta ${account.name} excluída.`)
+      heading.current?.focus()
       invalidateTransactionData(queryClient)
     },
   })
@@ -29,8 +31,12 @@ export function AccountsPage() {
     remove.reset()
     setEditing(target)
   }
-  function saved(message: string) {
+  function close() {
     setEditing(null)
+    heading.current?.focus()
+  }
+  function saved(message: string) {
+    close()
     setNotice(message)
     invalidateTransactionData(queryClient)
   }
@@ -39,7 +45,9 @@ export function AccountsPage() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
-          <h1 className="text-2xl font-semibold tracking-[-0.03em]">Contas</h1>
+          <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-[-0.03em] outline-none">
+            Contas
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Cada CSV entra em uma conta. No cartão, o fechamento e o vencimento dizem em que mês cada compra sai do bolso.
           </p>
@@ -53,7 +61,7 @@ export function AccountsPage() {
 
       {notice && <StateMessage>{notice}</StateMessage>}
       {remove.isError && <StateMessage tone="error">{remove.error.message}</StateMessage>}
-      {editing === 'new' && <AccountForm onSaved={saved} onCancel={() => setEditing(null)} />}
+      {editing === 'new' && <AccountForm onSaved={saved} onCancel={close} />}
 
       {accounts.isPending ? (
         <StateMessage>Carregando contas…</StateMessage>
@@ -71,7 +79,7 @@ export function AccountsPage() {
           {accounts.data.map((account) =>
             editing === account.id ? (
               <li key={account.id} className="lg:col-span-2">
-                <AccountForm account={account} onSaved={saved} onCancel={() => setEditing(null)} />
+                <AccountForm account={account} onSaved={saved} onCancel={close} />
               </li>
             ) : (
               <AccountCard

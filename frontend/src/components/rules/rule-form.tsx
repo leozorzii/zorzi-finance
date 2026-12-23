@@ -65,7 +65,7 @@ export function RuleForm({
       className="flex flex-col gap-4 rounded-[28px] border border-border bg-card p-4 text-sm sm:p-6"
       onSubmit={(event) => {
         event.preventDefault()
-        save.mutate()
+        if (!save.isPending) save.mutate()
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
@@ -76,6 +76,7 @@ export function RuleForm({
             value={name}
             maxLength={100}
             required
+            autoFocus
             onChange={(event) => setName(event.target.value)}
           />
         </Field>
@@ -179,15 +180,15 @@ export function RuleForm({
         <button
           type="button"
           className={ghostButtonClass}
-          disabled={!complete || test.isPending}
+          disabled={!complete}
           onClick={() => {
             save.reset()
-            test.mutate()
+            if (!test.isPending) test.mutate()
           }}
         >
           {test.isPending ? 'Testando…' : 'Testar regra'}
         </button>
-        <button type="submit" className={primaryButtonClass} disabled={!complete || !name.trim() || !categoryId || save.isPending}>
+        <button type="submit" className={primaryButtonClass} disabled={!complete || !name.trim() || !categoryId}>
           {save.isPending ? 'Salvando…' : 'Salvar regra'}
         </button>
         <button type="button" className={ghostButtonClass} onClick={onCancel}>

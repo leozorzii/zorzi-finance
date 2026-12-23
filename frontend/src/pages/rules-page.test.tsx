@@ -121,6 +121,39 @@ describe('RulesPage', () => {
   })
 })
 
+describe('foco do teclado', () => {
+  it('continua no botão depois de reordenar, para poder descer mais de uma posição', async () => {
+    let current = rules
+    const calls = mockApi({
+      ...base,
+      'GET /rules': () => current,
+      'PUT /rules/order': () => (current = [rules[1], rules[0]]),
+    })
+    const user = userEvent.setup()
+    renderApp(<RulesPage />)
+    ;(await screen.findByRole('button', { name: 'Descer Uber' })).focus()
+    await user.keyboard('{Enter}')
+
+    await waitFor(() => expect(screen.getAllByRole('heading', { level: 3 })[0]).toHaveTextContent('Quebrada'))
+    await waitFor(() => expect(calls.filter((call) => call.url === '/api/rules')).toHaveLength(2))
+    expect(screen.getByRole('button', { name: 'Descer Uber' })).toHaveFocus()
+  })
+
+  it('volta ao botão ao cancelar, e vai ao título quando o que tinha foco some', async () => {
+    mockApi({ ...base, 'PATCH /rules/r1': () => rules[0] })
+    const user = userEvent.setup()
+    renderApp(<RulesPage />)
+    await user.click(await screen.findByRole('button', { name: 'Excluir Uber' }))
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Excluir Uber' })).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Editar Uber' }))
+    expect(screen.getByLabelText('Nome da regra')).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Salvar regra' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Regras' })).toHaveFocus())
+  })
+})
+
 describe('Aplicar ao que já foi importado', () => {
   const change = (id: string, originKnown: boolean) => ({
     transaction_id: id,
