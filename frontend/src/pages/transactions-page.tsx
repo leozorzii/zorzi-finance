@@ -11,7 +11,8 @@ import { displayName } from '@/lib/display-name'
 import { makeFormatters, toNumber } from '@/lib/format'
 import { formatDate } from '@/lib/format-date'
 import { currentMonth, monthRange } from '@/lib/month-range'
-import { queryKeys } from '@/lib/query-keys'
+import { invalidateTransactionData, queryKeys } from '@/lib/query-keys'
+import { responsiveTable } from '@/lib/responsive-table'
 import { cn } from '@/lib/utils'
 import type { TransactionFilters } from '@/types/api'
 
@@ -52,7 +53,7 @@ export function TransactionsPage() {
   const changeCategory = useMutation({
     mutationFn: ({ id, category }: { id: string; category: string }) =>
       updateTransactionCategory(id, category || null),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll }),
+    onSuccess: () => invalidateTransactionData(queryClient),
   })
 
   const changeNote = useMutation({
@@ -165,26 +166,28 @@ export function TransactionsPage() {
       ) : list.data.items.length === 0 ? (
         <StateMessage>Nenhum lançamento para esses filtros.</StateMessage>
       ) : (
-        <div className="overflow-x-auto rounded-[28px] border border-border bg-card" aria-busy={list.isFetching}>
-          <table className="w-full min-w-[900px] text-left text-sm">
+        <div className="rounded-[28px] border border-border bg-card" aria-busy={list.isFetching}>
+          <table role="table" className={responsiveTable.table}>
             <caption className="sr-only">Lançamentos</caption>
-            <thead className="text-muted-foreground">
-              <tr className="border-b border-border">
-                <th scope="col" className="px-4 py-3 font-medium">Data</th>
-                <th scope="col" className="px-4 py-3 font-medium">Descrição</th>
-                <th scope="col" className="px-4 py-3 font-medium">Conta</th>
-                <th scope="col" className="px-4 py-3 font-medium">Categoria</th>
-                <th scope="col" className="px-4 py-3 font-medium">Nota</th>
-                <th scope="col" className="px-4 py-3 text-right font-medium">Valor</th>
+            <thead role="rowgroup" className={responsiveTable.head}>
+              <tr role="row" className="border-b border-border">
+                <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Data</th>
+                <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Descrição</th>
+                <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Conta</th>
+                <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Categoria</th>
+                <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Nota</th>
+                <th role="columnheader" scope="col" className="px-4 py-3 text-right font-medium">Valor</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup" className={responsiveTable.body}>
               {list.data.items.map((transaction) => {
                 const amount = toNumber(transaction.amount)
                 return (
-                  <tr key={transaction.id} className="border-b border-border last:border-0">
-                    <td className="whitespace-nowrap px-4 py-3">{formatDate(transaction.date)}</td>
-                    <td className="px-4 py-3">
+                  <tr key={transaction.id} role="row" className={responsiveTable.row}>
+                    <td role="cell" className={cn(responsiveTable.cell, 'whitespace-nowrap max-lg:order-3 max-lg:text-xs max-lg:text-muted-foreground')}>
+                      {formatDate(transaction.date)}
+                    </td>
+                    <td role="cell" className={cn(responsiveTable.cell, 'max-lg:order-1')}>
                       <DescriptionText description={transaction.description} bankType={transaction.bank_type} />
                       {transaction.total_installments && (
                         <span className="ml-2 text-muted-foreground">
@@ -197,8 +200,10 @@ export function TransactionsPage() {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">{accountName(transaction.account_id)}</td>
-                    <td className="px-4 py-3">
+                    <td role="cell" className={cn(responsiveTable.cell, 'text-muted-foreground max-lg:order-4 max-lg:text-right max-lg:text-xs')}>
+                      {accountName(transaction.account_id)}
+                    </td>
+                    <td role="cell" className={cn(responsiveTable.cell, 'max-lg:order-5 max-lg:col-span-2')}>
                       <CategoryChipSelect
                         id={`tx-${transaction.id}`}
                         label={`Categoria de ${displayName(transaction.description, transaction.bank_type)}`}
@@ -208,7 +213,7 @@ export function TransactionsPage() {
                         allowEmpty
                       />
                     </td>
-                    <td className="px-4 py-3">
+                    <td role="cell" className={cn(responsiveTable.cell, 'max-lg:order-6 max-lg:col-span-2')}>
                       <NoteInput
                         id={`note-${transaction.id}`}
                         label={`Nota de ${displayName(transaction.description, transaction.bank_type)}`}
@@ -217,8 +222,10 @@ export function TransactionsPage() {
                       />
                     </td>
                     <td
+                      role="cell"
                       className={cn(
-                        'whitespace-nowrap px-4 py-3 text-right tabular-nums',
+                        responsiveTable.cell,
+                        'whitespace-nowrap text-right tabular-nums max-lg:order-2 max-lg:font-medium',
                         amount < 0 ? 'text-negative' : 'text-positive',
                       )}
                     >

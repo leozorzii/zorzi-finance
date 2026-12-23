@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockApi } from '@/test/fetch-mock'
+import { renderApp } from '@/test/render-app'
 import type { ImportPreview } from '@/types/api'
 import { ImportPage } from './import-page'
 
@@ -20,6 +20,7 @@ const preview: ImportPreview = {
   account_id: 'acc-1',
   new_count: 2,
   duplicate_count: 1,
+  warnings: [],
   rows: [
     {
       index: 0,
@@ -70,12 +71,7 @@ const preview: ImportPreview = {
 }
 
 function renderPage() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={client}>
-      <ImportPage />
-    </QueryClientProvider>,
-  )
+  return renderApp(<ImportPage />)
 }
 
 afterEach(() => {
@@ -168,5 +164,42 @@ describe('ImportPage', () => {
     await screen.findByText(/3 lançamento\(s\) removido\(s\)/)
     await waitFor(() => expect(screen.getByText('Nenhuma importação ainda.')).toBeInTheDocument())
     expect(calls.some((call) => call.method === 'DELETE' && call.url === '/api/imports/imp-9')).toBe(true)
+  })
+})
+
+describe('correção que vira regra', () => {
+  it('oferece a regra na linha corrigida, salva e refaz a prévia mantendo a correção', async () => {
+    let previews = 0
+    const calls = mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /imports': () => [],
+      'POST /imports/preview': () => {
+        previews += 1
+        return { ...preview, warnings: previews > 1 ? ['A regra "Velha" foi ignorada.'] : [] }
+      },
+      'POST /rules': () => ({ id: 'r' }),
+    })
+    const user = userEvent.setup()
+    renderApp(<ImportPage />)
+    await screen.findByRole('option', { name: /Nubank Cartão/ })
+    await user.upload(screen.getByLabelText(/CSV/), new File(['date,title,amount\n'], 'f.csv', { type: 'text/csv' }))
+    await user.click(await screen.findByRole('button', { name: /prévia/i }))
+    const select = await screen.findByRole('combobox', { name: /Categoria.*Corrida Teste/ })
+    expect(screen.queryByRole('button', { name: /Criar regra a partir de/ })).not.toBeInTheDocument()
+
+    await user.selectOptions(select, 'cat-app')
+    await user.click(screen.getByRole('button', { name: 'Criar regra a partir de Corrida Teste' }))
+    expect(screen.getByLabelText('Texto ou valor')).toHaveValue('Corrida Teste')
+    await user.click(screen.getByRole('button', { name: 'Salvar regra' }))
+
+    expect(await screen.findByText(/A prévia abaixo já considera a regra nova/)).toBeInTheDocument()
+    expect(previews).toBe(2)
+    expect(screen.getByText('A regra "Velha" foi ignorada.')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /Categoria.*Corrida Teste/ })).toHaveValue('cat-app')
+    expect(JSON.parse(String(calls.find((call) => call.url === '/api/rules')?.body))).toMatchObject({
+      conditions: [{ field: 'description', op: 'contains', value: 'Corrida Teste' }],
+      category_id: 'cat-app',
+    })
   })
 })
