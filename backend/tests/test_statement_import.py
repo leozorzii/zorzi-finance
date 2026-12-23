@@ -437,3 +437,144 @@ def test_health_rule_covers_gym_and_lab_names(
     pattern = rule.conditions[0]["value"]
 
     assert bool(re.search(pattern, normalize_text(description))) is expected
+
+
+@pytest.mark.parametrize(
+    ("description", "amount", "expected"),
+    [
+        ("JOAO BARBOSA (Transferência enviada)", "-1.00", "Pix para pessoas"),
+        ("JOAO BARBOSA", "1.00", "Renda"),
+        ("BARBEARIA DO JOAO", "-1.00", "Barbearia"),
+        ("NAVALHA BARBER SHOP", "-1.00", "Barbearia"),
+        ("MERCADO LIVRE", "-1.00", "Compras online"),
+        ("MERCADOLIVRE", "-1.00", "Compras online"),
+        ("MERCADO DO BAIRRO", "-1.00", "Alimentação"),
+        ("UBERLANDIA PAPELARIA", "-1.00", "Outros"),
+        ("Uber *Trip", "-1.00", "Transporte por app"),
+        ("BANANA PRATA", "-1.00", "Outros"),
+        ("ANA SILVA", "1.00", "A confirmar"),
+    ],
+)
+def test_preview_uses_whole_names(
+    session: Session, checking: Account, description: str, amount: str, expected: str
+) -> None:
+    seed_defaults(session, known_people=["Ana"])
+    kind = (
+        "Transferência recebida pelo Pix" if amount == "1.00" else "Transferência enviada pelo Pix"
+    )
+    content = (
+        f"Data,Valor,Identificador,Descrição\n01/12/2026,{amount},id-1,{kind} - {description}\n"
+    )
+    row = build_preview(session, checking, content.encode()).rows[0]
+    assert names_by_id(session)[row.category_id] == expected
+
+
+def test_seed_preserves_custom_category(session: Session, checking: Account) -> None:
+    category = session.scalars(select(Category).where(Category.name == "Repasse")).one()
+    category.kind, category.color = "expense", "tag-2"
+    session.commit()
+    seed_defaults(session)
+    session.refresh(category)
+    assert (category.kind, category.color) == ("expense", "tag-2")
+
+
+def test_clear_category_recomputes_exclusion(client: TestClient, imported_id: str) -> None:
+    categories = {c["name"]: c["id"] for c in client.get("/categories").json()}
+    items = client.get("/transactions", params={"limit": 500}).json()["items"]
+    purchase = next(t for t in items if t["bank_type"] == "Compra no débito")
+    payment = next(t for t in items if t["bank_type"] == "Pagamento de fatura")
+    url = f"/transactions/{purchase['id']}/category"
+    response = client.patch(url, json={"category_id": categories["Repasse"]})
+    assert response.json()["exclude_from_reports"] is True
+    assert client.patch(url, json={"category_id": None}).json()["exclude_from_reports"] is False
+    response = client.patch(f"/transactions/{payment['id']}/category", json={"category_id": None})
+    assert response.json()["exclude_from_reports"] is True
+
+
+@pytest.mark.parametrize("query", ["farmacia", "FARMÁCIA", "%", "_"])
+def test_search_is_literal_and_accent_insensitive(
+    client: TestClient, session: Session, checking: Account, query: str
+) -> None:
+    content = (
+        "Data,Valor,Identificador,Descrição\n"
+        "01/12/2026,-1.00,id-1,Compra no débito - Farmácia 10%_A\n"
+        "02/12/2026,-1.00,id-2,Compra no débito - Padaria\n"
+    )
+    confirm_import(session, checking, "teste.csv", content.encode(), {})
+    body = client.get("/transactions", params={"q": query, "limit": 1}).json()
+    assert body["total"] == 1
+    assert body["items"][0]["description"] == "Farmácia 10%_A"
+
+
+def test_invalid_stored_regex_warns_once_and_keeps_preview(
+    client: TestClient, session: Session, checking: Account, caplog: pytest.LogCaptureFixture
+) -> None:
+    category = session.scalars(select(Category).where(Category.name == "Repasse")).one()
+    session.add(
+        Rule(
+            name="Antiga",
+            priority=1,
+            conditions=[{"field": "description", "op": "regex", "value": "["}],
+            actions={"set_category": str(category.id)},
+        )
+    )
+    session.commit()
+    response = client.post(
+        "/imports/preview",
+        data={"account_id": str(checking.id)},
+        files={"file": ("extrato.csv", STATEMENT, "text/csv")},
+    )
+    assert response.status_code == 200
+    assert response.json()["new_count"] == 78
+    assert len([m for m in caplog.messages if "Regra inválida" in m]) == 1
+
+
+def test_stale_preview_conflict_rolls_back_whole_batch(
+    client: TestClient, session: Session, checking: Account, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.models import ImportLog
+    from app.services import importing
+
+    # Ambas as requisições viram as linhas como novas antes do primeiro commit.
+    preview = build_preview(session, checking, STATEMENT)
+    confirm_import(session, checking, "extrato.csv", STATEMENT, {})
+    monkeypatch.setattr(importing, "build_preview", lambda *_: preview)
+    response = client.post(
+        "/imports",
+        data={"account_id": str(checking.id)},
+        files={"file": ("extrato.csv", STATEMENT, "text/csv")},
+    )
+    assert response.status_code == 409
+    assert "outra importação" in response.json()["detail"]
+    assert session.scalar(select(func.count()).select_from(Transaction)) == 78
+    assert session.scalar(select(func.count()).select_from(ImportLog)) == 1
+
+
+def test_reject_invalid_regex_on_create_and_edit(
+    client: TestClient, session: Session, checking: Account
+) -> None:
+    category = session.scalars(select(Category).where(Category.name == "Repasse")).one()
+    condition = {"field": "description", "op": "regex", "value": "["}
+    payload = {
+        "name": "Teste",
+        "conditions": [
+            {"field": "description", "op": "equals", "value": "A"},
+            condition,
+        ],
+        "actions": {"set_category": str(category.id)},
+    }
+    response = client.post("/rules", json=payload)
+    assert response.status_code == 422
+    assert "inválida" in response.json()["detail"]
+    assert session.scalar(select(Rule).where(Rule.name == "Teste")) is None
+
+    condition["value"] = "^A"
+    saved = client.post("/rules", json=payload)
+    assert saved.status_code == 201
+    rule_id = saved.json()["id"]
+    condition["value"] = "("
+    response = client.put(f"/rules/{rule_id}", json=payload)
+    assert response.status_code == 422
+    assert "inválida" in response.json()["detail"]
+    session.expire_all()
+    assert session.get(Rule, uuid.UUID(rule_id)).conditions[1]["value"] == "^A"
