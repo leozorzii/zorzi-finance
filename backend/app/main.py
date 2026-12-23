@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
 from app.core.database import SessionLocal
-from app.routers import accounts, categories, dashboard, imports, transactions
+from app.routers import accounts, categories, dashboard, imports, rules, transactions
 from app.seed import load_known_people, seed_defaults
 
 logger = logging.getLogger("zorzi")
@@ -31,7 +31,7 @@ app = FastAPI(title="Zorzi Finance", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
-    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["*"],
 )
 
@@ -40,6 +40,7 @@ app.include_router(categories.router)
 app.include_router(transactions.router)
 app.include_router(imports.router)
 app.include_router(dashboard.router)
+app.include_router(rules.router)
 
 
 @app.get("/health")
