@@ -52,7 +52,10 @@ export function TransactionsPage() {
   const changeCategory = useMutation({
     mutationFn: ({ id, category }: { id: string; category: string }) =>
       updateTransactionCategory(id, category || null),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard })
+    },
   })
 
   const changeNote = useMutation({
@@ -166,7 +169,7 @@ export function TransactionsPage() {
         <StateMessage>Nenhum lançamento para esses filtros.</StateMessage>
       ) : (
         <div className="overflow-x-auto rounded-[28px] border border-border bg-card" aria-busy={list.isFetching}>
-          <table className="w-full min-w-[900px] text-left text-sm">
+          <table className="ledger w-full lg:min-w-[900px] text-left text-sm">
             <caption className="sr-only">Lançamentos</caption>
             <thead className="text-muted-foreground">
               <tr className="border-b border-border">

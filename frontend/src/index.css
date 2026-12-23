@@ -371,3 +371,26 @@
   transform: none;
   color: var(--foreground);
 }
+
+@media (width < 64rem) {
+  .ledger, .ledger tbody { display: block; }
+  .ledger thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ledger tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 1rem;
+    gap: .65rem;
+  }
+  .ledger td { padding: 0; grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+  .ledger td:first-child { grid-area: 1 / 1; font-size: .75rem; color: var(--muted-foreground); }
+  .ledger:not(.preview-ledger) td:last-child, .preview-ledger td:nth-child(5) {
+    grid-area: 1 / 2;
+    font-weight: 600;
+  }
+  .ledger:not(.preview-ledger) td:nth-child(3) { font-size: .8rem; }
+  .preview-ledger td:nth-child(2) { font-size: .75rem; color: var(--muted-foreground); }
+  .preview-ledger td:nth-child(2)::before { content: "Caixa · "; }
+  .ledger td > div, .ledger select { max-width: 100%; }
+}
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }

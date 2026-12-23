@@ -22,7 +22,7 @@ export function BankCardSelector({
   return (
     <div className={className}>
       <div id={legendId} className="mb-2.5 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
-        Cartão
+        Banco
       </div>
       <div role="radiogroup" aria-labelledby={legendId} className="grid grid-cols-3 gap-2 sm:flex sm:gap-3">
         {BANKS.map((bank) => (

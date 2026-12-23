@@ -23,6 +23,7 @@ export function ImportHistory() {
       setNotice(`Importação desfeita: ${result.removed} lançamento(s) removido(s).`)
       void queryClient.invalidateQueries({ queryKey: queryKeys.imports })
       void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard })
     },
   })
 
