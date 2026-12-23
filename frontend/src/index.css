@@ -103,6 +103,9 @@
   --wave-nubank-b: #820ad1;
   --wave-inter-a: #d95f00;
   --wave-inter-b: #b54b00;
+  /* Contas de outras instituições: neutro, sem lembrar nenhum banco. */
+  --wave-other-a: #64748b;
+  --wave-other-b: #334155;
 
   /* Arte dos mockups de cartão do seletor (identidade fixa de cada banco; só nome, sem logo). */
   --art-nubank-a: #9b3fe6;
@@ -154,6 +157,8 @@
   --wave-nubank-b: #9b3fe6;
   --wave-inter-a: #ffb366;
   --wave-inter-b: #ff7a00;
+  --wave-other-a: #94a3b8;
+  --wave-other-b: #cbd5e1;
 }
 
 /* ---------- Nubank (roxo) ---------- */

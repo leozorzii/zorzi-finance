@@ -1,10 +1,34 @@
+import type { QueryClient } from '@tanstack/react-query'
 import type { TransactionFilters } from '@/types/api'
+import type { Bank } from '@/types/bank'
+import type { DateBasis } from '@/types/dashboard'
 
 /** Chaves do TanStack Query num só lugar: invalidar `['transactions']` pega todas as listas. */
 export const queryKeys = {
   accounts: ['accounts'] as const,
   categories: ['categories'] as const,
   imports: ['imports'] as const,
+  rules: ['rules'] as const,
+  ruleRuns: ['rule-runs'] as const,
+  ruleRunPreview: ['rule-runs', 'preview'] as const,
   transactionsAll: ['transactions'] as const,
   transactions: (filters: TransactionFilters) => ['transactions', filters] as const,
+  dashboardAll: ['dashboard'] as const,
+  dashboard: (bank: Bank, month: string | null, basis: DateBasis) => ['dashboard', bank, month, basis] as const,
+}
+
+/**
+ * Chame depois de qualquer mudança em lançamentos (importar, desfazer, trocar categoria, mudar os
+ * dias do cartão, reaplicar regras): tudo o que é calculado a partir deles precisa ser relido.
+ */
+export function invalidateTransactionData(client: QueryClient): void {
+  for (const queryKey of [
+    queryKeys.transactionsAll,
+    queryKeys.dashboardAll,
+    queryKeys.imports,
+    queryKeys.accounts, // quantidade de lançamentos por conta
+    queryKeys.ruleRuns,
+  ]) {
+    void client.invalidateQueries({ queryKey })
+  }
 }

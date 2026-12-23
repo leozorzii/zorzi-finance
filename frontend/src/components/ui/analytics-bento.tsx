@@ -9,6 +9,8 @@
  *   - delta com semântica de GASTO: subiu = vermelho/seta para cima; caiu = verde/seta para baixo;
  *   - cores vêm de tokens CSS (var(--...)), não de hex soltos;
  *   - card B é genérico (duas ondas, eixo por dia) e os tooltips mostram o dia do mês;
+ *   - um terceiro conjunto opcional de ondas (`extra`), para contas de outras instituições;
+ *   - mês com um dia só (dia 1º) desenha o ponto, e período sem gasto diz isso no treemap;
  *   - acessibilidade: tiles do treemap são texto de verdade, seletor de ano é radiogroup.
  * Nenhum cálculo financeiro acontece aqui: o componente só formata e desenha o que recebe.
  */
@@ -73,9 +75,13 @@ export type AnalyticsBentoProps = Omit<React.ComponentPropsWithoutRef<'div'>, 'c
     days: number
     up?: WaveSet
     down?: WaveSet
+    /** desenhado para baixo, junto de `down`, com cor própria */
+    extra?: WaveSet
   }
   categories: {
     title: string
+    /** índice do período aberto no começo (padrão: o primeiro) */
+    initialPeriod?: number
     /** `color` e `ink` aceitam qualquer cor CSS, inclusive var(--cat-1) */
     groups: { id: string; name: string; color: string; ink: string }[]
     periods: { label: string; total: number; delta: number | null; compare: string }[]
@@ -425,7 +431,7 @@ function TrendChart({
     return () => cancelAnimationFrame(raf)
   }, [W])
 
-  const empty = series.length < 2
+  const empty = series.length === 0
   const vals = series.map((s) => s.value)
   const lo = Math.min(...vals)
   const hi = Math.max(...vals)
@@ -440,7 +446,7 @@ function TrendChart({
   const Y = (v: number) => top + (1 - (v - mn) / (mx - mn)) * (H - top - bot)
   const ticks: number[] = []
   if (!empty) for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(v)
-  const P = vals.map((v, i) => [14 + (i / (vals.length - 1)) * (W - 66), Y(v)] as [number, number])
+  const P = vals.map((v, i) => [14 + (i / Math.max(1, vals.length - 1)) * (W - 66), Y(v)] as [number, number])
   const d = W && !empty ? smooth(P) : ''
   const last = P[P.length - 1]
 
@@ -507,7 +513,7 @@ function TrendChart({
               </text>
             </g>
           ))}
-          <path d={`${d}L${last[0]},${H}L${P[0][0]},${H}Z`} fill={`url(#${id}a)`} mask={`url(#${id}k)`} />
+          {d && <path d={`${d}L${last[0]},${H}L${P[0][0]},${H}Z`} fill={`url(#${id}a)`} mask={`url(#${id}k)`} />}
           <path
             d={d}
             pathLength={1}
@@ -548,12 +554,13 @@ function TrendChart({
 /*  B: duas ondas por dia do mês (uma para cima, outra para baixo)      */
 /* ------------------------------------------------------------------ */
 
-type Wave = { values: number[]; dir: -1 | 1; k: number; g: 'u' | 'd' }
+type Wave = { values: number[]; dir: -1 | 1; k: number; g: 'u' | 'd' | 'e' }
 
 function WavesChart({
   days,
   up,
   down,
+  extra,
   f,
   labels,
   tip,
@@ -562,6 +569,7 @@ function WavesChart({
   days: number
   up?: WaveSet
   down?: WaveSet
+  extra?: WaveSet
   f: Formatters
   labels: BentoLabels
   tip: TipRef
@@ -577,8 +585,9 @@ function WavesChart({
     () => [
       ...(up ? [up.current, ...up.previous].map((values, k): Wave => ({ values: values.slice(0, days), dir: -1, k, g: 'u' })) : []),
       ...(down ? [down.current, ...down.previous].map((values, k): Wave => ({ values: values.slice(0, days), dir: 1, k, g: 'd' })) : []),
+      ...(extra ? [extra.current, ...extra.previous].map((values, k): Wave => ({ values: values.slice(0, days), dir: 1, k, g: 'e' })) : []),
     ],
-    [up, down, days],
+    [up, down, extra, days],
   )
   const max = Math.max(1, ...sets.flatMap((s) => s.values))
   const pad = 18
@@ -615,8 +624,9 @@ function WavesChart({
       Math.min(days - 1, Math.round(((e.clientX - r.left - pad - 6) / (W - 2 * pad - 12)) * (days - 1))),
     )
     const rows: Tip['rows'] = []
-    if (up && up.current[i] !== undefined) rows.push({ label: up.label, value: f.moneyExact(up.current[i]), color: up.colors[1] })
-    if (down && down.current[i] !== undefined) rows.push({ label: down.label, value: f.moneyExact(down.current[i]), color: down.colors[1] })
+    for (const set of [up, down, extra]) {
+      if (set && set.current[i] !== undefined) rows.push({ label: set.label, value: f.moneyExact(set.current[i]), color: set.colors[1] })
+    }
     if (!rows.length) {
       setHover(null)
       tip.current?.hide()
@@ -630,7 +640,7 @@ function WavesChart({
   }
 
   const dayTicks = [1, 5, 10, 15, 20, 25, 30].filter((d) => d <= days)
-  const names = [up?.label, down?.label].filter(Boolean).join(' × ')
+  const names = [up?.label, down?.label, extra?.label].filter(Boolean).join(' × ')
 
   return (
     <div
@@ -640,8 +650,8 @@ function WavesChart({
       {W > 0 && (
         <svg width={W} height={H} className="block" role="img" aria-label={labels.wavesAria(names)}>
           <defs>
-            {(['u', 'd'] as const).map((g) => {
-              const set = g === 'u' ? up : down
+            {(['u', 'd', 'e'] as const).map((g) => {
+              const set = { u: up, d: down, e: extra }[g]
               return set ? (
                 <linearGradient key={g} id={`${id}${g}`} x1="0" x2="1" y1="0" y2="0">
                   <stop offset=".1" style={{ stopColor: set.colors[0] }} />
@@ -803,6 +813,11 @@ function Treemap({
       aria-label={labels.categoriesAria(data.title, periodLabel)}
       className="relative mt-1.5 h-[300px] sm:h-[340px]"
     >
+      {items.length === 0 && (
+        <p className="grid h-full place-items-center rounded-[14px] border border-dashed border-border text-sm text-muted-foreground">
+          {labels.noData}
+        </p>
+      )}
       {rects.map((r) => {
         const g = data.groups.find((x) => x.id === r.group)
         const w = r.w - G
@@ -1110,7 +1125,7 @@ export function AnalyticsBento({
   ...rest
 }: AnalyticsBentoProps) {
   const tip = React.useRef<TipApi | null>(null) as TipRef
-  const [period, setPeriod] = React.useState(0)
+  const [period, setPeriod] = React.useState(categories.initialPeriod ?? 0)
   const [year, setYear] = React.useState(0)
   const [shown, setShown] = React.useState(false)
   React.useEffect(() => {
@@ -1134,7 +1149,7 @@ export function AnalyticsBento({
       shown ? 'translate-y-0 opacity-100' : 'translate-y-3.5 opacity-0',
       ['', 'delay-75', 'delay-150', 'delay-200'][i],
     )
-  const hasPrevious = (waves.up?.previous.length ?? 0) > 0 || (waves.down?.previous.length ?? 0) > 0
+  const hasPrevious = (waves.up?.previous.length ?? 0) > 0 || (waves.down?.previous.length ?? 0) > 0 || (waves.extra?.previous.length ?? 0) > 0
 
   return (
     <div className={cn('w-full text-foreground', className)} style={{ fontFamily, ...style }} {...rest}>
@@ -1165,7 +1180,7 @@ export function AnalyticsBento({
               </div>
               {waves.note && <div className="mt-2 text-[13px] tracking-[-0.01em] text-muted-foreground">{waves.note}</div>}
               <div className="mt-3.5 flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs tracking-[-0.01em] text-muted-foreground">
-                {[waves.up, waves.down].map(
+                {[waves.up, waves.down, waves.extra].map(
                   (set) =>
                     set && (
                       <span key={set.label} className="inline-flex items-center gap-1.5">
@@ -1182,7 +1197,7 @@ export function AnalyticsBento({
                 )}
               </div>
             </div>
-            <WavesChart days={waves.days} up={waves.up} down={waves.down} f={f} labels={labels} tip={tip} mono={monoFamily} />
+            <WavesChart days={waves.days} up={waves.up} down={waves.down} extra={waves.extra} f={f} labels={labels} tip={tip} mono={monoFamily} />
           </div>
         </Card>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentMonth, monthRange } from './month-range'
+import { currentMonth, monthRange, shiftMonth } from './month-range'
 
 describe('monthRange', () => {
   it('devolve primeiro e último dia do mês', () => {
@@ -24,4 +24,10 @@ describe('currentMonth', () => {
     expect(currentMonth(new Date(2026, 0, 15))).toBe('2026-01')
     expect(currentMonth(new Date(2026, 10, 30))).toBe('2026-11')
   })
+})
+
+it('shiftMonth atravessa a virada do ano nos dois sentidos', () => {
+  expect(shiftMonth('2026-01', -1)).toBe('2025-12')
+  expect(shiftMonth('2025-12', 1)).toBe('2026-01')
+  expect(shiftMonth('2026-03', -14)).toBe('2025-01')
 })

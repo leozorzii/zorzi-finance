@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dashboardFixture } from '@/test/dashboard-fixture'
+import { mockApi } from '@/test/fetch-mock'
+import { renderApp } from '@/test/render-app'
+import { BankThemeProvider } from '@/theme/bank-theme-provider'
+import { DashboardPage } from './dashboard-page'
+
+const renderPage = (route = '/') =>
+  renderApp(
+    <BankThemeProvider>
+      <DashboardPage />
+    </BankThemeProvider>,
+    route,
+  )
+
+beforeEach(() => {
+  localStorage.clear()
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('DashboardPage', () => {
+  it('pede o mês atual ao backend e mostra o mês que ele devolveu', async () => {
+    const calls = mockApi({ 'GET /dashboard': () => dashboardFixture() })
+    renderPage()
+
+    expect(await screen.findByText('Novembro de 2026')).toBeInTheDocument()
+    expect(calls[0].url).toBe('/api/dashboard?bank=all&basis=date')
+    expect(screen.getByLabelText('Mês')).toHaveValue('2026-11')
+  })
+
+  it('troca de mês pelas setas e pelo campo', async () => {
+    const calls = mockApi({ 'GET /dashboard': () => dashboardFixture() })
+    const user = userEvent.setup()
+    renderPage('/?mes=2026-01')
+    await screen.findByText('Novembro de 2026')
+
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    await waitFor(() => expect(calls.at(-1)?.url).toContain('month=2025-12'))
+    fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-02' } })
+    await waitFor(() => expect(calls.at(-1)?.url).toContain('month=2026-02'))
+  })
+
+  it('a visão por data de caixa muda a consulta e a explicação na tela', async () => {
+    const calls = mockApi({ 'GET /dashboard': () => dashboardFixture() })
+    const user = userEvent.setup()
+    renderPage()
+    expect(await screen.findByText(/no dia em que foi feito/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: 'Data de caixa' }))
+
+    expect(screen.getByText(/no vencimento da fatura/)).toBeInTheDocument()
+    await waitFor(() => expect(calls.at(-1)?.url).toContain('basis=effective_date'))
+  })
+
+  it('oferece importar quando não há gasto nenhum', async () => {
+    const data = dashboardFixture()
+    const [year] = data.seasonality.years
+    mockApi({ 'GET /dashboard': () => ({ ...data, seasonality: { years: [{ ...year, transaction_count: 0 }] } }) })
+    renderPage()
+
+    expect(await screen.findByRole('link', { name: 'Importar um CSV' })).toHaveAttribute('href', '/importar')
+  })
+
+  it('mostra o erro e deixa tentar de novo', async () => {
+    let fail = true
+    mockApi({
+      'GET /dashboard': () => (fail ? new Response('{"detail":"fora do ar"}', { status: 503 }) : dashboardFixture()),
+    })
+    const user = userEvent.setup()
+    renderPage()
+
+    const retry = await screen.findByRole('button', { name: /tentar/i })
+    fail = false
+    await user.click(retry)
+    expect(await screen.findByText('Novembro de 2026')).toBeInTheDocument()
+  })
+})
