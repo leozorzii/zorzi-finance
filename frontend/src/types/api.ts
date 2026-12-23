@@ -4,13 +4,33 @@ export type Money = string
 
 export type AccountType = 'checking' | 'credit_card'
 
+export type Institution = 'nubank' | 'inter' | 'other'
+
 export interface Account {
   id: string
   name: string
   type: AccountType
   closing_day: number | null
   due_day: number | null
-  institution: string
+  institution: Institution
+  transaction_count: number
+}
+
+export interface AccountInput {
+  name: string
+  type: AccountType
+  institution: Institution
+  closing_day: number | null
+  due_day: number | null
+}
+
+export interface AccountUpdate extends AccountInput {
+  /** Refazer a data de caixa do que já foi importado quando os dias do cartão mudam. */
+  recalculate_effective_dates: boolean
+}
+
+export interface AccountUpdated extends Account {
+  recalculated: number
 }
 
 export interface Category {
@@ -44,12 +64,15 @@ export interface ImportPreview {
   new_count: number
   duplicate_count: number
   rows: ImportPreviewRow[]
+  /** Regras ignoradas por estarem quebradas. */
+  warnings: string[]
 }
 
 export interface ImportConfirm {
   import_id: string | null
   imported: number
   skipped_duplicates: number
+  warnings: string[]
 }
 
 export interface ImportLog {
@@ -95,4 +118,65 @@ export interface TransactionFilters {
   excludeFromReports?: boolean
   limit: number
   offset: number
+}
+
+export type RuleField = 'description' | 'bank_type' | 'amount'
+
+export interface RuleCondition {
+  field: RuleField
+  op: string
+  value: string
+}
+
+export interface Rule {
+  id: string
+  name: string
+  conditions: RuleCondition[]
+  category_id: string | null
+  is_active: boolean
+  /** default = veio com o app; edited = era do app e você mudou; user = criada por você. */
+  origin: 'default' | 'edited' | 'user'
+  /** Por que a regra está sendo ignorada, se estiver quebrada. */
+  problem: string | null
+}
+
+export interface RuleInput {
+  name: string
+  conditions: RuleCondition[]
+  category_id: string
+}
+
+export interface RuleTestResult {
+  matched: number
+  already_in_category: number | null
+  samples: Pick<Transaction, 'id' | 'date' | 'description' | 'bank_type' | 'amount' | 'category_id'>[]
+}
+
+export interface RuleChangeChoice {
+  transaction_id: string
+  from_category_id: string | null
+  to_category_id: string
+}
+
+export interface ProposedChange extends RuleChangeChoice {
+  date: string
+  description: string
+  bank_type: string | null
+  amount: Money
+  /** null = nenhuma regra casou; vale a categoria de reserva (Outros ou Renda). */
+  rule_name: string | null
+  /** false = lançamento antigo: não se sabe se a categoria atual foi escolhida por você. */
+  origin_known: boolean
+}
+
+export interface RuleRunPreview {
+  changes: ProposedChange[]
+  protected: number
+  warnings: string[]
+}
+
+export interface RuleRun {
+  id: string
+  created_at: string
+  changed: number
 }

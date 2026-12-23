@@ -13,7 +13,8 @@ export default defineConfig({
     // No dev, o front chama /api/... e o Vite repassa para o FastAPI (sem CORS).
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        // Outra porta? Defina API_PROXY_TARGET antes de rodar `npm run dev`.
+        target: process.env.API_PROXY_TARGET ?? 'http://localhost:8000',
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/api/, ''),
       },

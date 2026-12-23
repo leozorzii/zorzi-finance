@@ -2,18 +2,19 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_session
 from app.models import Category, Transaction
-from app.models.category import EXCLUDED_KINDS
 from app.schemas.transaction import (
     TransactionCategoryUpdate,
     TransactionList,
     TransactionNoteUpdate,
     TransactionRead,
 )
+from app.services.reports_scope import is_bill_payment, is_excluded_from_reports
+from app.services.text import normalize_text
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 
@@ -43,15 +44,9 @@ def list_transactions(
         # true = só os lançamentos fora dos relatórios; false = só os que entram neles.
         filters.append(Transaction.exclude_from_reports == exclude_from_reports)
     if q and q.strip():
-        # Busca no texto original do banco, no tipo e na nota do usuário.
-        pattern = f"%{q.strip()}%"
-        filters.append(
-            or_(
-                Transaction.description.ilike(pattern),
-                Transaction.bank_type.ilike(pattern),
-                Transaction.note.ilike(pattern),
-            )
-        )
+        # `search_text` já junta descrição, tipo e nota sem acento e em maiúsculas; a busca
+        # recebe o mesmo tratamento. `autoescape` faz % e _ valerem como texto comum.
+        filters.append(Transaction.search_text.contains(normalize_text(q), autoescape=True))
 
     total = session.scalar(select(func.count()).select_from(Transaction).where(*filters))
     items = session.scalars(
@@ -79,9 +74,11 @@ def update_category(
         if category is None:
             raise HTTPException(status_code=422, detail="Categoria inexistente.")
     transaction.category_id = data.category_id
-    if category is not None:
-        # Transferência, investimento e "a confirmar" ficam fora dos relatórios; o resto entra.
-        transaction.exclude_from_reports = category.kind in EXCLUDED_KINDS
+    transaction.category_chosen_by_user = True
+    transaction.exclude_from_reports = is_excluded_from_reports(
+        category.kind if category else None,
+        bill_payment=is_bill_payment(transaction.description, transaction.bank_type),
+    )
     session.commit()
     return transaction
 

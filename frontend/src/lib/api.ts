@@ -43,5 +43,16 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(messageFromDetail(body, response.status), response.status)
   }
+  // 204 (excluir): deu certo e não há corpo para ler.
+  if (response.status === 204) return undefined as T
   return (await response.json()) as T
+}
+
+/** Requisição com corpo JSON. */
+export function sendJson<T>(method: 'POST' | 'PUT' | 'PATCH', path: string, body: unknown): Promise<T> {
+  return request<T>(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
 }

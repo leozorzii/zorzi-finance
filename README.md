@@ -25,9 +25,11 @@ num domínio próprio. Os dados financeiros ficam no seu banco local (SQLite) e 
 | | Recurso | Situação |
 |---|---|---|
 | 📥 | **Importar CSV** do Nubank (fatura do cartão e extrato da conta) com prévia, deduplicação e desfazer | ✅ pronto |
-| 🏷️ | **Categorização** por regras editáveis, com cores por categoria e correção na prévia | ✅ pronto |
+| 🗂️ | **Contas** criadas, editadas e excluídas na tela | ✅ pronto |
+| 🏷️ | **Categorização** por regras que você cria, testa e reordena na tela; uma correção na prévia pode virar regra | ✅ pronto |
+| ♻️ | **Reaplicar regras ao histórico**, com prévia, sem tocar no que você escolheu à mão, e com desfazer | ✅ pronto |
 | 🔎 | **Transações** com filtros por mês, conta, categoria, texto e "fora dos relatórios", mais nota por lançamento | ✅ pronto |
-| 📊 | **Dashboard** por categoria, dia e mês, com tema por cartão (claro e escuro) | 🟡 interface com dados de exemplo |
+| 📊 | **Dashboard** por categoria, dia e mês, por data da compra ou de caixa, com tema por cartão (claro e escuro) | ✅ pronto |
 | 🎯 | **Metas**: limites por categoria e metas de poupança | ⏳ planejado |
 | 🧾 | **Gastos fixos** e **parcelas** futuras nas próximas faturas | ⏳ planejado |
 | 🏦 | Importar **Banco Inter** (conta e cartão) | ⏳ aguarda CSV de exemplo |
@@ -60,9 +62,9 @@ flowchart LR
 | Camada | Tecnologias |
 |---|---|
 | **Backend** | Python 3.12+, FastAPI, SQLAlchemy 2 (síncrono), Alembic, Pydantic v2 e pydantic-settings |
-| **Banco** | SQLite em desenvolvimento; Postgres previsto para produção (sem recursos exclusivos do SQLite) |
+| **Banco** | SQLite em desenvolvimento, Postgres 16 no Docker (os mesmos testes rodam nos dois) |
 | **Frontend** | Vite, React 19, TypeScript (strict), Tailwind 4, TanStack Query, React Router, componentes no estilo shadcn/ui |
-| **Testes e qualidade** | pytest (SQLite em memória), Vitest + Testing Library, ruff, oxlint, `tsc` |
+| **Testes e qualidade** | pytest (SQLite em memória e Postgres), Vitest + Testing Library, ruff, oxlint, `tsc` |
 | **Gerenciadores** | [uv](https://docs.astral.sh/uv/) (Python) e npm |
 
 ## Especificações importantes
@@ -77,7 +79,7 @@ flowchart LR
 
 ## Como rodar
 
-Pré-requisitos: [uv](https://docs.astral.sh/uv/), Node.js e Git. O projeto foi desenvolvido no Windows com PowerShell.
+Pré-requisitos: [uv](https://docs.astral.sh/uv/), Node.js 22.12 ou mais novo (o recomendado está em `.nvmrc`) e Git. O projeto foi desenvolvido no Windows com PowerShell.
 
 ```bash
 # Backend (API em http://localhost:8000)
@@ -92,8 +94,24 @@ npm install
 npm run dev
 ```
 
-Abra http://localhost:5173/importar, envie um CSV e confira a prévia. No desenvolvimento o Vite
+Crie sua conta em http://localhost:5173/contas, depois envie um CSV em http://localhost:5173/importar e confira a prévia. No desenvolvimento o Vite
 repassa `/api` para o backend, então não há CORS para configurar.
+
+### Com Docker (Postgres)
+
+```powershell
+Copy-Item .env.example .env    # e defina POSTGRES_PASSWORD no .env
+docker compose up --build
+```
+
+Sobe o Postgres, aplica as migrações e só então liga a API (http://localhost:8000) e a interface
+(http://localhost:5173). Os dados ficam no volume `postgres-data`, que sobrevive a
+`docker compose down` (**`down -v` apaga tudo**). As portas só atendem o próprio computador, porque
+o app ainda não tem login. É um banco separado do SQLite: os dados não passam de um para o outro, e
+o `data/seed.json` não é lido dentro do contêiner.
+
+- `GET /health`: o processo está de pé.
+- `GET /ready`: o banco responde e está na última migração (senão, 503 com o motivo).
 
 ### Dados pessoais (opcional)
 
@@ -112,11 +130,15 @@ cd backend
 uv run pytest
 uv run ruff check . && uv run ruff format .
 
+# os mesmos testes no Postgres (o nome do banco precisa conter "test": as tabelas são recriadas)
+$env:TEST_DATABASE_URL = "postgresql+psycopg://postgres:senha@127.0.0.1:5432/zorzi_test"
+uv run pytest
+
 # frontend (no PowerShell: no Git Bash o Vitest falha ao carregar)
 cd frontend
 npm run test
 npm run lint
-npx tsc --noEmit
+npm run typecheck
 npm run build
 ```
 
@@ -127,16 +149,16 @@ zorzi-finance/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py
-│   │   ├── models/        # Account, Transaction, Category, Rule, ImportLog
+│   │   ├── models/        # Account, Transaction, Category, Rule, ImportLog, RuleRun
 │   │   ├── schemas/       # Pydantic: entrada e saída da API
 │   │   ├── importers/     # um parser por formato de CSV (+ detecção)
-│   │   ├── services/      # categorização, ciclo do cartão, deduplicação, importação
+│   │   ├── services/      # categorização, ciclo do cartão, importação, dashboard, regras
 │   │   ├── routers/       # endpoints FastAPI
 │   │   └── seed.py        # categorias e regras iniciais
 │   ├── alembic/           # migrações
 │   └── tests/fixtures/    # CSVs de exemplo anonimizados
 ├── frontend/src/
-│   ├── pages/             # Dashboard, Transações, Importar
+│   ├── pages/             # Dashboard, Transações, Importar, Regras, Contas
 │   ├── components/        # inclusive components/ui
 │   ├── lib/               # cliente da API, formatação
 │   └── theme/             # tema por cartão e testes de contraste

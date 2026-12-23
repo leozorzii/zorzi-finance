@@ -1,0 +1,9 @@
+# Só entra na imagem o que está liberado aqui embaixo: um arquivo novo (um .env, um banco, um CSV)
+# nunca vai parar nela por esquecimento.
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!alembic
+!app
+**/__pycache__

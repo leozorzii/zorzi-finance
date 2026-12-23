@@ -1,20 +1,15 @@
-import { getDashboardMock } from '@/mocks/dashboard'
+import { request } from '@/lib/api'
 import type { Bank } from '@/types/bank'
-import type { DashboardResponse } from '@/types/dashboard'
+import type { DashboardResponse, DateBasis } from '@/types/dashboard'
 
-/**
- * Único ponto de acesso aos dados do dashboard. Hoje devolve o mock; quando o endpoint
- * existir, troque o corpo por um `fetch` (e envolva em `useQuery` do TanStack Query).
- * Dinheiro continua string decimal; o front só converte para exibir.
- */
-export async function fetchDashboard(bank: Bank, signal?: AbortSignal): Promise<DashboardResponse> {
-  // Pequena espera para exercitar o estado de carregamento.
-  await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(resolve, 250)
-    signal?.addEventListener('abort', () => {
-      clearTimeout(timer)
-      reject(new DOMException('Requisição cancelada', 'AbortError'))
-    })
-  })
-  return getDashboardMock(bank)
+/** Único ponto de acesso aos dados do dashboard. Sem `month`, o backend usa o mês atual. */
+export function fetchDashboard(
+  bank: Bank,
+  month: string | null,
+  basis: DateBasis,
+  signal?: AbortSignal,
+): Promise<DashboardResponse> {
+  const params = new URLSearchParams({ bank, basis })
+  if (month) params.set('month', month)
+  return request<DashboardResponse>(`/dashboard?${params}`, { signal })
 }

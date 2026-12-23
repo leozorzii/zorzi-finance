@@ -1,13 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { Field, StateMessage, controlClass, ghostButtonClass, primaryButtonClass } from '@/components/field'
 import { ImportHistory } from '@/components/import/import-history'
 import { ImportPreviewTable } from '@/components/import/import-preview-table'
+import { Warnings } from '@/components/warnings'
 import { useAccounts, useCategories } from '@/hooks/use-reference-data'
 import { confirmImport, previewImport } from '@/lib/api-client'
 import { ACCOUNT_KIND_LABEL, accountKindForCsv, readHead, type AccountKind } from '@/lib/file-kind'
 import { buildCategoryOverrides } from '@/lib/import-overrides'
-import { queryKeys } from '@/lib/query-keys'
+import { invalidateTransactionData, queryKeys } from '@/lib/query-keys'
 import type { ImportConfirm, ImportPreview } from '@/types/api'
 
 const MAX_BYTES = 5 * 1024 * 1024
@@ -50,9 +52,14 @@ export function ImportPage() {
       setResult(data)
       setPreview(null)
       setChosen({})
-      void queryClient.invalidateQueries({ queryKey: queryKeys.imports })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll })
+      invalidateTransactionData(queryClient)
     },
+  })
+
+  // Depois de criar uma regra: refaz a prévia e mantém as correções já feitas à mão.
+  const refreshMutation = useMutation({
+    mutationFn: () => previewImport(selectedAccount, file as File),
+    onSuccess: setPreview,
   })
 
   const canPreview =
@@ -62,6 +69,7 @@ export function ImportPage() {
     setPreview(null)
     setResult(null)
     previewMutation.reset()
+    refreshMutation.reset()
     confirmMutation.reset()
     if (next && next.size > MAX_BYTES) {
       setFile(null)
@@ -78,6 +86,7 @@ export function ImportPage() {
   function cancelPreview() {
     setPreview(null)
     setChosen({})
+    refreshMutation.reset()
     confirmMutation.reset()
   }
 
@@ -99,7 +108,13 @@ export function ImportPage() {
       >
         {accounts.isError && <StateMessage tone="error">{accounts.error.message}</StateMessage>}
         {accounts.data?.length === 0 && (
-          <StateMessage>Nenhuma conta cadastrada. Crie uma conta de cartão na API antes de importar.</StateMessage>
+          <StateMessage>
+            Nenhuma conta cadastrada.{' '}
+            <Link to="/contas" className="font-medium text-foreground underline">
+              Crie uma conta
+            </Link>{' '}
+            antes de importar.
+          </StateMessage>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Conta" htmlFor="import-account">
@@ -135,7 +150,11 @@ export function ImportPage() {
         {missingAccount && fileKind && (
           <StateMessage tone="error">
             Este arquivo é {ACCOUNT_KIND_LABEL[fileKind]}, mas não há{' '}
-            {fileKind === 'checking' ? 'conta corrente' : 'conta de cartão'} cadastrada. Cadastre uma antes de importar.
+            {fileKind === 'checking' ? 'conta corrente' : 'conta de cartão'} cadastrada.{' '}
+            <Link to="/contas" className="font-medium underline">
+              Cadastre uma antes de importar
+            </Link>
+            .
           </StateMessage>
         )}
         {mismatch && !missingAccount && fileKind && (
@@ -191,11 +210,24 @@ export function ImportPage() {
           </div>
           {confirmMutation.isError && <StateMessage tone="error">{confirmMutation.error.message}</StateMessage>}
           {categories.isError && <StateMessage tone="error">{categories.error.message}</StateMessage>}
+          <Warnings items={preview.warnings} />
+          {refreshMutation.isError && (
+            <StateMessage tone="error">A regra foi salva, mas a prévia não: {refreshMutation.error.message}</StateMessage>
+          )}
+          {refreshMutation.isSuccess && (
+            <p role="status" className="px-2 text-sm">
+              Regra salva. A prévia abaixo já considera a regra nova.
+            </p>
+          )}
           <ImportPreviewTable
             preview={preview}
             categories={categories.data ?? []}
             chosen={chosen}
             onChoose={(index, categoryId) => setChosen((current) => ({ ...current, [index]: categoryId }))}
+            onRuleCreated={() => {
+              void queryClient.invalidateQueries({ queryKey: queryKeys.rules })
+              refreshMutation.mutate()
+            }}
           />
         </section>
       )}

@@ -21,12 +21,11 @@ export function makeFormatters(locale = 'pt-BR', currency = 'BRL'): Formatters {
   const base = { style: 'currency', currency } as const
   const money = new Intl.NumberFormat(locale, { ...base, maximumFractionDigits: 0 })
   const exact = new Intl.NumberFormat(locale, base)
-  const compactMoney = new Intl.NumberFormat(locale, {
-    ...base,
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  })
-  const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 })
+  // Mínimo explícito: sem ele, o número de casas de "R$ 9 mil" depende da versão do Node/navegador
+  // (alguns escrevem "R$ 9,0 mil").
+  const digits = { minimumFractionDigits: 0, maximumFractionDigits: 1 } as const
+  const compactMoney = new Intl.NumberFormat(locale, { ...base, ...digits, notation: 'compact' })
+  const compact = new Intl.NumberFormat(locale, { ...digits, notation: 'compact' })
   const percent = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
   const integer = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 })
   return {

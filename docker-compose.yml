@@ -1,0 +1,56 @@
+# App completo com Postgres: docker compose up --build
+# Antes, copie .env.example para .env e defina a senha do banco.
+#
+# As portas ficam presas a 127.0.0.1 de propósito: o app ainda não tem login, então ninguém da
+# rede pode alcançá-lo. O Postgres não publica porta nenhuma.
+
+services:
+  db:
+    image: postgres:16-alpine
+    user: postgres
+    environment:
+      POSTGRES_USER: zorzi
+      POSTGRES_DB: zorzi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copie .env.example para .env e defina a senha}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zorzi -d zorzi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Aplica as migrações e termina. A API só sobe se isto der certo.
+  migrate:
+    build: ./backend
+    command: ["alembic", "upgrade", "head"]
+    environment: &api-environment
+      DATABASE_URL: postgresql+psycopg://zorzi:${POSTGRES_PASSWORD}@db:5432/zorzi
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: ./backend
+    environment: *api-environment
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-5173}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
