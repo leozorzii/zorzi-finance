@@ -8,11 +8,13 @@ não existe. Aqui todo valor já aparece positivo ("gastei 10"), e não com o si
 """
 
 import calendar
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from operator import attrgetter
 
 from sqlalchemy import BigInteger, cast, func, or_, select
 from sqlalchemy.orm import Session
@@ -43,6 +45,7 @@ UNCATEGORIZED = CategoryGroupRead(id="uncategorized", name="Sem categoria", colo
 
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
+_day_of = attrgetter("day")
 
 
 @dataclass(frozen=True)
@@ -62,9 +65,6 @@ class Span:
 
     start: date
     end: date
-
-    def __contains__(self, day: date) -> bool:
-        return self.start <= day <= self.end
 
     @property
     def days(self) -> int:
@@ -120,6 +120,7 @@ def load_spending(
             day <= until,
         )
         .group_by(day, Transaction.category_id, Account.institution)
+        .order_by(day)
     )
     return [
         DailySpending(
@@ -174,8 +175,24 @@ def _same_days(span: Span, months_back: int) -> Span:
 # --- Contas -----------------------------------------------------------------------------------
 
 
-def _total(rows: Iterable[DailySpending], span: Span) -> Decimal:
-    return sum((row.amount for row in rows if row.day in span), ZERO)
+def _within(rows: Sequence[DailySpending], span: Span) -> Sequence[DailySpending]:
+    """Linhas do período. `rows` está em ordem de data, então basta achar as duas pontas."""
+    start = bisect_left(rows, span.start, key=_day_of)
+    return rows[start : bisect_right(rows, span.end, key=_day_of)]
+
+
+def _total(rows: Sequence[DailySpending], span: Span) -> Decimal:
+    return sum((row.amount for row in _within(rows, span)), ZERO)
+
+
+def _group_by(
+    rows: Iterable[DailySpending], key: Callable[[DailySpending], str]
+) -> dict[str, list[DailySpending]]:
+    """Separa as linhas em listas, mantendo a ordem de data dentro de cada uma."""
+    grouped: dict[str, list[DailySpending]] = defaultdict(list)
+    for row in rows:
+        grouped[key(row)].append(row)
+    return grouped
 
 
 def _divide(value: Decimal, by: int) -> Decimal:
@@ -190,9 +207,9 @@ def _percent_change(current: Decimal, previous: Decimal) -> str | None:
     return str(change if change else abs(change))  # evita "-0.0"
 
 
-def _daily(rows: Iterable[DailySpending], span: Span) -> list[Decimal]:
+def _daily(rows: Sequence[DailySpending], span: Span) -> list[Decimal]:
     by_day: dict[date, Decimal] = defaultdict(lambda: ZERO)
-    for row in rows:
+    for row in _within(rows, span):
         by_day[row.day] += row.amount
     return [by_day[span.start + timedelta(days=i)] for i in range(span.days)]
 
@@ -209,7 +226,9 @@ def build_dashboard(
     month_span: Span,
     groups: dict[str, CategoryGroupRead],
 ) -> DashboardRead:
+    """`rows` precisa vir em ordem de data (é como `load_spending` devolve)."""
     end = month_span.end
+    by_bank = _group_by(rows, attrgetter("bank"))
     previous_span = _same_days(month_span, months_back=1)
     total = _total(rows, month_span)
     previous_total = _total(rows, previous_span)
@@ -238,15 +257,14 @@ def build_dashboard(
             average_per_day=_divide(total, month_span.days),
             # Compara as médias sem arredondar: os dois períodos podem ter tamanhos diferentes.
             delta_pct=_percent_change(total / month_span.days, previous_total / previous_span.days),
-            series=[_bank_series(rows, name, month_span) for name in banks],
+            series=[_bank_series(by_bank[name], name, month_span) for name in banks],
         ),
-        categories=_categories(rows, banks, month_span, groups),
-        seasonality=SeasonalityRead(years=_years(rows, banks, end)),
+        categories=_categories(rows, by_bank, banks, month_span, groups),
+        seasonality=SeasonalityRead(years=_years(rows, by_bank, banks, end)),
     )
 
 
-def _bank_series(rows: Sequence[DailySpending], bank: str, month_span: Span) -> BankSeriesRead:
-    own = [row for row in rows if row.bank == bank]
+def _bank_series(own: Sequence[DailySpending], bank: str, month_span: Span) -> BankSeriesRead:
     previous = []
     for months_back in range(1, PREVIOUS_MONTHS + 1):
         year, month = _shift_month(month_span.end.year, month_span.end.month, -months_back)
@@ -256,6 +274,7 @@ def _bank_series(rows: Sequence[DailySpending], bank: str, month_span: Span) -> 
 
 def _categories(
     rows: Sequence[DailySpending],
+    by_bank: dict[str, list[DailySpending]],
     banks: Sequence[str],
     month_span: Span,
     groups: dict[str, CategoryGroupRead],
@@ -272,16 +291,13 @@ def _categories(
         ),
     }
 
-    def values_where(keep: Callable[[DailySpending], bool]) -> dict[str, Decimal]:
-        kept = [row for row in rows if keep(row)]
-        return {key: _total(kept, current) for key, (current, _previous) in spans.items()}
+    def by_period(own: Sequence[DailySpending]) -> dict[str, Decimal]:
+        return {key: _total(own, current) for key, (current, _previous) in spans.items()}
 
-    values = {
-        category_id: values_where(lambda row, wanted=category_id: row.category_id == wanted)
-        for category_id in {row.category_id for row in rows}
-    }
+    by_category = _group_by(rows, attrgetter("category_id"))
+    values = {category_id: by_period(own) for category_id, own in by_category.items()}
     shown = sorted(
-        (cid for cid, by_period in values.items() if any(by_period.values())),
+        (cid for cid, amounts in values.items() if any(amounts.values())),
         key=lambda cid: (-values[cid]["month"], -values[cid]["year"], cid),
     )
     # A categoria não tem um grupo acima dela, então cada uma é o seu próprio grupo no treemap,
@@ -304,24 +320,28 @@ def _categories(
             )
             for cid, group in zip(shown, shown_groups, strict=True)
         ],
-        by_bank=[
-            BankPeriodsRead(bank=name, **values_where(lambda row, wanted=name: row.bank == wanted))
-            for name in banks
-        ],
+        by_bank=[BankPeriodsRead(bank=name, **by_period(by_bank[name])) for name in banks],
     )
 
 
-def _years(rows: Sequence[DailySpending], banks: Sequence[str], end: date) -> list[YearRead]:
+def _years(
+    rows: Sequence[DailySpending],
+    by_bank: dict[str, list[DailySpending]],
+    banks: Sequence[str],
+    end: date,
+) -> list[YearRead]:
     """Do ano escolhido ao mais antigo com gastos, sempre como se hoje fosse `end`."""
-    first_day = min((row.day for row in rows), default=None)
+    first_day = rows[0].day if rows else None
     first_year = min(first_day.year, end.year) if first_day else end.year
     return [
-        _year(rows, banks, year, end, first_day) for year in range(end.year, first_year - 1, -1)
+        _year(rows, by_bank, banks, year, end, first_day)
+        for year in range(end.year, first_year - 1, -1)
     ]
 
 
 def _year(
     rows: Sequence[DailySpending],
+    by_bank: dict[str, list[DailySpending]],
     banks: Sequence[str],
     year: int,
     end: date,
@@ -346,12 +366,9 @@ def _year(
         monthly_average=average,
         total_delta_pct=_percent_change(total, previous_total),
         average_delta_pct=_percent_change(average, _average(previous_total, previous_months)),
-        transaction_count=sum(row.count for row in rows if row.day in span),
+        transaction_count=sum(row.count for row in _within(rows, span)),
         previous_total=previous_total if has_previous else None,
-        by_bank=[
-            BankTotalRead(bank=name, total=_total((r for r in rows if r.bank == name), span))
-            for name in banks
-        ],
+        by_bank=[BankTotalRead(bank=name, total=_total(by_bank[name], span)) for name in banks],
     )
 
 

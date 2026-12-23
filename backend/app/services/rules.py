@@ -142,9 +142,7 @@ def try_rule(
                 Transaction.category_id,
             ).order_by(Transaction.date.desc(), Transaction.id)
         )
-        if matches_all(
-            RuleInput(row.description, row.amount, row.bank_type or ""), conditions
-        )
+        if matches_all(RuleInput(row.description, row.amount, row.bank_type or ""), conditions)
     ]
     return RuleTestRead(
         matched=len(matched),

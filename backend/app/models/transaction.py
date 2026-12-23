@@ -38,6 +38,10 @@ class Transaction(Base):
             name="ck_transactions_sign",
         ),
         Index("ix_transactions_account_date", "account_id", "date"),
+        # Lista de todas as contas, por mês e da mais nova para a mais antiga, já ordenada.
+        Index("ix_transactions_date_created", "date", "created_at"),
+        # Desfazer uma importação: sem ele o banco varre a tabela toda.
+        Index("ix_transactions_import_id", "import_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
