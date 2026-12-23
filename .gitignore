@@ -21,4 +21,5 @@ dist/
 
 # Capturas de tela da verificação visual
 /shots/
+/.arena/
 .playwright-mcp/

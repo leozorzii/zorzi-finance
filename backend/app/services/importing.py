@@ -4,6 +4,7 @@ upload -> detectar formato -> parser -> normalizar -> deduplicar -> categorizar
 -> prévia -> confirmar
 """
 
+import logging
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -11,6 +12,7 @@ from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.importers.base import ImportFileError, ParsedTransaction
@@ -20,7 +22,20 @@ from app.models.category import EXCLUDED_KINDS
 from app.seed import FALLBACK_CATEGORY, INCOME_CATEGORY, TRANSFER_CATEGORY
 from app.services.card_cycle import effective_date_for
 from app.services.dedup import build_dedup_hashes
-from app.services.rule_engine import RuleInput, RuleSpec, apply_rules
+from app.services.rule_engine import (
+    InvalidRuleError,
+    RuleInput,
+    RuleSpec,
+    apply_rules,
+    validate_rule,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class ImportConflictError(Exception):
+    """Outro lote gravou uma das mesmas linhas antes deste commit."""
+
 
 # Qual tipo de conta aceita cada formato de arquivo.
 FORMAT_ACCOUNT_TYPE = {NUBANK_CARD: "credit_card", NUBANK_STATEMENT: "checking"}
@@ -162,7 +177,20 @@ def confirm_import(
                 dedup_hash=row.dedup_hash,
             )
         )
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError as error:
+        session.rollback()
+        # Postgres expõe o nome da restrição. SQLite informa as colunas.
+        constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
+        sqlite_duplicate = (
+            "UNIQUE constraint failed: transactions.account_id, transactions.dedup_hash"
+        )
+        if constraint != "uq_transactions_account_dedup" and str(error.orig) != sqlite_duplicate:
+            raise
+        raise ImportConflictError(
+            "Uma outra importação já salvou parte deste arquivo. Refaça a prévia."
+        ) from None
     return ImportResult(log=log, imported=len(new_rows), skipped_duplicates=skipped)
 
 
@@ -180,16 +208,22 @@ def undo_import(session: Session, import_id: uuid.UUID) -> int:
 
 
 def _load_rules(session: Session) -> list[RuleSpec]:
-    return [
-        RuleSpec(
-            id=str(rule.id),
-            priority=rule.priority,
-            conditions=rule.conditions,
-            actions=rule.actions,
-            is_active=rule.is_active,
+    rules = []
+    for rule in session.scalars(select(Rule).where(Rule.is_active)):
+        try:
+            validate_rule(rule.conditions)
+        except InvalidRuleError:
+            logger.warning("Regra inválida ignorada na importação (id=%s).", rule.id)
+            continue
+        rules.append(
+            RuleSpec(
+                id=str(rule.id),
+                priority=rule.priority,
+                conditions=rule.conditions,
+                actions=rule.actions,
+            )
         )
-        for rule in session.scalars(select(Rule).where(Rule.is_active))
-    ]
+    return rules
 
 
 def _check_overrides(

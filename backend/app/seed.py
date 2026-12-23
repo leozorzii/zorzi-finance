@@ -1,7 +1,7 @@
 """Categorias e regras iniciais. Idempotente: pode rodar a cada inicialização.
 
-As categorias e regras padrão pertencem ao app: a cada execução o seed cria o que falta e
-realinha `kind`, `color` e as regras padrão (pelo nome) com as definições abaixo. Uma regra padrão
+O seed cria as categorias ausentes e preserva o tipo e a cor das existentes.
+As regras padrão recebem atualizações pelo nome. Uma regra padrão
 que o usuário editou (prioridade, condições ou ações) é reconhecida por `Rule.seed_signature` e
 fica como está; as que ele não mexeu continuam recebendo as atualizações.
 
@@ -79,12 +79,17 @@ DEFAULT_RULES: list[tuple[str, list[dict[str, str]], str, int]] = [
     ),
     (
         "Apps de transporte",
-        [_text("description", "regex", r"uber|^99 TECNOLOGIA")],
+        [_text("description", "regex", r"\bUBER\b|^99 TECNOLOGIA")],
         "Transporte por app",
         10,
     ),
     ("Delivery", [_text("description", "regex", r"^99 FOOD|IFOOD|^IFD\*|RAPPI")], "Delivery", 15),
-    ("Barbearia", [_text("description", "regex", "barb")], "Barbearia", 20),
+    (
+        "Barbearia",
+        [_text("description", "regex", r"\b(?:BARBEARIA|BARBEIRO|BARBER(?:SHOP)?)\b")],
+        "Barbearia",
+        20,
+    ),
     (
         "Assinaturas",
         [_text("description", "regex", "spotify|netflix|youtube|disney|deezer")],
@@ -98,7 +103,7 @@ DEFAULT_RULES: list[tuple[str, list[dict[str, str]], str, int]] = [
                 "description",
                 "regex",
                 r"CANTINA|RESTAURANTE|LANCHONETE|PADARIA|SALGAD|FOOD TRUCK|HAMBURGUER|PIZZA|"
-                r"CAFE|SORVETE|ACAI|SUPERMERCADO|MERCADO(?! PAGO)",
+                r"CAFE|SORVETE|ACAI|SUPERMERCADO|MERCADO(?! PAGO| ?LIVRE\b)",
             )
         ],
         "Alimentação",
@@ -131,7 +136,13 @@ DEFAULT_RULES: list[tuple[str, list[dict[str, str]], str, int]] = [
     ),
     (
         "Compras online",
-        [_text("description", "regex", r"MARKETPLACE|STRIPE|EBANX|SHOPEE|AMAZON|TIKTOK")],
+        [
+            _text(
+                "description",
+                "regex",
+                r"\bMERCADO ?LIVRE\b|MARKETPLACE|STRIPE|EBANX|SHOPEE|AMAZON|TIKTOK",
+            )
+        ],
         "Compras online",
         60,
     ),
@@ -171,9 +182,6 @@ def seed_defaults(session: Session, known_people: Sequence[str] = ()) -> None:
         if name not in categories:
             categories[name] = Category(name=name, kind=kind, color=color)
             session.add(categories[name])
-        else:
-            categories[name].kind = kind
-            categories[name].color = color
     session.flush()
 
     existing = {rule.name: rule for rule in session.scalars(select(Rule))}
@@ -240,7 +248,7 @@ def _sync_known_people_rule(
         existing,
         KNOWN_PEOPLE_RULE,
         5,
-        [_text("description", "regex", f"(?:{pattern})")],
+        [_text("description", "regex", rf"(?<!\w)(?:{pattern})(?!\w)")],
         {"set_category": str(categories[PENDING_CATEGORY].id)},
     )
     rule.is_active = True
