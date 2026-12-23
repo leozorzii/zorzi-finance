@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
 from app.core.database import SessionLocal
-from app.routers import accounts, categories, imports, transactions
+from app.routers import accounts, categories, dashboard, imports, transactions
 from app.seed import load_known_people, seed_defaults
 
 logger = logging.getLogger("zorzi")
@@ -39,6 +39,7 @@ app.include_router(accounts.router)
 app.include_router(categories.router)
 app.include_router(transactions.router)
 app.include_router(imports.router)
+app.include_router(dashboard.router)
 
 
 @app.get("/health")
