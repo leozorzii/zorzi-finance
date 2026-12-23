@@ -11,6 +11,7 @@
  *   - card B é genérico (duas ondas, eixo por dia) e os tooltips mostram o dia do mês;
  *   - um terceiro conjunto opcional de ondas (`extra`), para contas de outras instituições;
  *   - mês com um dia só (dia 1º) desenha o ponto, e período sem gasto diz isso no treemap;
+ *   - o radar parte do zero (o original partia do menor mês, e zero parecia quase metade);
  *   - acessibilidade: tiles do treemap são texto de verdade, seletor de ano é radiogroup.
  * Nenhum cálculo financeiro acontece aqui: o componente só formata e desenha o que recebe.
  */
@@ -944,10 +945,10 @@ function Radar({
   const ang = (i: number) => -Math.PI / 2 + (i / N) * Math.PI * 2
 
   /* Um ajuste de Fourier de baixa ordem mantém os lóbulos redondos e uniformes. */
+  // A distância do centro é proporcional ao gasto, a partir do zero: mês sem gasto fica no centro.
   const norm = (v: number[]) => {
-    const lo = Math.min(...v)
     const hi = Math.max(...v)
-    return v.map((x) => 0.42 + ((x - lo) / (hi - lo || 1)) * 0.58)
+    return v.map((x) => x / (hi || 1))
   }
   const fit = (v: number[]) => {
     const K = Math.min(5, Math.floor(N / 2))

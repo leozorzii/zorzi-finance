@@ -88,6 +88,8 @@ for (const mode of MODES) {
         ['onda de outras contas A sobre card', 'wave-other-a', 'card', GRAPHIC],
         ['onda de outras contas B sobre card', 'wave-other-b', 'card', GRAPHIC],
         ['categoria neutra', 'secondary-foreground', 'secondary', TEXT],
+        ['categoria neutra no gráfico', 'tag-neutral-ink', 'tag-neutral', TEXT],
+        ['bloco neutro sobre card', 'tag-neutral', 'card', GRAPHIC],
         ['mockup Nubank: nome sobre o início', 'art-nubank-ink', 'art-nubank-a', TEXT],
         ['mockup Nubank: nome sobre o fim', 'art-nubank-ink', 'art-nubank-b', TEXT],
         ['mockup Inter: nome sobre o início', 'art-inter-ink', 'art-inter-a', TEXT],

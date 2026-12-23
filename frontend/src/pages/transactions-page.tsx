@@ -82,7 +82,7 @@ export function TransactionsPage() {
       </header>
 
       <form
-        className="grid gap-4 rounded-[28px] border border-border bg-card p-6 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-x-3 gap-y-4 rounded-[28px] border border-border bg-card p-4 sm:p-6 lg:grid-cols-4"
         onSubmit={(event) => event.preventDefault()}
         aria-label="Filtros"
       >

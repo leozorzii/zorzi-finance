@@ -12,7 +12,7 @@ describe('toBentoProps', () => {
   it('pinta as categorias com a etiqueta delas, nunca com a cor do cartão', () => {
     const colors = JSON.stringify(toBentoProps(dashboardFixture()).categories)
     expect(colors).toContain('var(--tag-2)')
-    expect(colors).toContain('var(--secondary)') // sem categoria = neutra
+    expect(colors).toContain('var(--tag-neutral)') // sem categoria = neutra
     expect(colors).not.toContain('--cat-')
   })
 

@@ -27,7 +27,7 @@ function tagIndex(color: string | null | undefined, name: string): number | null
 export function categoryColors(color: string | null | undefined, name: string): { color: string; ink: string } {
   const index = tagIndex(color, name)
   return index === null
-    ? { color: 'var(--secondary)', ink: 'var(--secondary-foreground)' }
+    ? { color: 'var(--tag-neutral)', ink: 'var(--tag-neutral-ink)' }
     : { color: `var(--tag-${index})`, ink: `var(--tag-${index}-ink)` }
 }
 
