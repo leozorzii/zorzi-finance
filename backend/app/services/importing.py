@@ -209,7 +209,9 @@ def undo_import(session: Session, import_id: uuid.UUID) -> int:
 
 def _load_rules(session: Session) -> list[RuleSpec]:
     rules = []
-    for rule in session.scalars(select(Rule).where(Rule.is_active)):
+    for rule in session.scalars(
+        select(Rule).where(Rule.is_active).order_by(Rule.priority, Rule.created_at, Rule.id)
+    ):
         try:
             validate_rule(rule.conditions)
         except InvalidRuleError:

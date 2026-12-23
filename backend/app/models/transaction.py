@@ -45,7 +45,7 @@ class Transaction(Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     # `date` = data do lançamento/compra; `effective_date` = data de caixa
     # (conta corrente: igual a `date`; cartão: vencimento da fatura). O serviço preenche as duas.
-    date: Mapped[Date_] = mapped_column(Date)
+    date: Mapped[Date_] = mapped_column(Date, index=True)
     effective_date: Mapped[Date_] = mapped_column(Date, index=True)
     type: Mapped[str] = mapped_column(String(10))
     source: Mapped[str] = mapped_column(String(10))
@@ -56,7 +56,9 @@ class Transaction(Base):
     external_id: Mapped[str | None] = mapped_column(String(100), default=None)
     # Anotação do usuário. É separada de `description`, que guarda o texto original do banco.
     note: Mapped[str | None] = mapped_column(Text, default=None)
-    import_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("import_logs.id"), default=None)
+    import_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("import_logs.id"), default=None, index=True
+    )
     transfer_pair_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True, default=None)
     installment_number: Mapped[int | None] = mapped_column(default=None)
     total_installments: Mapped[int | None] = mapped_column(default=None)

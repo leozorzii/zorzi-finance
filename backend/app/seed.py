@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Category, Rule
+from app.models.rule import CustomizedDefault
 from app.services.text import normalize_text
 
 FALLBACK_CATEGORY = "Outros"
@@ -185,11 +186,15 @@ def seed_defaults(session: Session, known_people: Sequence[str] = ()) -> None:
     session.flush()
 
     existing = {rule.name: rule for rule in session.scalars(select(Rule))}
+    customized = set(session.scalars(select(CustomizedDefault.name)))
     for name, conditions, category_name, priority in DEFAULT_RULES:
+        if name in customized:
+            continue
         actions: dict[str, Any] = {"set_category": str(categories[category_name].id)}
         _upsert_rule(session, existing, name, priority, conditions, actions)
 
-    _sync_known_people_rule(session, existing, categories, known_people)
+    if KNOWN_PEOPLE_RULE not in customized:
+        _sync_known_people_rule(session, existing, categories, known_people)
     session.commit()
 
 
