@@ -73,6 +73,7 @@ export type AnalyticsBentoProps = Omit<React.ComponentPropsWithoutRef<'div'>, 'c
     days: number
     up?: WaveSet
     down?: WaveSet
+  other?: WaveSet
   }
   categories: {
     title: string
@@ -143,7 +144,8 @@ function useSize() {
 /** Curva suave por pontos (Catmull-Rom convertida em béziers cúbicos). */
 function smooth(points: [number, number][]) {
   const n = points.length
-  if (n < 2) return ''
+  if (n === 1) return `M${points[0][0]},${points[0][1]}h1`
+  if (!n) return ''
   const at = (i: number) => points[Math.max(0, Math.min(n - 1, i))]
   let d = `M${points[0][0]},${points[0][1]}`
   for (let i = 0; i < n - 1; i++) {
@@ -425,7 +427,7 @@ function TrendChart({
     return () => cancelAnimationFrame(raf)
   }, [W])
 
-  const empty = series.length < 2
+  const empty = series.length === 0
   const vals = series.map((s) => s.value)
   const lo = Math.min(...vals)
   const hi = Math.max(...vals)
@@ -440,7 +442,7 @@ function TrendChart({
   const Y = (v: number) => top + (1 - (v - mn) / (mx - mn)) * (H - top - bot)
   const ticks: number[] = []
   if (!empty) for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(v)
-  const P = vals.map((v, i) => [14 + (i / (vals.length - 1)) * (W - 66), Y(v)] as [number, number])
+  const P = vals.map((v, i) => [14 + (i / Math.max(1, vals.length - 1)) * (W - 66), Y(v)] as [number, number])
   const d = W && !empty ? smooth(P) : ''
   const last = P[P.length - 1]
 
@@ -548,12 +550,13 @@ function TrendChart({
 /*  B: duas ondas por dia do mês (uma para cima, outra para baixo)      */
 /* ------------------------------------------------------------------ */
 
-type Wave = { values: number[]; dir: -1 | 1; k: number; g: 'u' | 'd' }
+type Wave = { values: number[]; dir: -1 | 1; k: number; g: 'u' | 'd' | 'o' }
 
 function WavesChart({
   days,
   up,
   down,
+  other,
   f,
   labels,
   tip,
@@ -562,6 +565,7 @@ function WavesChart({
   days: number
   up?: WaveSet
   down?: WaveSet
+  other?: WaveSet
   f: Formatters
   labels: BentoLabels
   tip: TipRef
@@ -576,9 +580,10 @@ function WavesChart({
   const sets = React.useMemo<Wave[]>(
     () => [
       ...(up ? [up.current, ...up.previous].map((values, k): Wave => ({ values: values.slice(0, days), dir: -1, k, g: 'u' })) : []),
+      ...(other ? [other.current, ...other.previous].map((values, k): Wave => ({ values: values.slice(0, days), dir: -1, k, g: 'o' })) : []),
       ...(down ? [down.current, ...down.previous].map((values, k): Wave => ({ values: values.slice(0, days), dir: 1, k, g: 'd' })) : []),
     ],
-    [up, down, days],
+    [up, down, other, days],
   )
   const max = Math.max(1, ...sets.flatMap((s) => s.values))
   const pad = 18
@@ -616,6 +621,7 @@ function WavesChart({
     )
     const rows: Tip['rows'] = []
     if (up && up.current[i] !== undefined) rows.push({ label: up.label, value: f.moneyExact(up.current[i]), color: up.colors[1] })
+    if (other && other.current[i] !== undefined) rows.push({ label: other.label, value: f.moneyExact(other.current[i]), color: other.colors[1] })
     if (down && down.current[i] !== undefined) rows.push({ label: down.label, value: f.moneyExact(down.current[i]), color: down.colors[1] })
     if (!rows.length) {
       setHover(null)
@@ -630,7 +636,7 @@ function WavesChart({
   }
 
   const dayTicks = [1, 5, 10, 15, 20, 25, 30].filter((d) => d <= days)
-  const names = [up?.label, down?.label].filter(Boolean).join(' × ')
+  const names = [up?.label, down?.label, other?.label].filter(Boolean).join(' × ')
 
   return (
     <div
@@ -640,8 +646,8 @@ function WavesChart({
       {W > 0 && (
         <svg width={W} height={H} className="block" role="img" aria-label={labels.wavesAria(names)}>
           <defs>
-            {(['u', 'd'] as const).map((g) => {
-              const set = g === 'u' ? up : down
+            {(['u', 'd', 'o'] as const).map((g) => {
+              const set = g === 'u' ? up : g === 'o' ? other : down
               return set ? (
                 <linearGradient key={g} id={`${id}${g}`} x1="0" x2="1" y1="0" y2="0">
                   <stop offset=".1" style={{ stopColor: set.colors[0] }} />
@@ -1165,7 +1171,7 @@ export function AnalyticsBento({
               </div>
               {waves.note && <div className="mt-2 text-[13px] tracking-[-0.01em] text-muted-foreground">{waves.note}</div>}
               <div className="mt-3.5 flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs tracking-[-0.01em] text-muted-foreground">
-                {[waves.up, waves.down].map(
+                {[waves.up, waves.down, waves.other].map(
                   (set) =>
                     set && (
                       <span key={set.label} className="inline-flex items-center gap-1.5">
@@ -1182,7 +1188,7 @@ export function AnalyticsBento({
                 )}
               </div>
             </div>
-            <WavesChart days={waves.days} up={waves.up} down={waves.down} f={f} labels={labels} tip={tip} mono={monoFamily} />
+            <WavesChart days={waves.days} up={waves.up} down={waves.down} other={waves.other} f={f} labels={labels} tip={tip} mono={monoFamily} />
           </div>
         </Card>
 
@@ -1199,7 +1205,7 @@ export function AnalyticsBento({
               ))}
             </div>
           </div>
-          <div className="my-[18px] grid grid-cols-3 gap-1.5 sm:gap-3">
+          <div className="my-[18px] grid grid-cols-1 min-[500px]:grid-cols-3 gap-1.5 sm:gap-3">
             {categories.periods.map((p, i) => (
               <button
                 key={p.label}
@@ -1222,7 +1228,7 @@ export function AnalyticsBento({
           </div>
           <Treemap data={categories} period={period} f={f} labels={labels} mono={monoFamily} tip={tip} />
           {categories.table && (
-            <table className="mt-[18px] w-full border-collapse text-sm">
+            <table className="mt-[18px] w-full border-collapse text-[11px] sm:text-sm">
               <thead>
                 <tr>
                   {categories.table.columns.map((h, i) => (

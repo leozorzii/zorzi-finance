@@ -4,7 +4,7 @@ import type { BentoLabels } from '@/components/ui/analytics-bento'
 export const bentoLabels: BentoLabels = {
   trendSeries: 'Acumulado',
   day: (day) => `Dia ${day}`,
-  currentPeriod: 'este mês',
+  currentPeriod: 'mês selecionado',
   previousPeriods: 'Meses anteriores',
   share: 'Participação',
   spent: 'Gasto',
@@ -13,7 +13,7 @@ export const bentoLabels: BentoLabels = {
   increase: 'aumento',
   decrease: 'queda',
   unchanged: 'sem variação',
-  trendAria: (from, to) => `Gasto acumulado no mês: de ${from} no primeiro dia até ${to} hoje.`,
+  trendAria: (from, to) => `Gasto acumulado no mês: de ${from} no primeiro dia até ${to} no fim do período.`,
   wavesAria: (names) => `Gasto por dia do mês: ${names}.`,
   categoriesAria: (title, period) => `${title}, ${period}`,
   radarAria: (year) => `Gasto por mês em ${year}.`,

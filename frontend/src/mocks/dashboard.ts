@@ -13,7 +13,7 @@ import type {
   Money,
   Percent,
   PeriodKey,
-  SingleBank,
+
 } from '@/types/dashboard'
 
 const PERIOD = { year: 2026, month: 11, days_in_month: 30, today: 28 } as const
@@ -74,6 +74,7 @@ function seasonal(base: number, shape: number[], seed: number): (number | null)[
   )
 }
 
+type SingleBank = Exclude<Bank, 'all'>
 const DATA: Record<SingleBank, BankData> = {
   nubank: {
     current: dailySpend(11, PERIOD.today, 9500, 6000),
@@ -118,12 +119,12 @@ const DATA: Record<SingleBank, BankData> = {
 }
 
 const GROUPS = [
-  { id: 'mobilidade', name: 'Mobilidade', color_token: 1 },
-  { id: 'alimentacao', name: 'Alimentação', color_token: 2 },
-  { id: 'lazer', name: 'Lazer e assinaturas', color_token: 3 },
-  { id: 'casa', name: 'Casa e contas', color_token: 4 },
-  { id: 'cuidados', name: 'Saúde e cuidados', color_token: 5 },
-  { id: 'outros', name: 'Outros', color_token: 6 },
+  { id: 'mobilidade', name: 'Mobilidade', color_token: 'tag-1' },
+  { id: 'alimentacao', name: 'Alimentação', color_token: 'tag-2' },
+  { id: 'lazer', name: 'Lazer e assinaturas', color_token: 'tag-3' },
+  { id: 'casa', name: 'Casa e contas', color_token: 'tag-4' },
+  { id: 'cuidados', name: 'Saúde e cuidados', color_token: 'tag-5' },
+  { id: 'outros', name: 'Outros', color_token: 'tag-6' },
 ] as const
 
 /* Fatores que dão "semana", "ano" e o período anterior a partir do valor mensal. */
