@@ -11,6 +11,7 @@ from app.models.fixed_expense import (
 from app.models.goal import Goal, GoalVersion
 from app.models.import_log import ImportLog
 from app.models.investment import CdiCoverage, CdiRate, Investment, InvestmentMovement
+from app.models.plan_import import PlanImport, PlanImportGoal
 from app.models.rule import Rule
 from app.models.rule_run import RuleRun, RuleRunChange
 from app.models.transaction import Transaction
@@ -30,6 +31,8 @@ __all__ = [
     "InvestmentMovement",
     "LoginAttempt",
     "LoginSession",
+    "PlanImport",
+    "PlanImportGoal",
     "Rule",
     "RuleRun",
     "RuleRunChange",

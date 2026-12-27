@@ -21,6 +21,7 @@ from app.routers import (
     imports,
     installments,
     investments,
+    plan_imports,
     reports,
     rule_runs,
     rules,
@@ -68,6 +69,7 @@ app.include_router(installments.router)
 app.include_router(bill_links.router)
 app.include_router(dashboard.router)
 app.include_router(goals.router)
+app.include_router(plan_imports.router)
 app.include_router(fixed_expenses.router)
 app.include_router(investments.router)
 app.include_router(reports.router)
