@@ -78,6 +78,40 @@ flowchart LR
 - **Tema por cartão** (todos, Nubank, Inter), claro e escuro, com contraste WCAG conferido por teste.
 - **Interface 100% em português do Brasil.**
 
+## Experimente com dados fictícios
+
+Para ver o app funcionando sem ter conta em banco, o **modo demo** carrega cerca de seis meses de
+lançamentos inventados (conta e cartão, parcelas, entradas e várias categorias) num banco separado,
+`backend/demo.db`. Precisa dos mesmos [pré-requisitos](#como-rodar).
+
+```bash
+# terminal 1: carrega os dados e já sobe a API apontada para o banco da demo
+cd backend
+uv sync
+uv run python -m app.demo --serve
+
+# terminal 2 (um terminal novo, PowerShell): interface apontada para a API da demo
+cd frontend
+npm install
+$env:API_PROXY_TARGET = "http://localhost:8010"   # no bash: export API_PROXY_TARGET=...
+npm run dev
+```
+
+Abra o endereço que o Vite mostrar (normalmente http://localhost:5173). A API da demo usa a porta
+**8010**, e não a 8000 do app normal, para a interface nunca misturar os dois. A variável
+`API_PROXY_TARGET` vale até o terminal ser fechado.
+
+- **Seus dados não são tocados:** o comando se recusa a usar a pasta `data/` ou um banco que já
+  exista com outras contas, e não lê o `data/seed.json`.
+- **Pode rodar quantas vezes quiser:** nada é duplicado; em outro dia, só entram os lançamentos que
+  faltavam. Para começar do zero, pare a API e apague `backend/demo.db`.
+- Se você criar ou excluir contas dentro da demo, o comando passa a recusar aquele arquivo: apague-o.
+- Sem `--serve`, o comando só carrega os dados. A porta 8010 já está em uso? Use `--port` e ajuste
+  o `API_PROXY_TARGET` para a mesma porta.
+- Os lançamentos passam pela importação de verdade (parser, deduplicação e regras), a partir de CSVs
+  gerados em memória (`app/demo_data.py`). Pessoas, valores e compras são inventados; algumas marcas
+  conhecidas (Uber, Spotify…) aparecem só para acionar as regras padrão.
+
 ## Como rodar
 
 Pré-requisitos: [uv](https://docs.astral.sh/uv/), Node.js 22.12 ou mais novo (o recomendado está em `.nvmrc`) e Git. O projeto foi desenvolvido no Windows com PowerShell.
