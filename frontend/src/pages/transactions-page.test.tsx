@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockApi } from '@/test/fetch-mock'
 import { TransactionsPage } from './transactions-page'
@@ -31,11 +32,13 @@ const transaction = {
   import_id: 'imp-1',
 }
 
-function renderPage() {
+function renderPage(route = '/transacoes') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <TransactionsPage />
+      <MemoryRouter initialEntries={[route]}>
+        <TransactionsPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -69,6 +72,54 @@ describe('TransactionsPage', () => {
         '/api/transactions?account_id=acc-1&category_id=cat-app&date_from=2026-02-01&date_to=2026-02-28&limit=50&offset=0',
       )
     })
+  })
+
+  it('usa a data da compra por padrão e troca para a data de caixa', async () => {
+    const calls = mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({ items: [transaction], total: 1 }),
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Corrida Teste')
+    expect(screen.getByRole('cell', { name: '02/03/2026' })).toBeInTheDocument()
+    expect(calls.some((call) => call.url.includes('basis='))).toBe(false)
+
+    await user.click(screen.getByRole('radio', { name: 'Data de caixa' }))
+
+    expect(await screen.findByRole('cell', { name: '12/04/2026' })).toBeInTheDocument()
+    await waitFor(() => expect(calls.at(-1)?.url).toContain('basis=effective_date'))
+  })
+
+  it('abre na data de caixa quando o endereço pede', async () => {
+    const calls = mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({ items: [transaction], total: 1 }),
+    })
+    renderPage('/transacoes?visao=caixa')
+
+    expect(await screen.findByRole('cell', { name: '12/04/2026' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Data de caixa' })).toBeChecked()
+    expect(calls.find((call) => call.url.startsWith('/api/transactions?'))?.url).toContain('basis=effective_date')
+  })
+
+  it('volta para a primeira página ao trocar a visão', async () => {
+    const calls = mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({ items: [transaction], total: 120 }),
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Próxima' }))
+    await waitFor(() => expect(calls.at(-1)?.url).toContain('offset=50'))
+
+    await user.click(screen.getByRole('radio', { name: 'Data de caixa' }))
+
+    await waitFor(() => expect(calls.at(-1)?.url).toContain('basis=effective_date'))
+    expect(calls.at(-1)?.url).toContain('offset=0')
   })
 
   it('filtra os lançamentos fora dos relatórios', async () => {

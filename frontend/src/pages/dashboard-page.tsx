@@ -7,14 +7,11 @@ import { primaryButtonClass } from '@/components/field'
 import { MonthPicker } from '@/components/month-picker'
 import { SegmentedRadio } from '@/components/segmented-radio'
 import { useDashboard } from '@/hooks/use-dashboard'
+import { BASIS_OPTIONS } from '@/lib/date-basis'
 import { monthRange } from '@/lib/month-range'
 import { useBankTheme } from '@/theme/bank-theme-context'
 import type { DashboardResponse, DateBasis } from '@/types/dashboard'
 
-const BASIS_OPTIONS: { value: DateBasis; label: string }[] = [
-  { value: 'date', label: 'Data da compra' },
-  { value: 'effective_date', label: 'Data de caixa' },
-]
 const BASIS_HELP: Record<DateBasis, string> = {
   date: 'Cada gasto conta no dia em que foi feito.',
   effective_date: 'Compras no cartão contam no vencimento da fatura, quando o dinheiro sai.',
