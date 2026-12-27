@@ -79,7 +79,7 @@ Dev, demo, e2e e Compose definem `APP_ORIGINS`. O smoke test do CI passa a esper
 - [x] Logout, troca de senha e expiração invalidam o cookie antigo
 - [x] A sexta tentativa errada em 15 min recebe 429, também quando são simultâneas
 - [x] Pedido que grava com `Origin` de fora é recusado
-- [ ] Backup seguido de restauração devolve os mesmos lançamentos, em SQLite e Postgres
+- [x] Backup seguido de restauração devolve os mesmos lançamentos, em SQLite e Postgres
 - [x] A demo e o e2e funcionam com o login ligado
 - [x] Um 401 em qualquer tela limpa os dados em cache e mostra o login
 

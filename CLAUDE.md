@@ -255,6 +255,15 @@ Regras completas em `docs/specs/0015-login.md`.
 - Toda resposta da API leva `no-store`, e o 422 de `/auth` não devolve o que foi enviado (teria a senha).
 - O custo do scrypt só muda nos testes (fixture `cheap_scrypt`); não o leia de variável de ambiente.
 
+## Backup
+
+- `app/backup.py` (SQLite, API de backup do `sqlite3`) e `app/backup_docker.py` (`--docker`: `pg_dump`/`pg_restore`
+  dentro do contêiner `db`). Importe só `app.core.config`: nada de modelos nem da conexão do app.
+- `create` copia o banco sem olhar o esquema, para funcionar **antes** de um upgrade.
+- `restore` monta um banco à parte, roda `alembic upgrade head`, apaga `sessions` e `login_attempts` e só então
+  troca o atual. Não restaure por cima do banco atual: tabelas que o backup antigo não tem sobrariam.
+- Só as extensões `.db` e `.dump`, que o `.gitignore` e o `check_private_files.py` cobrem.
+
 ## Testes
 
 - `pytest` com banco **SQLite em memória** criado por fixture no `conftest.py`; cada teste começa com banco limpo.

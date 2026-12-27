@@ -1,4 +1,5 @@
 import subprocess
+from pathlib import Path
 
 import pytest
 from check_private_files import cpf_lines, is_valid_cpf, main, path_problem
@@ -112,3 +113,16 @@ def test_cpf_is_reported_without_being_printed(repo, capsys):
     output = capsys.readouterr().out
     assert "docs/ação.md:2" in output
     assert cpf not in output
+
+
+@pytest.mark.parametrize("suffix", [".db", ".dump"])
+@pytest.mark.parametrize("folder", ["data/backups/", "backend/", ""])
+def test_backup_files_are_ignored_and_blocked(folder, suffix):
+    """Os dois formatos do `python -m app.backup` têm dados reais."""
+    path = f"{folder}zorzi-20261227-120000{suffix}"
+    root = Path(__file__).resolve().parents[2]
+
+    ignored = subprocess.run(["git", "check-ignore", "-q", "--no-index", path], cwd=root)
+
+    assert ignored.returncode == 0
+    assert path_problem(path)
