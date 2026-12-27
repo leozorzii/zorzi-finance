@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router'
 import { BankCardSelector } from '@/components/bank-card-selector'
+import { MonthReport } from '@/components/dashboard/month-report'
 import { isDashboardEmpty, isMonthEmpty } from '@/components/dashboard/to-bento-props'
 import { SpendingBento } from '@/components/dashboard/spending-bento'
 import { primaryButtonClass } from '@/components/field'
@@ -82,6 +83,7 @@ export function DashboardPage() {
               </p>
             )}
             <SpendingBento data={data} />
+            {!isMonthEmpty(data) && <MonthReport data={data} />}
           </>
         )}
       </div>

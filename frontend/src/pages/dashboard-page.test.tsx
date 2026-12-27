@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dashboardFixture } from '@/test/dashboard-fixture'
@@ -82,5 +82,26 @@ describe('DashboardPage', () => {
     fail = false
     await user.click(retry)
     expect(await screen.findByText('Novembro de 2026')).toBeInTheDocument()
+  })
+})
+
+describe('relatório mensal', () => {
+  it('mostra as categorias, o dia a dia e o link do CSV do período que está na tela', async () => {
+    mockApi({ 'GET /dashboard': () => dashboardFixture({ bank: 'nubank', basis: 'effective_date' }) })
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByText('Relatório mensal de gastos'))
+
+    // O endereço vem da resposta (o que está na tela), não do que acabou de ser clicado.
+    expect(screen.getByRole('link', { name: 'Baixar despesas em CSV' })).toHaveAttribute(
+      'href',
+      '/api/reports/monthly.csv?bank=nubank&basis=effective_date&month=2026-11',
+    )
+    const report = screen.getByTestId('month-report')
+    expect(within(report).getByText('Alimentação')).toBeInTheDocument()
+    expect(within(report).getByRole('columnheader', { name: 'Outras contas' })).toBeInTheDocument()
+    // 3 dias considerados + cabeçalho.
+    expect(within(within(report).getByRole('table')).getAllByRole('row')).toHaveLength(4)
   })
 })

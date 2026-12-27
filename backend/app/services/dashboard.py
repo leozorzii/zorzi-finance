@@ -78,7 +78,7 @@ def load_dashboard(
     session: Session, *, bank: BankFilter, basis: DateBasis, year: int, month: int, today: date
 ) -> DashboardRead:
     month_span = considered_span(year, month, today, basis)
-    banks = _selected_banks(session, bank)
+    banks = selected_banks(session, bank)
     groups = {
         str(row.id): CategoryGroupRead(id=str(row.id), name=row.name, color=row.color)
         for row in session.execute(select(Category.id, Category.name, Category.color))
@@ -93,7 +93,7 @@ def load_dashboard(
     )
 
 
-def _selected_banks(session: Session, bank: BankFilter) -> list[str]:
+def selected_banks(session: Session, bank: BankFilter) -> list[str]:
     """ "Todos" são as instituições que têm conta cadastrada, inclusive `other`."""
     if bank != "all":
         return [bank]
@@ -101,10 +101,28 @@ def _selected_banks(session: Session, bank: BankFilter) -> list[str]:
     return [institution for institution in INSTITUTIONS if institution in present]
 
 
+def day_column(basis: DateBasis):
+    """A data que vale na visão escolhida: a da compra ou a de caixa."""
+    return Transaction.date if basis == "date" else Transaction.effective_date
+
+
+def spending_conditions(banks: Sequence[str]) -> tuple:
+    """O que é gasto. Dashboard e relatório usam as mesmas condições, então os totais batem.
+
+    Quem usa precisa juntar Account e, por fora (outer join), Category.
+    """
+    return (
+        Transaction.amount < 0,
+        Transaction.exclude_from_reports.is_(False),
+        or_(Transaction.category_id.is_(None), Category.kind == "expense"),
+        Account.institution.in_(banks),
+    )
+
+
 def load_spending(
     session: Session, *, basis: DateBasis, banks: Sequence[str], until: date
 ) -> list[DailySpending]:
-    day = Transaction.date if basis == "date" else Transaction.effective_date
+    day = day_column(basis)
     # Soma em centavos inteiros: o SQLite guarda NUMERIC como ponto flutuante, e somar floats
     # acumula erro. Cada valor vira inteiro ANTES da soma, que então é exata nos dois bancos.
     cents = func.sum(cast(func.round(-Transaction.amount * 100), BigInteger))
@@ -112,13 +130,7 @@ def load_spending(
         select(day, Transaction.category_id, Account.institution, cents, func.count())
         .join(Account, Account.id == Transaction.account_id)
         .outerjoin(Category, Category.id == Transaction.category_id)
-        .where(
-            Transaction.amount < 0,
-            Transaction.exclude_from_reports.is_(False),
-            or_(Transaction.category_id.is_(None), Category.kind == "expense"),
-            Account.institution.in_(banks),
-            day <= until,
-        )
+        .where(*spending_conditions(banks), day <= until)
         .group_by(day, Transaction.category_id, Account.institution)
         .order_by(day)
     )
