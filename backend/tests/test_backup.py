@@ -211,9 +211,37 @@ def test_restore_keeps_a_recoverable_copy_of_a_database_with_a_journal(sandbox, 
 
     assert backup.main(["restore", str(other), "--yes"]) == 0
 
-    safety = only_backup("antes-de-restaurar-*.db")
-    assert query(safety, "PRAGMA integrity_check") == [("ok",)]
-    assert query(safety, "SELECT * FROM transactions ORDER BY id") == before
+    copies = list(backup.BACKUP_DIR.glob("antes-de-restaurar-*.db"))
+    assert len(copies) == 2  # os bytes como estavam e a cópia feita com o banco travado
+    for safety in copies:
+        assert query(safety, "PRAGMA integrity_check") == [("ok",)]
+        assert query(safety, "SELECT * FROM transactions ORDER BY id") == before
+
+
+def test_a_write_after_the_raw_copy_is_not_lost(sandbox, tmp_path, monkeypatch):
+    crashed_database(sandbox)
+    other = tmp_path / "outro.db"
+    old = sandbox.read_bytes()
+    journal = sandbox.with_name(sandbox.name + "-journal")
+    pending = journal.read_bytes()
+    assert backup.main(["create", str(other)]) == 0
+    sandbox.write_bytes(old)
+    journal.write_bytes(pending)
+    real = backup.keep_raw
+
+    def write_after(database, extras):
+        real(database, extras)
+        query(database, "UPDATE transactions SET description = 'gravado no meio'")
+
+    monkeypatch.setattr(backup, "keep_raw", write_after)
+
+    assert backup.main(["restore", str(other), "--yes"]) == 0
+
+    saved = [
+        query(copy, "SELECT description FROM transactions")
+        for copy in backup.BACKUP_DIR.glob("antes-de-restaurar-*.db")
+    ]
+    assert [("gravado no meio",)] in saved
 
 
 def assert_refused(sandbox: Path, argv: list[str], capsys, message: str) -> None:
@@ -385,11 +413,12 @@ def test_docker_restore_migrates_a_new_database_before_swapping(docker, tmp_path
 
     steps = [
         "--data-only",
-        "pg_dump -Fc",
         "pg_restore --exit-on-error --no-owner",
         "alembic upgrade head",
         "DELETE FROM sessions; DELETE FROM login_attempts",
         "RENAME TO",
+        "pg_dump -Fc",
+        "dropdb",
     ]
     assert [docker.index(step) for step in steps] == sorted(docker.index(step) for step in steps)
     assert docker.ran("run --rm --build migrate")
@@ -627,3 +656,34 @@ def test_docker_errors_never_show_what_the_tools_printed(docker, tmp_path, capsy
     printed = capsys.readouterr()
     assert "SEGREDO" not in printed.out + printed.err
     assert docker.ran("dropdb")
+
+
+def test_docker_safety_dump_is_taken_from_the_database_taken_out_of_use(docker, tmp_path):
+    assert restore_dump(tmp_path) == 0
+
+    assert docker.calls[docker.index("pg_dump -Fc")].split()[-1].startswith("zorzi_old_")
+
+
+def test_docker_swaps_back_when_the_safety_dump_fails(docker, tmp_path):
+    docker.fail = "pg_dump"
+
+    assert restore_dump(tmp_path) == 1
+
+    swaps = [line for line in docker.calls if "RENAME TO" in line]
+    assert len(swaps) == 2
+    assert "RENAME TO zorzi_restore_" in swaps[1] and "ALTER DATABASE zorzi_old_" in swaps[1]
+    dropped = [line.split()[-1] for line in docker.calls if "dropdb" in line]
+    assert all(name.startswith("zorzi_restore_") for name in dropped)  # o antigo nunca
+    assert not list(backup.BACKUP_DIR.glob("*.dump"))
+
+
+def test_a_finished_dump_survives_a_failing_cleanup(docker, tmp_path, monkeypatch):
+    def fail(_path):
+        raise OSError("docker sumiu")
+
+    monkeypatch.setattr(backup_docker, "_remove", fail)
+    target = tmp_path / "copia.dump"
+
+    assert backup.main(["create", "--docker", str(target)]) == 1
+
+    assert target.read_bytes() == b"PGDMP"

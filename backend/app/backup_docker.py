@@ -20,7 +20,7 @@ from app.core.config import REPO_ROOT
 
 run = subprocess.run  # os testes trocam por um dublê
 # O usuário e o banco vêm das variáveis do próprio contêiner, lidas pelo `sh`.
-DUMP = 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$1"'
+DUMP = 'pg_dump -Fc -U "$POSTGRES_USER" -d "${2:-$POSTGRES_DB}" -f "$1"'
 PSQL = 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER"'
 
 
@@ -62,11 +62,11 @@ def _temporary() -> str:
     return f"/tmp/zorzi-{uuid.uuid4().hex}.dump"
 
 
-def _dump_to(target: Path) -> None:
+def _dump_to(target: Path, database: str = "") -> None:
     inside = _temporary()
     partial = target.with_name(f".partial-{uuid.uuid4().hex}.dump")
     try:
-        _in_db(DUMP, inside)
+        _in_db(DUMP, inside, database)
         _compose("cp", f"db:{inside}", str(partial))
         os.replace(partial, target)
     finally:
@@ -74,11 +74,12 @@ def _dump_to(target: Path) -> None:
         _remove(inside)
 
 
-def _fill_reserved(target: Path) -> Path:
+def _fill_reserved(target: Path, database: str = "") -> Path:
     try:
-        _dump_to(target)
+        _dump_to(target, database)
     except BaseException:
-        target.unlink(missing_ok=True)  # o nome reservado
+        if target.stat().st_size == 0:  # só o nome reservado; um dump pronto nunca é apagado
+            target.unlink()
         raise
     return target
 
@@ -150,6 +151,22 @@ def _swap(new: str, old: str) -> None:
     )
 
 
+def _save_replaced(new: str, old: str) -> Path:
+    """A cópia de segurança sai do banco antigo já renomeado: o app não o alcança mais, então
+    nenhuma gravação fica de fora. Se o dump falhar, os nomes voltam ao que eram."""
+    try:
+        return _fill_reserved(backup.new_backup_path("antes-de-restaurar", ".dump"), old)
+    except BaseException:
+        try:
+            _swap(old, new)
+        except backup.BackupError:
+            raise backup.BackupError(
+                f"A cópia de segurança falhou e os nomes não voltaram. O banco anterior está "
+                f"inteiro no Postgres, com o nome {old}: não o apague."
+            ) from None
+        raise
+
+
 def restore(name: Path, yes: bool) -> str:
     source = backup.source_path(name, ".dump")
     with backup.restore_lock():
@@ -164,7 +181,6 @@ def restore(name: Path, yes: bool) -> str:
             _check_complete(inside, revision)
             print(f"Banco que será substituído: {_current_database()} (Postgres do Compose)")
             backup.confirm(yes)
-            safety = _fill_reserved(backup.new_backup_path("antes-de-restaurar", ".dump"))
 
             run_id = uuid.uuid4().hex[:12]
             new, old = f"zorzi_restore_{run_id}", f"zorzi_old_{run_id}"
@@ -173,6 +189,7 @@ def restore(name: Path, yes: bool) -> str:
                 _fill(new, inside)
                 _check_api_stopped()  # pode ter sido ligada enquanto o banco novo era preparado
                 _swap(new, old)
+                safety = _save_replaced(new, old)
             except BaseException:
                 _drop(new)
                 raise

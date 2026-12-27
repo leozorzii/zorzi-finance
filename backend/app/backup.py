@@ -291,14 +291,16 @@ def install(staging: Path, database: Path, port: int) -> Path | None:
         check_api_stopped(port)
         os.replace(staging, database)
         return None
-    # Com auxiliares, abrir o banco já o modifica (o SQLite desfaz o que ficou pela metade).
-    safety = keep_raw(database, extras) if extras else None
+    # Com auxiliares, abrir o banco já o modifica (o SQLite desfaz o que ficou pela metade): guarda
+    # também os bytes como estavam.
+    if extras:
+        keep_raw(database, extras)
     with locked_current(database) as current:
         check_api_stopped(port)  # pode ter sido ligada enquanto o backup era preparado
-        if safety is None:
-            safety = new_backup_path("antes-de-restaurar", ".db")
-            with closing(sqlite3.connect(safety)) as copy:
-                current.backup(copy)
+        # Com o banco já travado: nada que entre aqui fica de fora da cópia.
+        safety = new_backup_path("antes-de-restaurar", ".db")
+        with closing(sqlite3.connect(safety)) as copy:
+            current.backup(copy)
         write_over(staging, current)
     return safety
 
