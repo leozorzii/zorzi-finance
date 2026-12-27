@@ -1,0 +1,39 @@
+# Changelog
+
+O que muda para quem usa o app. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
+e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma versão: [docs/RELEASE.md](docs/RELEASE.md).
+
+## [Não lançado]
+
+## [0.1.0] - 2026-12-27
+
+Primeira versão marcada. Reúne o que foi feito desde o início do projeto.
+
+### Adicionado
+
+- Importação de CSV do Nubank, fatura do cartão e extrato da conta, com prévia, deduplicação e desfazer (#1)
+- Transações com filtros por mês, conta e categoria, busca e anotação, por data da compra ou de caixa (#1, #21)
+- Categorias com cor e regras editáveis: testar antes de salvar, transformar uma correção em regra e reaplicar ao
+  histórico com prévia e desfazer (#1, #4)
+- Contas pela interface, com os dias de fechamento e de vencimento do cartão (#4)
+- Painel com gasto por categoria, dia e mês, comparação entre meses e relatório mensal em CSV (#4)
+- Reembolsos marcados pelo banco abatem o gasto da categoria (#23)
+- Projeção das parcelas que ainda vão cair (#18)
+- Metas: limite por categoria ou do mês e meta de aporte, com histórico (#25)
+- Gastos fixos fora da fatura, com vencimento e marcação de pago (#35)
+- Ligação entre o pagamento da fatura no extrato e o recebimento no cartão (#24)
+- Modo demo com dados fictícios em banco separado (#19)
+- Docker Compose com Postgres (#4)
+
+### Corrigido
+
+- Texto de comparação do painel em mês já encerrado (#16)
+- Legenda do acumulado não fica mais por cima da curva no painel (#29)
+
+### Limites conhecidos
+
+- Sem login: use só no seu computador (#15)
+- Sem importador do Banco Inter (#14)
+
+[Não lançado]: https://github.com/leozorzii/zorzi-finance/compare/v0.1.0...main
+[0.1.0]: https://github.com/leozorzii/zorzi-finance/releases/tag/v0.1.0
