@@ -428,7 +428,7 @@ function TrendChart({
   const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) || raw
   const mn = lo - span * 0.45
   const mx = hi + span * 0.08
-  const top = 30
+  const top = 18
   const bot = 14
   const Y = (v: number) => top + (1 - (v - mn) / (mx - mn)) * (H - top - bot)
   const ticks: number[] = []
@@ -451,88 +451,84 @@ function TrendChart({
   }
 
   return (
-    <div
-      ref={ref}
-      className="relative min-h-[150px] flex-1 overflow-hidden rounded-[18px] border border-border bg-muted/40 dark:bg-muted/30"
-    >
-      {caption && (
-        <div className="pointer-events-none absolute left-3 top-2.5 text-[11px] tracking-[-0.01em] text-muted-foreground">
-          {caption}
-        </div>
-      )}
-      {W > 0 && !empty && (
-        <svg
-          width={W}
-          height={H}
-          className="block"
-          role="img"
-          aria-label={labels.trendAria(f.moneyExact(vals[0]), f.moneyExact(vals[vals.length - 1]))}
-        >
-          <defs>
-            <linearGradient id={`${id}l`} x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0" style={{ stopColor: colors[0] }} />
-              <stop offset="1" style={{ stopColor: colors[1] }} />
-            </linearGradient>
-            <linearGradient id={`${id}a`} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" style={{ stopColor: colors[1], stopOpacity: 0.22 }} />
-              <stop offset="1" style={{ stopColor: colors[1], stopOpacity: 0 }} />
-            </linearGradient>
-            <linearGradient id={`${id}m`} x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0" stopColor="#fff" stopOpacity="0.2" />
-              <stop offset="1" stopColor="#fff" stopOpacity="1" />
-            </linearGradient>
-            <mask id={`${id}k`}>
-              <rect width={W} height={H} fill={`url(#${id}m)`} />
-            </mask>
-          </defs>
-          {ticks.map((v) => (
-            <g key={v}>
-              <line x1={0} x2={W} y1={Y(v)} y2={Y(v)} className="stroke-border" strokeWidth={1} />
-              <text
-                x={W - 10}
-                y={Y(v) - 5}
-                textAnchor="end"
-                fontSize={10}
-                className="fill-muted-foreground"
-                style={{ fontFamily: mono }}
-              >
-                {f.compact(v)}
-              </text>
-            </g>
-          ))}
-          {d && <path d={`${d}L${last[0]},${H}L${P[0][0]},${H}Z`} fill={`url(#${id}a)`} mask={`url(#${id}k)`} />}
-          <path
-            d={d}
-            pathLength={1}
-            fill="none"
-            stroke={`url(#${id}l)`}
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            style={{
-              strokeDasharray: 1,
-              strokeDashoffset: drawn || reduced ? 0 : 1,
-              transition: reduced ? 'none' : 'stroke-dashoffset 1.4s cubic-bezier(.3,.8,.2,1) .2s',
-            }}
-          />
-          <circle cx={last[0]} cy={last[1]} r={4.5} style={{ fill: colors[1] }} className="stroke-card" strokeWidth={2} />
-          {hover !== null && (
-            <>
-              <line x1={P[hover][0]} x2={P[hover][0]} y1={0} y2={H} className="stroke-muted-foreground/50" strokeWidth={1} />
-              <circle cx={P[hover][0]} cy={P[hover][1]} r={4.5} style={{ fill: colors[1] }} className="stroke-card" strokeWidth={2} />
-            </>
-          )}
-          <rect
+    <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[18px] border border-border bg-muted/40 dark:bg-muted/30">
+      {/* No fluxo, e não por cima do desenho: assim a curva nunca passa sobre o texto. */}
+      {caption && <div className="px-3 pt-2.5 text-[11px] tracking-[-0.01em] text-muted-foreground">{caption}</div>}
+      <div ref={ref} className="relative min-h-[130px] flex-1">
+        {W > 0 && !empty && (
+          <svg
             width={W}
             height={H}
-            fill="transparent"
-            onPointerMove={move}
-            onPointerLeave={() => {
-              setHover(null)
-              tip.current?.hide()
-            }}
-          />
-        </svg>
-      )}
+            className="absolute left-0 top-0"
+            role="img"
+            aria-label={labels.trendAria(f.moneyExact(vals[0]), f.moneyExact(vals[vals.length - 1]))}
+          >
+            <defs>
+              <linearGradient id={`${id}l`} x1="0" x2="1" y1="0" y2="0">
+                <stop offset="0" style={{ stopColor: colors[0] }} />
+                <stop offset="1" style={{ stopColor: colors[1] }} />
+              </linearGradient>
+              <linearGradient id={`${id}a`} x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" style={{ stopColor: colors[1], stopOpacity: 0.22 }} />
+                <stop offset="1" style={{ stopColor: colors[1], stopOpacity: 0 }} />
+              </linearGradient>
+              <linearGradient id={`${id}m`} x1="0" x2="1" y1="0" y2="0">
+                <stop offset="0" stopColor="#fff" stopOpacity="0.2" />
+                <stop offset="1" stopColor="#fff" stopOpacity="1" />
+              </linearGradient>
+              <mask id={`${id}k`}>
+                <rect width={W} height={H} fill={`url(#${id}m)`} />
+              </mask>
+            </defs>
+            {ticks.map((v) => (
+              <g key={v}>
+                <line x1={0} x2={W} y1={Y(v)} y2={Y(v)} className="stroke-border" strokeWidth={1} />
+                <text
+                  x={W - 10}
+                  y={Y(v) - 5}
+                  textAnchor="end"
+                  fontSize={10}
+                  className="fill-muted-foreground"
+                  style={{ fontFamily: mono }}
+                >
+                  {f.compact(v)}
+                </text>
+              </g>
+            ))}
+            {d && <path d={`${d}L${last[0]},${H}L${P[0][0]},${H}Z`} fill={`url(#${id}a)`} mask={`url(#${id}k)`} />}
+            <path
+              d={d}
+              pathLength={1}
+              fill="none"
+              stroke={`url(#${id}l)`}
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              style={{
+                strokeDasharray: 1,
+                strokeDashoffset: drawn || reduced ? 0 : 1,
+                transition: reduced ? 'none' : 'stroke-dashoffset 1.4s cubic-bezier(.3,.8,.2,1) .2s',
+              }}
+            />
+            <circle cx={last[0]} cy={last[1]} r={4.5} style={{ fill: colors[1] }} className="stroke-card" strokeWidth={2} />
+            {hover !== null && (
+              <>
+                <line x1={P[hover][0]} x2={P[hover][0]} y1={0} y2={H} className="stroke-muted-foreground/50" strokeWidth={1} />
+                <circle cx={P[hover][0]} cy={P[hover][1]} r={4.5} style={{ fill: colors[1] }} className="stroke-card" strokeWidth={2} />
+              </>
+            )}
+            <rect
+              width={W}
+              height={H}
+              fill="transparent"
+              onPointerMove={move}
+              onPointerLeave={() => {
+                setHover(null)
+                tip.current?.hide()
+              }}
+            />
+          </svg>
+        )}
+      </div>
     </div>
   )
 }
@@ -1110,7 +1106,8 @@ export function AnalyticsBento({
       <div className="grid grid-cols-12 gap-4">
         {/* A: tendência */}
         <Card className={cn('col-span-12 flex flex-col lg:col-span-5', enter(0))} aria-label={trend.label}>
-          <div className="flex flex-1 flex-col gap-5 sm:flex-row">
+          {/* A partir de lg o cartão ocupa 5 de 12 colunas: ao lado do número o gráfico não caberia. */}
+          <div className="flex flex-1 flex-col gap-5 sm:flex-row lg:flex-col">
             <div className="shrink-0">
               <div className="text-[13px] tracking-[-0.01em] text-muted-foreground">{trend.label}</div>
               <div className="mt-2.5 text-[34px] font-medium leading-none sm:text-[40px]" style={mono}>

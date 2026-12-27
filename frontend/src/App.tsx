@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { AppNav } from '@/components/app-nav'
 import { AppShell } from '@/components/app-shell'
 import { AccountsPage } from '@/pages/accounts-page'
+import { BillPaymentsPage } from '@/pages/bill-payments-page'
 import { DashboardPage } from '@/pages/dashboard-page'
 import { GoalsPage } from '@/pages/goals-page'
 import { ImportPage } from '@/pages/import-page'
@@ -27,6 +28,7 @@ export default function App() {
                 <Route path="/" element={<DashboardPage />} />
                 <Route path="/importar" element={<ImportPage />} />
                 <Route path="/transacoes" element={<TransactionsPage />} />
+                <Route path="/faturas" element={<BillPaymentsPage />} />
                 <Route path="/metas" element={<GoalsPage />} />
                 <Route path="/parcelas" element={<InstallmentsPage />} />
                 <Route path="/regras" element={<RulesPage />} />

@@ -64,6 +64,8 @@ class Transaction(Base):
     # Anotação do usuário. É separada de `description`, que guarda o texto original do banco.
     note: Mapped[str | None] = mapped_column(Text, default=None)
     import_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("import_logs.id"), default=None)
+    # Um id novo, igual nas duas pontas de uma transferência confirmada pelo usuário. Sem FK: quem
+    # apaga uma ponta solta a outra (ver `services/bill_links.py`).
     transfer_pair_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True, default=None)
     installment_number: Mapped[int | None] = mapped_column(default=None)
     total_installments: Mapped[int | None] = mapped_column(default=None)
