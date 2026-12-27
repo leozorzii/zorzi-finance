@@ -27,9 +27,10 @@ num domínio próprio. Os dados financeiros ficam no seu banco local (SQLite) e 
 | 📥 | **Importar CSV** do Nubank (fatura do cartão e extrato da conta) com prévia, deduplicação e desfazer | ✅ pronto |
 | 🗂️ | **Contas** criadas, editadas e excluídas na tela | ✅ pronto |
 | 🏷️ | **Categorização** por regras que você cria, testa e reordena na tela; uma correção na prévia pode virar regra | ✅ pronto |
-| ♻️ | **Reaplicar regras ao histórico**, com prévia, sem tocar no que você escolheu à mão, e com desfazer | ✅ pronto |
+| ♻️ | **Reaplicar regras ao histórico**, com prévia, sem tocar no que você escolheu à mão, e com desfazer (da mais nova para a mais antiga) | ✅ pronto |
 | 🔎 | **Transações** com filtros por mês, conta, categoria, texto e "fora dos relatórios", mais nota por lançamento | ✅ pronto |
 | 📊 | **Dashboard** por categoria, dia e mês, por data da compra ou de caixa, com tema por cartão (claro e escuro) | ✅ pronto |
+| 🧮 | **Relatório mensal** de gastos, com download em CSV para planilha | ✅ pronto |
 | 🎯 | **Metas**: limites por categoria e metas de poupança | ⏳ planejado |
 | 🧾 | **Gastos fixos** e **parcelas** futuras nas próximas faturas | ⏳ planejado |
 | 🏦 | Importar **Banco Inter** (conta e cartão) | ⏳ aguarda CSV de exemplo |

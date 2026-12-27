@@ -11,6 +11,7 @@
 - [x] 7. Frontend: página Importar (upload, prévia com categorias editáveis, confirmar, histórico com desfazer) e lista de Transações (filtros de mês, conta e categoria) (branch `feat/import-ui`)
 - [x] Correções de regras e busca: falsos positivos (BARBOSA, Mercado Livre, Uberlândia, SALGADO, nomes curtos em `known_people`), regex inválida, busca sem acento e com `%`/`_` literais, importações simultâneas, categoria vazia voltando aos relatórios, seed respeitando edições (branch `arena/claude`)
 - [x] Contas pela interface: criar, editar (com recálculo opcional da data de caixa) e excluir (só sem lançamentos)
+- [x] Correções antes de levar para a `main`: desfazer reaplicações só de trás para frente, escolha manual sempre gravada, prévia descartada ao trocar conta ou arquivo, textos do banco sem limite de tamanho (migração 0007)
 - [ ] Backend: filtro de transações por `effective_date` (hoje o filtro de mês usa só a data da compra)
 - [x] Regras pela interface (criar, editar, reordenar, ativar, excluir, testar antes de salvar) e "transformar correção em regra" na prévia
 - [x] Reaplicar as regras ao histórico, com prévia, proteção do que o usuário escolheu e desfazer (`services/rule_runs.py`)
@@ -24,6 +25,8 @@
 
 - [x] UI do dashboard com dados mockados (branch `feat/dashboard-ui`): bento, seletor de cartão e tema por cartão
 - [x] Endpoint do dashboard (`GET /dashboard`), troca do mock por TanStack Query, escolha do mês e visão por data da compra ou de caixa
+- [x] Relatório mensal na tela com download em CSV protegido contra fórmula de planilha (`services/report.py`)
+- [x] Gráficos fiéis aos dados: curvas sem valores inventados e radar sem meses futuros (`lib/chart-paths.ts`)
 - [ ] Desenhar no dashboard o que ainda vai cair (parcelas futuras; ver Fase 3)
 - [ ] Metas com progresso
 
