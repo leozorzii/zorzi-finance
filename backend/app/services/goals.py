@@ -17,7 +17,7 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 from decimal import ROUND_DOWN, Decimal
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -237,6 +237,16 @@ def find_goal(
     return session.scalar(select(Goal).where(Goal.scope == scope_of(kind, period, category_id)))
 
 
+def lock_goal(session: Session, goal_id: uuid.UUID) -> Goal | None:
+    """A meta, reservada para esta gravação até o commit. `None` se ela não existe (mais).
+
+    A escrita que não muda nada vem antes da leitura: outra gravação na mesma meta, como desfazer um
+    plano, espera por esta ou esta por ela, tanto no SQLite quanto no Postgres.
+    """
+    found = session.execute(update(Goal).where(Goal.id == goal_id).values(kind=Goal.kind)).rowcount
+    return session.get(Goal, goal_id) if found else None
+
+
 def set_amount(goal: Goal, amount: Decimal | None, start: date) -> None:
     """A partir de `start` vale `amount`: versões posteriores deixam de existir."""
     start = period_start(start, goal.period)
@@ -290,6 +300,8 @@ def create_goal(
     today = today or today_in_sao_paulo()
     _check_goal(session, kind, period, category_id)
     goal = find_goal(session, kind, period, category_id)
+    if goal is not None:
+        goal = lock_goal(session, goal.id)
     if goal is None:
         goal = new_goal(session, kind=kind, period=period, category_id=category_id)
     elif not is_ended(goal, today):
@@ -299,8 +311,7 @@ def create_goal(
         session.commit()
     except IntegrityError:
         session.rollback()
-        existing = find_goal(session, kind, period, category_id)
-        if existing is None or is_ended(existing, today):
+        if find_goal(session, kind, period, category_id) is None:
             raise
         raise GoalExistsError from None
     return goal

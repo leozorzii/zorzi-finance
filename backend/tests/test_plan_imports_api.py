@@ -57,6 +57,15 @@ def ids(session: Session) -> dict[str, str]:
 
 @pytest.fixture
 def choices(ids: dict[str, str]) -> dict[str, str]:
+    return choices_for(ids)
+
+
+def seeded_choices(session: Session) -> dict[str, str]:
+    seed_defaults(session)
+    return choices_for({c.name: str(c.id) for c in session.scalars(select(Category))})
+
+
+def choices_for(ids: dict[str, str]) -> dict[str, str]:
     by_label = {
         RENT: "skip",
         POWER: "skip",
@@ -178,6 +187,41 @@ def test_every_cent_reaches_the_right_goal_or_stays_out(client, session, engine,
             assert sum(v or 0 for v in saved.values()) + D(SKIPPED[index]) == D(TOTALS[index])
         assert all((goal.period == "month") for goal in goals.values())
         assert count(fresh, Transaction) == 0
+
+
+def test_preview_and_database_agree(client, session, choices):
+    """As mesmas escolhas, mês a mês: o que a tela mostrou é o que foi gravado."""
+    months = send(client, "/plan-imports/preview", choices).json()["months"]
+    confirm(client, choices)
+
+    goals = goals_by_destination(session)
+    for index, shown in enumerate(months):
+        saved = {
+            name: goals_service.target_for(goal.versions, date(2027, index + 1, 1)) or 0
+            for name, goal in goals.items()
+        }
+        assert D(shown["saving"]) == saved.pop("saving")
+        assert D(shown["limits"]) == sum(saved.values())
+        assert (shown["skipped"], shown["pending"]) == (SKIPPED[index], "0.00")
+
+
+def test_goals_are_written_in_a_fixed_order(client, choices, ids, monkeypatch):
+    """Duas confirmações gravando na ordem inversa uma da outra travariam no Postgres (deadlock)."""
+    orders = []
+    original = goals_service.new_goal
+
+    def record(*args, **kwargs):
+        orders[-1].append(kwargs["category_id"])
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(goals_service, "new_goal", record)
+    food, courses = str(SHEET.rows[MARKET]), str(SHEET.rows[COURSES])
+    swapped = choices | {food: choices[courses], courses: choices[food]}
+    for chosen in (choices, swapped):
+        orders.append([])
+        client.delete(f"/plan-imports/{confirm(client, chosen)['id']}")
+
+    assert orders[0] == orders[1]
 
 
 def test_versions_are_minimal_and_end_with_the_year(client, session, choices):
@@ -305,6 +349,14 @@ def test_existing_goal_is_a_conflict_and_does_not_change(client, session, ids, c
     assert count(session, PlanImport) == 0
 
 
+def test_ended_goal_that_left_the_screen_is_a_conflict_too(client, session, choices):
+    created = client.post("/goals", json={"kind": "saving", "amount": "10.00"}).json()
+    client.delete(f"/goals/{created['id']}")
+    assert client.get("/goals").json()["goals"] == []
+
+    assert send(client, "/plan-imports", choices).status_code == 409
+
+
 def test_weekly_goal_of_the_same_category_is_not_a_conflict(client, session, ids, choices):
     body = {"kind": "category", "period": "week", "amount": "10.00"}
     client.post("/goals", json=body | {"category_id": ids["Alimentação"]})
@@ -352,11 +404,7 @@ def test_two_confirmations_at_the_same_time(
     """As duas passam pela checagem antes de qualquer uma gravar, em conexões separadas."""
     make_session = sessionmaker(bind=concurrent_engine, expire_on_commit=False)
     with make_session() as session:
-        seed_defaults(session)
-        food = session.scalar(select(Category.id).where(Category.name == "Alimentação"))
-    choices = dict.fromkeys(
-        (str(SHEET.rows[x]) for x in (RENT, POWER, COURSES, STREAMING, SAVINGS)), "skip"
-    ) | {str(SHEET.rows[MARKET]): str(food), str(SHEET.rows[RESTAURANTS]): str(food)}
+        choices = seeded_choices(session)
 
     original = service.blocked_destinations
     both_ready = threading.Barrier(2, timeout=10)
@@ -366,7 +414,6 @@ def test_two_confirmations_at_the_same_time(
         blocked = original(session)
         if not getattr(first_call, "done", False):  # a que perde confere de novo, sem esperar
             first_call.done = True
-            session.rollback()  # solta a leitura: o SQLite não pode travar a outra gravação
             both_ready.wait()
         return blocked
 
@@ -391,9 +438,9 @@ def test_two_confirmations_at_the_same_time(
 
     assert sorted(statuses) == [201, 409]
     with make_session() as session:
-        assert count(session, Goal) == count(session, PlanImport) == 1
-        assert count(session, PlanImportGoal) == 1
-        assert count(session, GoalVersion) == 4
+        assert count(session, PlanImport) == 1
+        assert count(session, Goal) == count(session, PlanImportGoal) == 4
+        assert count(session, GoalVersion) == 10
 
 
 # --- Histórico e desfazer ---------------------------------------------------------------------
@@ -457,6 +504,49 @@ def test_undo_sees_an_edit_made_at_the_last_moment(client, session, engine, choi
     monkeypatch.setattr(service, "_saved_versions", read_then_edit)
 
     assert client.delete(f"/plan-imports/{created['id']}").json() == {"removed": 3, "kept": 1}
+
+
+@pytest.mark.parametrize("edit", ["update", "insert", "end"])
+def test_edit_during_the_undo_waits_and_is_told(
+    concurrent_engine: Engine, monkeypatch: pytest.MonkeyPatch, edit: str
+):
+    """A edição chega entre a comparação e a exclusão: ela espera e recebe 404, em vez de sumir."""
+    make_session = sessionmaker(bind=concurrent_engine, expire_on_commit=False)
+
+    def override():
+        with make_session() as session:
+            yield session
+
+    app.dependency_overrides[get_session] = override
+    app.dependency_overrides[get_today] = lambda: date(2027, 1, 5)
+    client = TestClient(app, raise_server_exceptions=False)
+    with make_session() as session:
+        created = confirm(client, seeded_choices(session))
+        saving = goals_by_destination(session)["saving"].id
+    statuses = []
+
+    def change() -> None:
+        body = {"amount": "999.00", "starts_on": "2027-01-01" if edit == "update" else "2027-05-01"}
+        url = f"/goals/{saving}"
+        response = client.delete(url) if edit == "end" else client.put(url, json=body)
+        statuses.append(response.status_code)
+
+    original = service._lock_versions
+    thread = threading.Thread(target=change)
+
+    def lock_then_edit(session, goal_ids):
+        versions = original(session, goal_ids)
+        thread.start()
+        thread.join(timeout=1)  # tempo de sobra para a edição chegar à trava
+        assert statuses == [], "a edição passou pela trava"
+        return versions
+
+    monkeypatch.setattr(service, "_lock_versions", lock_then_edit)
+    response = client.delete(f"/plan-imports/{created['id']}")
+    thread.join(timeout=30)
+
+    assert response.json() == {"removed": 4, "kept": 0}
+    assert statuses == [404]
 
 
 def test_undo_unknown_import(client):

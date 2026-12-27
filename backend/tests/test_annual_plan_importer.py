@@ -224,10 +224,11 @@ def test_float_noise_is_tolerated():
     assert read_annual_plan(sheet.to_bytes()).totals[0] == D("2430.85")
 
 
-def test_a_small_negative_is_still_negative():
+@pytest.mark.parametrize("amount", [-0.004, -0.0001, -0.00001])
+def test_a_small_negative_is_still_negative(amount):
     sheet = plan_sheet()
     coordinate = f"B{sheet.rows['3.1.3 IPTU']}"
-    sheet.cells[coordinate] = -0.004
+    sheet.cells[coordinate] = amount
 
     message = error_of(sheet)
 
@@ -324,8 +325,13 @@ def test_landmark_formula_without_result(where):
     assert f"A{row}" in message and "Excel" in message
 
 
-def test_sheet_too_long():
-    assert "2000" in error_of(plan_sheet(income_rows=1990))
+def test_total_after_the_last_row_that_is_read(monkeypatch):
+    sheet = plan_sheet()
+    monkeypatch.setattr(annual_plan, "MAX_ROWS", sheet.rows["TOTAL"])
+    assert read_annual_plan(sheet.to_bytes()).totals[0] == D("2430.85")
+
+    monkeypatch.setattr(annual_plan, "MAX_ROWS", sheet.rows["TOTAL"] - 1)
+    assert "TOTAL DESEMBOLSOS" in error_of(sheet)
 
 
 def test_empty_text_from_a_formula_does_not_ask_to_save_again():

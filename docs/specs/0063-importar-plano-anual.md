@@ -79,6 +79,7 @@ no meio dos grupos.
 |---|---|
 | Fórmula sem resultado guardado, mesmo numa parte de fórmula matricial (arquivo salvo por um programa que não calcula) | 422, pedindo para abrir no Excel ou LibreOffice e salvar. Nunca vira zero |
 | Célula de mês com texto (mesmo vazio, vindo de fórmula), data, `VERDADEIRO`, erro (`#REF!`) ou valor negativo | 422 com a coordenada (`F32`), sem mostrar o valor |
+| Sobra de conta do Excel, até um milionésimo abaixo de zero (`-2,7E-17`) | Vale zero |
 | Linha com valor e sem grupo, fora dos subtotais | 422 com o número da linha |
 | Subtotal diferente da soma das suas linhas | 422 com a coordenada |
 | Soma das linhas diferente de `3. DESPESAS…` ou de `TOTAL DESEMBOLSOS` | 422 com o mês. Nada é importado pela metade |

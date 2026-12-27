@@ -139,9 +139,12 @@ def test_new_goal_refuses_an_income_category(session, categories):
         )
 
 
-def test_losing_the_race_to_a_planned_goal_is_a_conflict(client, at, categories, monkeypatch):
-    """A meta que ganhou a corrida termina em versão vazia, mas ainda vai valer: é 409, não 500."""
-    at(date(2027, 1, 10))
+@pytest.mark.parametrize("today", [date(2027, 1, 10), date(2028, 1, 10)])
+def test_losing_the_race_to_a_planned_goal_is_a_conflict(
+    client, at, categories, monkeypatch, today
+):
+    """Quem ganhou a corrida foi um plano, do ano atual ou de um que já passou: 409, não 500."""
+    at(today)
     education = categories["Educação"].id
     find_goal = service.find_goal
 

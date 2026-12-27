@@ -46,6 +46,8 @@ _BAD_HEADER = "As células B2:M2 deveriam ter os 12 meses de um ano, de janeiro 
 _CORRUPTED = "O arquivo não é uma planilha .xlsx ou está corrompido."
 
 _ZERO = Decimal("0.00")
+# Uma conta que daria zero pode sobrar como -2.7E-17 no Excel; menos que isso já é um negativo.
+_NOISE = Decimal("0.000001")
 _CENT = Decimal("0.01")
 _LIMIT = Decimal(10) ** 10  # o que cabe em NUMERIC(12, 2)
 # Só a folga para o ruído do float que o Excel guarda: um centésimo de centavo.
@@ -120,7 +122,7 @@ class _Cell:
         amount = Decimal(str(self.value))
         if not amount.is_finite() or abs(amount) >= _LIMIT:
             raise AnnualPlanError(f"O valor da célula {self.coordinate} é alto demais.")
-        if amount < -_TOLERANCE:
+        if amount < -_NOISE:
             raise AnnualPlanError(f"O valor da célula {self.coordinate} é negativo.")
         return max(amount, _ZERO)
 

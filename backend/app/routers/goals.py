@@ -15,7 +15,7 @@ router = APIRouter(prefix="/goals", tags=["goals"])
 
 
 def _get_goal(session: Session, goal_id: uuid.UUID) -> Goal:
-    goal = session.get(Goal, goal_id)
+    goal = service.lock_goal(session, goal_id)
     if goal is None:
         raise HTTPException(status_code=404, detail="Meta não encontrada.")
     return goal

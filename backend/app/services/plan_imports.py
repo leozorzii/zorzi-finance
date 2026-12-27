@@ -152,7 +152,8 @@ def confirm_plan(session: Session, filename: str, content: bytes, choices: Choic
 def _save(session: Session, filename: str, year: int, split: Split) -> PlanImport:
     created = PlanImport(filename=filename[:255], year=year)  # tamanho da coluna
     session.add(created)
-    for destination, amounts in split.by_goal.items():
+    # Em ordem fixa: duas confirmações em ordens inversas travariam uma à outra no Postgres.
+    for destination, amounts in sorted(split.by_goal.items(), key=lambda item: str(item[0])):
         is_saving = destination == SAVING
         goal = goals_service.new_goal(
             session,
