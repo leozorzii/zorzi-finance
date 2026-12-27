@@ -22,3 +22,7 @@ dist/
 # Capturas de tela da verificação visual
 /shots/
 .playwright-mcp/
+
+# Claude Code: worktrees e ajustes de cada máquina
+.claude/worktrees/
+.claude/settings.local.json
