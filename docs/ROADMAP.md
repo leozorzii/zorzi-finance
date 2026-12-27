@@ -21,17 +21,27 @@
 - [ ] Abater reembolsos (Pix reembolsado) do gasto da categoria no endpoint do dashboard
 - [ ] Pagamento de fatura no extrato (hoje já é transferência interna fora dos relatórios) ligado ao cartão por `transfer_pair_id`, e o boleto ao Banco Inter ligado ao cartão Inter quando o importer do Inter existir
 
+Regras no histórico, contas, relatório CSV e correções de regras e busca entraram pela PR #4.
+
 ## Fase 2: dashboard e metas
 
 - [x] UI do dashboard com dados mockados (branch `feat/dashboard-ui`): bento, seletor de cartão e tema por cartão
 - [x] Endpoint do dashboard (`GET /dashboard`), troca do mock por TanStack Query, escolha do mês e visão por data da compra ou de caixa
 - [x] Relatório mensal na tela com download em CSV protegido contra fórmula de planilha (`services/report.py`)
 - [x] Gráficos fiéis aos dados: curvas sem valores inventados e radar sem meses futuros (`lib/chart-paths.ts`)
+- [x] Modo demo com dados fictícios em banco separado (`app/demo.py`, issue #5)
+- [x] Texto de comparação correto em mês encerrado (issue #9)
+- [x] Testes de ponta a ponta com Playwright, também no CI (`frontend/e2e/`, issue #10)
+- [x] README de portfólio com capturas e diagramas (issue #11)
 - [ ] Desenhar no dashboard o que ainda vai cair (parcelas futuras; ver Fase 3)
 - [ ] Metas com progresso
 
 ## Fase 3: importers do Inter, gastos fixos, parcelas futuras, transferências internas
 
+- [x] Parcelas futuras: `GET /installments` e tela `/parcelas` (`services/installments.py`, issue #6)
+- [ ] Confirmar com uma fatura real qual data o Nubank põe nas parcelas 2+ (afeta o `effective_date`)
+- [ ] Importer do Banco Inter, conta e cartão (issue #14, aguarda CSV de exemplo)
+- [ ] Gastos fixos (issue #12)
 - [ ] Importação de planilhas .xlsx (pandas + openpyxl), com mapeamento de colunas na prévia
 - [ ] Regras de categorização por nome do destinatário do Pix
 
