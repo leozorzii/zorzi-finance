@@ -268,6 +268,32 @@ def test_removing_a_goal_with_no_past_hides_it(client):
     assert listing(client) == []
 
 
+def test_concurrent_goal_creation_is_a_conflict(client, monkeypatch):
+    find_goal = service.find_goal
+
+    def find_then_insert(session, kind, period, category_id):
+        # Outra sessão confirma a mesma meta entre a consulta e a gravação.
+        found = find_goal(session, kind, period, category_id)
+        monkeypatch.setattr(service, "find_goal", find_goal)
+        with Session(session.get_bind()) as other:
+            service.create_goal(
+                other,
+                kind=kind,
+                period=period,
+                category_id=category_id,
+                amount=D("100.00"),
+                starts_on=TODAY,
+            )
+        return found
+
+    monkeypatch.setattr(service, "find_goal", find_then_insert)
+    response = client.post("/goals", json={"kind": "total", "period": "month", "amount": "1.00"})
+
+    assert response.status_code == 409
+    [goal] = listing(client)
+    assert goal["current"]["target"] == "100.00"
+
+
 def test_duplicate_goal_is_a_conflict(client):
     create(client, kind="total", period="month", amount="100.00")
 

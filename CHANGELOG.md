@@ -12,6 +12,7 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Corrigido
 
+- Metas: criar a mesma meta duas vezes ao mesmo tempo mostra aviso em vez de erro (#59)
 - Relatório: o CSV soma o mesmo total do painel quando o arquivo traz mais de duas casas decimais (#57)
 - Gastos fixos: desmarcar um mês pago adiantado volta a abri-lo, e débito com data futura não conta como pagamento (#55)
 - Investimentos: a tela avisa quando as taxas não alcançam o aporte e quando o resgate passa do saldo estimado (#53)

@@ -18,6 +18,7 @@ from datetime import date, timedelta
 from decimal import ROUND_DOWN, Decimal
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import Category, Goal, GoalVersion, Transaction
@@ -41,7 +42,8 @@ class GoalError(Exception):
 
 
 class GoalExistsError(GoalError):
-    pass
+    def __init__(self) -> None:
+        super().__init__("Essa meta já existe. Edite o valor dela.")
 
 
 # --- Funções puras ----------------------------------------------------------------------------
@@ -257,7 +259,14 @@ def create_goal(
         )
         session.add(goal)
     elif goal.versions[-1].amount is not None:
-        raise GoalExistsError("Essa meta já existe. Edite o valor dela.")
+        raise GoalExistsError
     set_amount(goal, amount, starts_on)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        existing = find_goal(session, kind, period, category_id)
+        if existing is None or existing.versions[-1].amount is None:
+            raise
+        raise GoalExistsError from None
     return goal
