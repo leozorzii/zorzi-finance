@@ -349,6 +349,10 @@ rode `create-user`). Restaure só arquivos que você mesmo gerou. No SQLite, o c
 pela porta 8000 (mude com `--port`). Se o banco atual estiver estragado, o `restore` não grava por cima: mova o arquivo
 (e os terminados em `-journal` e `-wal`) para outra pasta e rode de novo.
 
+No Postgres, o banco atual é renomeado antes da troca e a cópia de segurança sai dele. Se a restauração for
+interrompida no meio (queda de energia, janela fechada), ele continua lá, com um nome `zorzi_old_…` que o comando
+mostra na tela: não o apague. Quando há `-journal` ou `-wal` no SQLite, são guardadas duas cópias de segurança.
+
 O backup tem os seus dados reais, sem criptografia. Guarde uma cópia fora deste computador, em lugar seu, e nunca
 no git. Nada é feito sozinho: rode o `create` de tempos em tempos.
 
