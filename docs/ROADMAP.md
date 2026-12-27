@@ -12,7 +12,7 @@
 - [x] Correções de regras e busca: falsos positivos (BARBOSA, Mercado Livre, Uberlândia, SALGADO, nomes curtos em `known_people`), regex inválida, busca sem acento e com `%`/`_` literais, importações simultâneas, categoria vazia voltando aos relatórios, seed respeitando edições (branch `arena/claude`)
 - [x] Contas pela interface: criar, editar (com recálculo opcional da data de caixa) e excluir (só sem lançamentos)
 - [x] Correções antes de levar para a `main`: desfazer reaplicações só de trás para frente, escolha manual sempre gravada, prévia descartada ao trocar conta ou arquivo, textos do banco sem limite de tamanho (migração 0007)
-- [ ] Backend: filtro de transações por `effective_date` (hoje o filtro de mês usa só a data da compra)
+- [x] Filtro de Transações por data de caixa (`basis=effective_date`, PR #21; parte da issue #8)
 - [x] Regras pela interface (criar, editar, reordenar, ativar, excluir, testar antes de salvar) e "transformar correção em regra" na prévia
 - [x] Reaplicar as regras ao histórico, com prévia, proteção do que o usuário escolheu e desfazer (`services/rule_runs.py`)
 - [x] Frontend: testar o fluxo com a API real e as duas fixtures
@@ -21,17 +21,27 @@
 - [ ] Abater reembolsos (Pix reembolsado) do gasto da categoria no endpoint do dashboard
 - [ ] Pagamento de fatura no extrato (hoje já é transferência interna fora dos relatórios) ligado ao cartão por `transfer_pair_id`, e o boleto ao Banco Inter ligado ao cartão Inter quando o importer do Inter existir
 
+Regras no histórico, contas, relatório CSV e correções de regras e busca entraram pela PR #4.
+
 ## Fase 2: dashboard e metas
 
 - [x] UI do dashboard com dados mockados (branch `feat/dashboard-ui`): bento, seletor de cartão e tema por cartão
 - [x] Endpoint do dashboard (`GET /dashboard`), troca do mock por TanStack Query, escolha do mês e visão por data da compra ou de caixa
 - [x] Relatório mensal na tela com download em CSV protegido contra fórmula de planilha (`services/report.py`)
 - [x] Gráficos fiéis aos dados: curvas sem valores inventados e radar sem meses futuros (`lib/chart-paths.ts`)
+- [x] Modo demo com dados fictícios em banco separado (`app/demo.py`, issue #5)
+- [x] Texto de comparação correto em mês encerrado (issue #9)
+- [x] Testes de ponta a ponta com Playwright, também no CI (`frontend/e2e/`, issue #10)
+- [x] Primeira versão do README de portfólio, com capturas e diagramas (issue #11 segue aberta)
 - [ ] Desenhar no dashboard o que ainda vai cair (parcelas futuras; ver Fase 3)
 - [ ] Metas com progresso
 
 ## Fase 3: importers do Inter, gastos fixos, parcelas futuras, transferências internas
 
+- [x] Parcelas futuras: `GET /installments` e tela `/parcelas` (`services/installments.py`, issue #6)
+- [ ] Confirmar com uma fatura real qual data o Nubank põe nas parcelas 2+ (afeta o `effective_date`)
+- [ ] Importer do Banco Inter, conta e cartão (issue #14, aguarda CSV de exemplo)
+- [ ] Gastos fixos (issue #12)
 - [ ] Importação de planilhas .xlsx (pandas + openpyxl), com mapeamento de colunas na prévia
 - [ ] Regras de categorização por nome do destinatário do Pix
 
