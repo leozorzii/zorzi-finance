@@ -11,6 +11,7 @@ export const queryKeys = {
   goals: (month: string | null) => ['goals', month] as const,
   imports: ['imports'] as const,
   installments: ['installments'] as const,
+  billPayments: ['bill-payments'] as const,
   rules: ['rules'] as const,
   ruleRuns: ['rule-runs'] as const,
   ruleRunPreview: ['rule-runs', 'preview'] as const,
@@ -31,6 +32,7 @@ export function invalidateTransactionData(client: QueryClient): void {
     queryKeys.goalsAll,
     queryKeys.imports,
     queryKeys.installments,
+    queryKeys.billPayments,
     queryKeys.accounts, // quantidade de lançamentos por conta
     queryKeys.ruleRuns,
   ]) {

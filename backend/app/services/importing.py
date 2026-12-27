@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.importers.base import ImportFileError, ParsedTransaction
 from app.importers.detect import NUBANK_CARD, NUBANK_STATEMENT, parse_file
 from app.models import Account, Category, ImportLog, Transaction
+from app.services.bill_links import unlink_pairs_of_import
 from app.services.card_cycle import effective_date_for
 from app.services.categorization import categorize, load_rule_set
 from app.services.dedup import build_dedup_hashes
@@ -201,6 +202,7 @@ def undo_import(session: Session, import_id: uuid.UUID) -> int:
     log = session.get(ImportLog, import_id)
     if log is None:
         raise LookupError("Importação não encontrada.")
+    unlink_pairs_of_import(session, import_id)
     removed = session.execute(
         delete(Transaction).where(Transaction.import_id == import_id)
     ).rowcount
