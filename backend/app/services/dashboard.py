@@ -19,7 +19,7 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from operator import attrgetter
 
-from sqlalchemy import BigInteger, cast, func, or_, select
+from sqlalchemy import BigInteger, ColumnElement, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Account, Category, Transaction
@@ -156,6 +156,11 @@ def load_net_spending(
     return apply_refunds(spending, refunds)
 
 
+def amount_in_cents(value) -> ColumnElement[int]:
+    """Arredonda cada lançamento no banco, antes da soma ou da leitura pelo ORM."""
+    return cast(func.round(value * 100), BigInteger)
+
+
 def _load_daily(
     session: Session, conditions: tuple, value, *, basis: DateBasis, until: date
 ) -> list[DailySpending]:
@@ -163,7 +168,7 @@ def _load_daily(
     day = day_column(basis)
     # Soma em centavos inteiros: o SQLite guarda NUMERIC como ponto flutuante, e somar floats
     # acumula erro. Cada valor vira inteiro ANTES da soma, que então é exata nos dois bancos.
-    cents = func.sum(cast(func.round(value * 100), BigInteger))
+    cents = func.sum(amount_in_cents(value))
     query = (
         select(day, Transaction.category_id, Account.institution, cents, func.count())
         .join(Account, Account.id == Transaction.account_id)

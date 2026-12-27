@@ -12,6 +12,7 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Corrigido
 
+- Relatório: o CSV soma o mesmo total do painel quando o arquivo traz mais de duas casas decimais (#57)
 - Faturas: confirmar uma ligação enquanto a importação do outro lado é desfeita não esconde mais o lançamento das sugestões (#50)
 - Investimentos: aportar de novo no mesmo dia em que a caixinha foi zerada não apaga mais o aporte novo (#48)
 - Metas: pagamento de fatura posto numa categoria de investimento não conta mais como aporte (#46)

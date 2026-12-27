@@ -131,6 +131,17 @@ def test_every_total_agrees_even_with_a_refund_larger_than_the_spending(
     assert all(not v.startswith("-") for v in daily)
 
 
+def test_half_cent_refund_matches_the_dashboard_in_csv(client, session, add, set_today):
+    set_today("2026-11-30")
+    add("2026-11-02", "-10.00", account="inter")
+    add("2026-11-03", "0.125", account="inter").bank_type = REFUND
+    session.commit()
+    session.expire_all()
+
+    spending = dashboard(client, month="2026-11")["month_spending"]
+    assert total(report(client, month="2026-11")) == Decimal(spending["total"]) == Decimal("9.87")
+
+
 def test_fully_refunded_month_keeps_the_category_and_the_report(
     client: TestClient,
     add,
