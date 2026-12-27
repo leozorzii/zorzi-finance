@@ -7,12 +7,14 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_session
 from app.models import Category, Transaction
+from app.schemas.dashboard import DateBasis
 from app.schemas.transaction import (
     TransactionCategoryUpdate,
     TransactionList,
     TransactionNoteUpdate,
     TransactionRead,
 )
+from app.services.dashboard import day_column
 from app.services.reports_scope import is_bill_payment, is_excluded_from_reports
 from app.services.text import normalize_text
 
@@ -29,17 +31,20 @@ def list_transactions(
     exclude_from_reports: bool | None = None,
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
+    basis: DateBasis = "date",
     session: Session = Depends(get_session),
 ) -> TransactionList:
+    # A visão escolhida vale tanto para o intervalo quanto para a ordem da lista.
+    day = day_column(basis)
     filters = []
     if account_id:
         filters.append(Transaction.account_id == account_id)
     if category_id:
         filters.append(Transaction.category_id == category_id)
     if date_from:
-        filters.append(Transaction.date >= date_from)
+        filters.append(day >= date_from)
     if date_to:
-        filters.append(Transaction.date <= date_to)
+        filters.append(day <= date_to)
     if exclude_from_reports is not None:
         # true = só os lançamentos fora dos relatórios; false = só os que entram neles.
         filters.append(Transaction.exclude_from_reports == exclude_from_reports)
@@ -52,7 +57,14 @@ def list_transactions(
     items = session.scalars(
         select(Transaction)
         .where(*filters)
-        .order_by(Transaction.date.desc(), Transaction.created_at.desc())
+        # Na data de caixa, a fatura inteira cai no mesmo dia: a data da compra ordena dentro
+        # dela. O id no fim desempata de vez, para a paginação não repetir nem pular linhas.
+        .order_by(
+            day.desc(),
+            Transaction.date.desc(),
+            Transaction.created_at.desc(),
+            Transaction.id.desc(),
+        )
         .limit(limit)
         .offset(offset)
     )

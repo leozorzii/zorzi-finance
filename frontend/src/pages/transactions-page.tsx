@@ -1,12 +1,15 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { DescriptionText } from '@/components/description-text'
 import { CategoryChipSelect } from '@/components/category-chip'
 import { CategorySelect, Field, StateMessage, controlClass, ghostButtonClass } from '@/components/field'
+import { SegmentedRadio } from '@/components/segmented-radio'
 import { NoteInput } from '@/components/transactions/note-input'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { useAccounts, useCategories } from '@/hooks/use-reference-data'
 import { fetchTransactions, updateTransactionCategory, updateTransactionNote } from '@/lib/api-client'
+import { BASIS_OPTIONS } from '@/lib/date-basis'
 import { displayName } from '@/lib/display-name'
 import { makeFormatters, toNumber } from '@/lib/format'
 import { formatDate } from '@/lib/format-date'
@@ -15,9 +18,14 @@ import { invalidateTransactionData, queryKeys } from '@/lib/query-keys'
 import { responsiveTable } from '@/lib/responsive-table'
 import { cn } from '@/lib/utils'
 import type { TransactionFilters } from '@/types/api'
+import type { DateBasis } from '@/types/dashboard'
 
 const PAGE_SIZE = 50
 const fmt = makeFormatters()
+const BASIS_HELP: Record<DateBasis, string> = {
+  date: 'O mês, a ordem e a data mostrada são os da compra.',
+  effective_date: 'O mês, a ordem e a data mostrada são os de caixa: no cartão, o vencimento da fatura.',
+}
 
 export function TransactionsPage() {
   const queryClient = useQueryClient()
@@ -31,6 +39,22 @@ export function TransactionsPage() {
   const [reportScope, setReportScope] = useState<'' | 'excluded' | 'counted'>('')
   const [page, setPage] = useState(0)
   const q = useDebouncedValue(search, 300)
+  // Como no painel, a visão fica no endereço (?visao=caixa): dá para recarregar e salvar.
+  const [params, setParams] = useSearchParams()
+  const basis: DateBasis = params.get('visao') === 'caixa' ? 'effective_date' : 'date'
+
+  function changeBasis(next: DateBasis) {
+    setPage(0)
+    setParams(
+      (current) => {
+        const updated = new URLSearchParams(current)
+        if (next === 'effective_date') updated.set('visao', 'caixa')
+        else updated.delete('visao')
+        return updated
+      },
+      { replace: true },
+    )
+  }
 
   const range = monthRange(month)
   const filters: TransactionFilters = {
@@ -38,6 +62,7 @@ export function TransactionsPage() {
     categoryId: categoryId || undefined,
     dateFrom: range?.from,
     dateTo: range?.to,
+    basis,
     q: q.trim() || undefined,
     excludeFromReports: reportScope === '' ? undefined : reportScope === 'excluded',
     limit: PAGE_SIZE,
@@ -76,9 +101,10 @@ export function TransactionsPage() {
     <div className="flex flex-col gap-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-[-0.03em]">Transações</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          O filtro de mês usa a data da compra, não o vencimento da fatura.
-        </p>
+        <div className="mt-4">
+          <SegmentedRadio legend="Filtrar o mês pela" options={BASIS_OPTIONS} value={basis} onChange={changeBasis} />
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">{BASIS_HELP[basis]}</p>
       </header>
 
       <form
@@ -185,7 +211,7 @@ export function TransactionsPage() {
                 return (
                   <tr key={transaction.id} role="row" className={responsiveTable.row}>
                     <td role="cell" className={cn(responsiveTable.cell, 'whitespace-nowrap max-lg:order-3 max-lg:text-xs max-lg:text-muted-foreground')}>
-                      {formatDate(transaction.date)}
+                      {formatDate(transaction[basis])}
                     </td>
                     <td role="cell" className={cn(responsiveTable.cell, 'max-lg:order-1')}>
                       <DescriptionText description={transaction.description} bankType={transaction.bank_type} />

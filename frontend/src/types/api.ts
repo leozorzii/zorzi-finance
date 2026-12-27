@@ -1,3 +1,5 @@
+import type { DateBasis } from '@/types/dashboard'
+
 // Tipos que espelham os schemas do backend (snake_case). Dinheiro é sempre string decimal.
 
 export type Money = string
@@ -109,6 +111,8 @@ export interface TransactionList {
 }
 
 export interface TransactionFilters {
+  /** Data usada no período e na ordem; sem ela, o backend usa a da compra. */
+  basis?: DateBasis
   accountId?: string
   categoryId?: string
   dateFrom?: string
