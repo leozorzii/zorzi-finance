@@ -1,7 +1,7 @@
 import { CircleCheck, CircleDashed, CircleX, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { makeFormatters, toNumber } from '@/lib/format'
 import { formatDate } from '@/lib/format-date'
-import type { Goal, GoalProgress, GoalStatus } from '@/types/api'
+import type { Goal, GoalProgress, GoalStatus, GoalVersion } from '@/types/api'
 
 const { moneyExact } = makeFormatters()
 export const money = (value: string) => moneyExact(toNumber(value))
@@ -16,6 +16,17 @@ export function periodLabel(goal: Goal, progress: GoalProgress): string {
   if (goal.period === 'week') return `${formatDate(progress.start)} a ${formatDate(progress.end)}`
   return monthName.format(new Date(`${progress.start}T00:00:00Z`))
 }
+
+/**
+ * A primeira mudança já marcada para depois de `start`, que editar ou encerrar apagaria. Conta também
+ * a versão vazia: sem ela, o valor de dezembro valeria para sempre. (ISO compara como texto.)
+ */
+export const nextVersion = (versions: GoalVersion[], start: string) =>
+  versions.find((version) => version.starts_on > start)
+
+/** "fevereiro de 2027", ou a data completa numa meta semanal. */
+export const startLabel = (period: Goal['period'], startsOn: string) =>
+  period === 'week' ? formatDate(startsOn) : monthName.format(new Date(`${startsOn}T00:00:00Z`))
 
 /** Estado sempre com texto e ícone, nunca só a cor. */
 export const STATUS: Record<GoalStatus, { label: string; icon: LucideIcon; text: string; bar: string }> = {

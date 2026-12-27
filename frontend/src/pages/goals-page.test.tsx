@@ -28,6 +28,8 @@ const delivery: Goal = {
   ended: false,
   current: progress({ actual: '120.00', remaining: '-20.00', percent: '120.0', status: 'over' }),
   history: [progress({ start: '2026-11-01', end: '2026-11-30', closed: true })],
+  this_period: '2026-12-01',
+  versions: [{ starts_on: '2026-11-01', amount: '100.00' }],
 }
 const saving: Goal = {
   id: 'g2',
@@ -37,6 +39,8 @@ const saving: Goal = {
   ended: false,
   current: progress({ actual: '100.00', remaining: '0.00', percent: '100.0', status: 'reached' }),
   history: [],
+  this_period: '2026-12-01',
+  versions: [{ starts_on: '2026-12-01', amount: '100.00' }],
 }
 const data: Goals = { month: '2026-12', goals: [saving, delivery] }
 const categories: Category[] = [
@@ -135,6 +139,51 @@ describe('GoalsPage', () => {
     const card = await screen.findByRole('article', { name: /Delivery/ })
 
     expect(within(card).queryByRole('button', { name: /^(Editar|Encerrar)/ })).not.toBeInTheDocument()
+  })
+
+  it('avisa que editar ou encerrar apaga os valores futuros', async () => {
+    const planned: Goal = {
+      ...delivery,
+      versions: [
+        { starts_on: '2026-11-01', amount: '100.00' },
+        { starts_on: '2027-02-01', amount: '180.00' },
+        { starts_on: '2028-01-01', amount: null },
+      ],
+    }
+    mockApi(routes({ month: '2026-12', goals: [planned] }))
+    const user = userEvent.setup()
+    renderApp(<GoalsPage />)
+    const card = await screen.findByRole('article', { name: /Delivery/ })
+
+    await user.click(within(card).getByRole('button', { name: /^Editar/ }))
+    // Sem data, vale a partir de hoje.
+    expect(within(card).getByRole('status')).toHaveTextContent(
+      'mudanças planejadas a partir de fevereiro de 2027. Ao salvar, elas são apagadas, e este valor passa a valer de dezembro de 2026 em diante',
+    )
+    const start = within(card).getByLabelText(/Vale a partir de/)
+    await user.type(start, '2027-02')
+    // Só sobra o fim do plano: apagá-lo faria a meta valer para sempre.
+    expect(within(card).getByRole('status')).toHaveTextContent('a partir de janeiro de 2028')
+    await user.clear(start)
+    await user.type(start, '2028-01')
+    expect(within(card).queryByRole('status')).not.toBeInTheDocument()
+
+    await user.click(within(card).getByRole('button', { name: 'Cancelar' }))
+    await user.click(within(card).getByRole('button', { name: /^Encerrar/ }))
+    expect(within(card).getByText(/planejadas desde fevereiro de 2027 também serão apagadas/)).toBeInTheDocument()
+  })
+
+  it('não avisa quando a meta não tem mudança futura', async () => {
+    mockApi(routes())
+    const user = userEvent.setup()
+    renderApp(<GoalsPage />)
+    const card = await screen.findByRole('article', { name: /Delivery/ })
+
+    await user.click(within(card).getByRole('button', { name: /^Encerrar/ }))
+    expect(within(card).getByText('Encerrar a partir do período atual?')).toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: 'Cancelar' }))
+    await user.click(within(card).getByRole('button', { name: /^Editar/ }))
+    expect(within(card).queryByRole('status')).not.toBeInTheDocument()
   })
 
   it('edita a partir de um mês escolhido e encerra com confirmação', async () => {

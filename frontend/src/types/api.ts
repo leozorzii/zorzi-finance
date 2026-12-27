@@ -263,6 +263,15 @@ export interface Goal {
   ended: boolean
   current: GoalProgress | null
   history: GoalProgress[]
+  /** Começo do período de hoje (dia 1 ou segunda-feira): é dali que vale uma edição sem data. */
+  this_period: string
+  versions: GoalVersion[]
+}
+
+export interface GoalVersion {
+  starts_on: string
+  /** null = a meta para de valer */
+  amount: Money | null
 }
 
 export interface Goals {
