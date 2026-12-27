@@ -38,7 +38,7 @@ export function GoalCard({
         <Progress goal={goal} progress={current} />
       ) : (
         <p className="text-sm text-muted-foreground">
-          {goal.ended ? 'Meta encerrada.' : 'Esta meta não valia neste período.'}
+          {goal.ended ? 'Meta encerrada.' : 'Esta meta não vale neste período.'}
         </p>
       )}
 

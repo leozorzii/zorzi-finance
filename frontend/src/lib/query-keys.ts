@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
-import type { TransactionFilters } from '@/types/api'
+import type { PlanChoices, TransactionFilters } from '@/types/api'
 import type { Bank } from '@/types/bank'
 import type { DateBasis } from '@/types/dashboard'
 
@@ -9,6 +9,10 @@ export const queryKeys = {
   categories: ['categories'] as const,
   goalsAll: ['goals'] as const,
   goals: (month: string | null) => ['goals', month] as const,
+  planImports: ['plan-imports'] as const,
+  planPreviewAll: ['plan-preview'] as const,
+  /** `fileId` muda a cada arquivo escolhido: a prévia de um nunca aparece no outro. */
+  planPreview: (fileId: number, choices: PlanChoices) => ['plan-preview', fileId, choices] as const,
   fixedExpensesAll: ['fixed-expenses'] as const,
   fixedExpenses: (month: string | null) => ['fixed-expenses', month] as const,
   investmentsAll: ['investments'] as const,

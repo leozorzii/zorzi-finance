@@ -24,6 +24,18 @@ export function periodLabel(goal: Goal, progress: GoalProgress): string {
 export const nextVersion = (versions: GoalVersion[], start: string) =>
   versions.find((version) => version.starts_on > start)
 
+/**
+ * O dia em que o período começa (dia 1 ou segunda-feira), como o backend grava. `null` se a data está
+ * incompleta: em alguns navegadores o campo de mês é um texto comum.
+ */
+export function periodStart(period: Goal['period'], day: string): string | null {
+  const date = new Date(`${day}T00:00:00Z`)
+  if (Number.isNaN(date.getTime())) return null
+  if (period === 'week') date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7))
+  else date.setUTCDate(1)
+  return date.toISOString().slice(0, 10)
+}
+
 /** "fevereiro de 2027", ou a data completa numa meta semanal. */
 export const startLabel = (period: Goal['period'], startsOn: string) =>
   period === 'week' ? formatDate(startsOn) : monthName.format(new Date(`${startsOn}T00:00:00Z`))
@@ -44,6 +56,9 @@ export function outcome(status: GoalStatus) {
     ? { label: 'Batida', icon: CircleCheck, text: 'text-positive' }
     : { label: status === 'over' ? 'Estourou' : 'Não batida', icon: CircleX, text: 'text-negative' }
 }
+
+/** plural(1, 'meta', 'metas') -> "1 meta" */
+export const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
 /** "Restam R$ 10,00": o sinal vira palavra. */
 export function remainingText(goal: Goal, progress: GoalProgress): string {

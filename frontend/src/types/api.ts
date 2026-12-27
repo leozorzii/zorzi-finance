@@ -288,6 +288,45 @@ export interface GoalInput {
   starts_on?: string
 }
 
+/* ---------- Plano anual (espelha backend/app/schemas/plan_import.py) ---------- */
+
+export interface PlanLine {
+  /** Número da linha na planilha; é a chave das escolhas. */
+  row: number
+  name: string
+  group: string
+  total: Money
+}
+
+/** Para onde vai o dinheiro. As quatro partes somam `total`. */
+export interface PlanSplit {
+  limits: Money
+  saving: Money
+  skipped: Money
+  pending: Money
+  total: Money
+}
+
+export interface PlanPreview {
+  year: number
+  lines: PlanLine[]
+  months: (PlanSplit & { month: string })[]
+  year_total: PlanSplit
+  blocked_category_ids: string[]
+  saving_blocked: boolean
+}
+
+/** Linha da planilha -> id da categoria, "saving" ou "skip". */
+export type PlanChoices = Record<string, string>
+
+export interface PlanImport {
+  id: string
+  filename: string
+  year: number
+  created_at: string
+  goals: number
+}
+
 export type FixedStatus = 'expected' | 'overdue' | 'paid'
 
 export interface LinkedTransaction {

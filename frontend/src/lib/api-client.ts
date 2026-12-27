@@ -19,6 +19,9 @@ import type {
   MovementInput,
   RatesRefresh,
   Installments,
+  PlanChoices,
+  PlanImport,
+  PlanPreview,
   Rule,
   RuleChangeChoice,
   RuleCondition,
@@ -137,6 +140,26 @@ export const createGoal = (data: GoalInput) => sendJson<{ id: string }>('POST', 
 export const updateGoal = (id: string, data: GoalInput) => sendJson<{ id: string }>('PUT', `/goals/${id}`, data)
 
 export const endGoal = (id: string) => request<void>(`/goals/${id}`, { method: 'DELETE' })
+
+/* ---------- Plano anual ---------- */
+
+function planForm(file: File, choices: PlanChoices) {
+  const form = new FormData()
+  form.append('file', file)
+  form.append('choices', JSON.stringify(choices))
+  return form
+}
+
+export const previewPlan = (file: File, choices: PlanChoices) =>
+  request<PlanPreview>('/plan-imports/preview', { method: 'POST', body: planForm(file, choices) })
+
+export const confirmPlan = (file: File, choices: PlanChoices) =>
+  request<PlanImport>('/plan-imports', { method: 'POST', body: planForm(file, choices) })
+
+export const fetchPlanImports = () => request<PlanImport[]>('/plan-imports')
+
+export const undoPlanImport = (id: string) =>
+  request<{ removed: number; kept: number }>(`/plan-imports/${id}`, { method: 'DELETE' })
 
 /* ---------- Gastos fixos ---------- */
 

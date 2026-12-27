@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { controlClass, Field, ghostButtonClass, primaryButtonClass } from '@/components/field'
 import { parseAmount } from '@/lib/money-input'
 import type { Category, Goal, GoalInput, GoalKind, GoalPeriod } from '@/types/api'
-import { nextVersion, startLabel } from './labels'
+import { nextVersion, periodStart, startLabel } from './labels'
 
 const KINDS: { value: GoalKind; label: string }[] = [
   { value: 'category', label: 'Limite por categoria' },
@@ -42,8 +42,8 @@ export function GoalForm({
   const [error, setError] = useState('')
   const creating = categories !== undefined
   const period = goal?.period ?? (kind === 'category' ? chosenPeriod : 'month')
-  const start = startsOn ? toDate(startsOn) : (goal?.this_period ?? '')
-  const erased = goal && nextVersion(goal.versions, start)
+  const start = startsOn ? periodStart(period, toDate(startsOn)) : goal?.this_period
+  const erased = goal && start && nextVersion(goal.versions, start)
 
   function submit(event: FormEvent) {
     event.preventDefault()
