@@ -195,7 +195,13 @@ def _summary(
         id=investment.id,
         name=investment.name,
         cdi_percent=investment.cdi_percent,
-        missing_rates=oldest is not None and (not rates or covered is None or covered > oldest),
+        missing_rates=oldest is not None
+        and (
+            not rates
+            or covered is None
+            or covered > oldest
+            or any(m.kind == "contribution" and rates[-1][0] < m.date < today for m in movements)
+        ),
         lots=lots,
         movements=[
             MovementRead(
