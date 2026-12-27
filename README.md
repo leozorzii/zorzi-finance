@@ -208,9 +208,9 @@ calculado na consulta e nunca deixa um total negativo.
 
 ### Metas e gastos fixos
 
-Guardam só o que você definiu, com a data a partir da qual vale: mudar o valor não reescreve os
-meses passados. O realizado é calculado na leitura. Marcar uma conta fixa como paga **não cria
-lançamento**, então nada é contado em dobro.
+O valor definido tem uma data a partir da qual vale: por padrão, uma mudança vale do período atual em
+diante e o histórico fica como estava. O realizado das metas é calculado na leitura. Nos gastos fixos,
+só o pagamento é gravado, e marcar como pago **não cria lançamento**, então nada é contado em dobro.
 
 ### Investimentos
 
@@ -222,7 +222,8 @@ IOF regressivo e IR por aporte, e o resgate consome os aportes mais antigos prim
 
 As taxas vêm da API SGS do Banco Central e ficam em cache. A consulta acontece quando você usa a
 tela Investimentos e envia só o número da série e o intervalo de datas. Para o app não acessar a
-rede, use `CDI_FETCH_ENABLED=false` no `backend/.env`.
+rede, use `CDI_FETCH_ENABLED=false` no `backend/.env` (execução sem Docker: o `docker-compose.yml`
+atual não repassa essa variável ao contêiner).
 
 ### O que não é gasto
 
