@@ -8,7 +8,7 @@ const itemClass =
 
 /** Botão do topo com "Trocar senha" e "Sair". */
 export function AccountMenu() {
-  const { username, logout } = useAuth()
+  const { username, logout, changingPassword } = useAuth()
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const panelId = useId()
@@ -62,7 +62,8 @@ export function AccountMenu() {
         </Link>
         <button
           type="button"
-          className={itemClass}
+          className={itemClass + ' disabled:cursor-not-allowed disabled:opacity-50'}
+          disabled={changingPassword}
           onClick={() => void logout().catch((failure: Error) => setError(failure.message))}
         >
           Sair

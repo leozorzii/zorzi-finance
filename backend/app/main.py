@@ -2,9 +2,10 @@ import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import Settings, settings
@@ -48,6 +49,15 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     yield
 
 
+async def unhandled_error(_request: Request, _error: Exception) -> JSONResponse:
+    """O 500 é montado por fora dos middlewares, então o `no-store` vai aqui."""
+    return JSONResponse(
+        {"detail": "O servidor falhou ao processar o pedido."},
+        status_code=500,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 def create_app(config: Settings = settings) -> FastAPI:
     app = FastAPI(
         title="Zorzi Finance",
@@ -59,6 +69,7 @@ def create_app(config: Settings = settings) -> FastAPI:
     )
     app.state.session_factory = SessionLocal
     app.state.clock = auth.get_now
+    app.add_exception_handler(Exception, unhandled_error)
 
     # O último adicionado é o primeiro a ver o pedido: no-store, Host, CORS e então o porteiro.
     app.add_middleware(AccessGate, config=config)

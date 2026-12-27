@@ -2,6 +2,8 @@ import { createContext, useContext } from 'react'
 
 export interface Auth {
   username: string
+  /** Sair no meio de uma troca de senha deixaria a sessão nova aberta. */
+  changingPassword: boolean
   logout: () => Promise<void>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
 }

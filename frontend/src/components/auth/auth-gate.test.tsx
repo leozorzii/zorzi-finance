@@ -5,7 +5,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { request } from '@/lib/api'
+import { endSession, request, requestBlob, startSessionEpoch } from '@/lib/api'
 import { PasswordPage } from '@/pages/password-page'
 import { mockApi } from '@/test/fetch-mock'
 import { ThemeProvider } from '@/theme/theme-provider'
@@ -178,6 +178,96 @@ describe('AuthGate', () => {
   })
 })
 
+describe('a sessão acaba fora desta aba', () => {
+  const data = { 'GET /secret': () => ({ text: 'saldo' }) }
+
+  it('sair em outra aba limpa esta', async () => {
+    mockApi({ 'GET /auth/me': me, ...data })
+    const client = renderGate()
+    await screen.findByText('saldo')
+
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'zf-logout', newValue: '1' })))
+
+    expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument()
+    expect(screen.queryByText('saldo')).not.toBeInTheDocument()
+    expect(client.getQueryCache().getAll()).toEqual([])
+  })
+
+  it('sair avisa as outras abas', async () => {
+    localStorage.clear()
+    mockApi({ 'GET /auth/me': me, ...data, 'POST /auth/logout': () => new Response(null, { status: 204 }) })
+    const user = userEvent.setup()
+    renderGate()
+    await screen.findByText('saldo')
+
+    await user.click(screen.getByRole('button', { name: 'Minha conta' }))
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
+
+    await screen.findByRole('button', { name: 'Entrar' })
+    expect(localStorage.getItem('zf-logout')).not.toBeNull()
+  })
+
+  it('a expiração é percebida mesmo sem ninguém mexer', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let expired = false
+    mockApi({ 'GET /auth/me': () => (expired ? unauthorized() : me()), ...data })
+    renderGate()
+    await screen.findByText('saldo')
+
+    expired = true
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+
+    expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
+  it('se não der para conferir a sessão, os dados saem da tela', async () => {
+    let offline = false
+    mockApi({
+      'GET /auth/me': () => (offline ? Promise.reject(new TypeError('offline')) : me()),
+      ...data,
+    })
+    const user = userEvent.setup()
+    const client = renderGate()
+    await screen.findByText('saldo')
+
+    offline = true
+    act(() => void window.dispatchEvent(new Event('focus')))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível falar com o servidor')
+    expect(screen.queryByText('saldo')).not.toBeInTheDocument()
+    expect(client.getQueryCache().getAll()).toEqual([])
+    offline = false
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(await screen.findByText('saldo')).toBeInTheDocument()
+  })
+})
+
+describe('respostas de uma sessão encerrada', () => {
+  it.each([
+    ['dados', () => request('/late')],
+    ['download', () => requestBlob('/late')],
+  ])('descarta %s que chegam depois de sair', async (_name, ask) => {
+    let answer: (response: Response) => void = () => {}
+    mockApi({ 'GET /late': () => new Promise<Response>((resolve) => (answer = resolve)) })
+    const pending = ask()
+
+    endSession()
+    answer(new Response('{}', { status: 200 }))
+
+    await expect(pending).rejects.toThrow('Sessão encerrada')
+  })
+
+  it('trocar a senha não descarta o que já estava a caminho', async () => {
+    mockApi({ 'GET /late': () => ({ ok: true }) })
+    const pending = request('/late')
+
+    startSessionEpoch()
+
+    await expect(pending).resolves.toEqual({ ok: true })
+  })
+})
+
 describe('trocar a senha', () => {
   async function fill(user: ReturnType<typeof userEvent.setup>, next: string, again: string) {
     await user.type(await screen.findByLabelText('Senha atual'), 'uma frase secreta')
@@ -211,6 +301,56 @@ describe('trocar a senha', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('As senhas novas não são iguais.')
     await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(false))
+  })
+
+  it('não deixa sair enquanto a senha está sendo trocada', async () => {
+    mockApi({
+      'GET /auth/me': me,
+      'GET /secret': () => ({ text: 'saldo' }),
+      'POST /auth/password': () => new Promise<Response>(() => {}),
+    })
+    const user = userEvent.setup()
+    renderGate()
+
+    await fill(user, 'outra frase comprida', 'outra frase comprida')
+    await user.click(screen.getByRole('button', { name: 'Minha conta' }))
+
+    expect(screen.getByRole('button', { name: 'Sair' })).toBeDisabled()
+  })
+
+  it('não confere a sessão no meio da troca, quando o cookie está mudando', async () => {
+    const calls = mockApi({
+      'GET /auth/me': me,
+      'GET /secret': () => ({ text: 'saldo' }),
+      'POST /auth/password': () => new Promise<Response>(() => {}),
+    })
+    const user = userEvent.setup()
+    renderGate()
+    await fill(user, 'outra frase comprida', 'outra frase comprida')
+    const before = calls.filter((call) => call.url === '/api/auth/me').length
+
+    act(() => void window.dispatchEvent(new Event('focus')))
+
+    expect(calls.filter((call) => call.url === '/api/auth/me')).toHaveLength(before)
+  })
+
+  it('se a sessão acabar antes de a troca terminar, encerra a sessão que a troca abriu', async () => {
+    let answer: (response: Response) => void = () => {}
+    const calls = mockApi({
+      'GET /auth/me': me,
+      'GET /secret': () => ({ text: 'saldo' }),
+      'POST /auth/password': () => new Promise<Response>((resolve) => (answer = resolve)),
+      'POST /auth/logout': () => new Response(null, { status: 204 }),
+    })
+    const user = userEvent.setup()
+    renderGate()
+    await fill(user, 'outra frase comprida', 'outra frase comprida')
+
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'zf-logout', newValue: '1' })))
+    await act(async () => answer(new Response(JSON.stringify(me()), { status: 200 })))
+
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/auth/logout')).toBe(true))
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
   })
 
   it('senha atual errada (403) mostra o erro sem sair', async () => {

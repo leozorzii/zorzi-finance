@@ -135,6 +135,32 @@ def test_the_front_origin_may_write_and_reads_ignore_the_origin(client: TestClie
     assert client.get("/accounts", headers={"Origin": "https://outro.example"}).status_code == 200
 
 
+def test_behind_a_root_path_nothing_becomes_public() -> None:
+    """Sem suporte a `--root-path`: o caminho prefixado não casa e fica fechado."""
+    prefixed = TestClient(app, base_url=BASE_URL, root_path="/api")
+
+    assert prefixed.get("/api/health").status_code == 401
+
+
+def test_an_unhandled_error_is_not_cached_either(client: TestClient) -> None:
+    broken = create_app()
+    broken.state.session_factory = app.state.session_factory
+
+    def boom() -> None:
+        raise RuntimeError("descrição que não pode sair")
+
+    broken.add_api_route("/boom", boom)
+    reader = TestClient(broken, base_url=BASE_URL, raise_server_exceptions=False)
+    name = settings.session_cookie_name
+    reader.cookies.set(name, client.cookies[name])
+
+    response = reader.get("/boom")
+
+    assert response.status_code == 500
+    assert response.headers["cache-control"] == "no-store"
+    assert "descrição" not in response.text
+
+
 # Host, CORS e documentação
 
 

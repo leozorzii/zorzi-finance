@@ -34,6 +34,8 @@ nome único, hash), `sessions` (hash SHA-256 do token, usuário, criada em,
 | Usuário inexistente | Mesmo 401, mesma mensagem, e calcula um scrypt de mesmo custo |
 | Token | `secrets.token_urlsafe(32)`, novo a cada login; o banco guarda só o hash |
 | Expiração | 12 h sem uso ou 7 dias desde o login; o último uso é gravado no máximo a cada 5 min |
+| Conferir a sessão | `GET /auth/me` não conta como uso; o front pergunta a cada minuto e ao voltar o foco, e esconde os dados se não conseguir confirmar |
+| Sair durante a troca de senha | A troca não abre sessão nova se a atual foi encerrada; o botão fica desabilitado |
 | Cookie | `HttpOnly`, `SameSite=Strict`, `Path=/`, sem `Domain`; nome configurável (a demo usa outro, porque portas não isolam cookies); `Secure` por padrão (`SESSION_COOKIE_SECURE=false` só para HTTP local) |
 | Rotas | Negadas por padrão por um middleware ASGI, antes de o corpo ser lido (upload anônimo não é processado); públicas só `POST /auth/login`, `/health` e `/ready`. `/docs`, `/redoc` e `/openapi.json` só com `DEBUG=true` |
 | CSRF | `POST`, `PUT`, `PATCH` e `DELETE`: se houver `Origin`, ele precisa estar em `APP_ORIGINS`; `Sec-Fetch-Site: cross-site` é recusado. Vale também no login |

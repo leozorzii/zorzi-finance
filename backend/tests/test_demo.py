@@ -217,6 +217,27 @@ def test_refuses_existing_files_that_are_not_the_demo(tmp_path: Path, content: b
     assert target.read_bytes() == content
 
 
+@pytest.mark.parametrize("name", ["real%20x.db", "real%2Ex.db", "real?x.db", "real%x.db"])
+def test_refuses_a_path_the_engine_would_open_as_another_file(tmp_path: Path, name: str):
+    """O SQLAlchemy decodifica `%XX` e corta no `?`: o conferido não seria o aberto."""
+    with pytest.raises(DemoRefusedError, match="caracter"):
+        check_target(tmp_path / name)
+
+
+def test_an_encoded_path_never_changes_the_database_it_decodes_to(tmp_path: Path):
+    real = tmp_path / "real x.db"
+    make_other_database(real)
+    before = real.read_bytes()
+
+    result = run_demo(
+        "--db", str(tmp_path / "real%20x.db"), env=os.environ | {"PYTHONIOENCODING": "utf-8"}
+    )
+
+    assert result.returncode == 1
+    assert "Recusado" in result.stderr
+    assert real.read_bytes() == before
+
+
 def test_refuses_a_database_with_other_accounts_without_touching_it(tmp_path: Path):
     target = tmp_path / "real.db"
     make_other_database(target)
@@ -426,3 +447,15 @@ def test_the_command_shows_how_to_log_in(tmp_path: Path):
     assert result.returncode == 0, result.stderr
     assert DEMO_USER in result.stdout
     assert DEMO_LOGIN_TEXT in result.stdout
+
+
+def test_the_demo_never_takes_over_another_user(session: Session):
+    load_demo(session, TODAY)
+    user = session.scalars(select(User)).one()
+    user.name, user.password_hash = "dona", "hash-de-outra-pessoa"
+    session.commit()
+
+    load_demo(session, TODAY)
+
+    user = session.scalars(select(User)).one()
+    assert (user.name, user.password_hash) == ("dona", "hash-de-outra-pessoa")

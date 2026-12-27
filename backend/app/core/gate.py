@@ -16,6 +16,8 @@ from app.core.config import Settings
 from app.services import login_sessions
 
 PUBLIC_ROUTES = {("POST", "/auth/login"), ("GET", "/health"), ("GET", "/ready")}
+# Consultar a sessão não a renova: a tela pergunta sozinha, de tempos em tempos.
+PASSIVE_ROUTES = {("GET", "/auth/me")}
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 NO_SESSION = "Sessão ausente ou expirada. Entre de novo."
@@ -40,9 +42,14 @@ class AccessGate:
         # A origem vem primeiro, para valer também no login.
         if scope["method"] in WRITE_METHODS and self._from_elsewhere(request):
             refusal = JSONResponse({"detail": OTHER_SITE}, status_code=403)
-        elif (scope["method"], scope["path"]) not in PUBLIC_ROUTES:
+        # Os caminhos são comparados inteiros. Não há suporte a `--root-path`: com um prefixo nada
+        # casa com as rotas públicas, ou seja, a falha é fechada.
+        elif (route := (scope["method"], scope["path"])) not in PUBLIC_ROUTES:
             token = request.cookies.get(self.config.session_cookie_name)
-            if not token or not await run_in_threadpool(self._has_session, scope["app"], token):
+            touch = route not in PASSIVE_ROUTES
+            if not token or not await run_in_threadpool(
+                self._has_session, scope["app"], token, touch
+            ):
                 refusal = JSONResponse({"detail": NO_SESSION}, status_code=401)
         await (refusal or self.app)(scope, receive, send)
 
@@ -54,6 +61,7 @@ class AccessGate:
         return request.headers.get("sec-fetch-site") == "cross-site"
 
     @staticmethod
-    def _has_session(app, token: str) -> bool:
+    def _has_session(app, token: str, touch: bool) -> bool:
         with app.state.session_factory() as session:
-            return login_sessions.resolve(session, token, app.state.clock()) is not None
+            now = app.state.clock()
+            return login_sessions.resolve(session, token, now, touch=touch) is not None

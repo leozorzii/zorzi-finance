@@ -29,15 +29,29 @@ export function messageFromDetail(body: unknown, status: number): string {
 
 /*
  * Sessão: um 401 de qualquer chamada avisa o app, que apaga os dados em cache e mostra o login.
- * Cada login ou troca de senha abre uma "época"; a resposta de um pedido feito antes não vale.
+ * Cada login ou troca de senha abre uma "época": o 401 de um pedido feito antes não vale.
+ * Já quando a sessão acaba, nem as respostas de sucesso que ainda estavam a caminho são usadas.
  */
 let epoch = 0
+let ended = 0
 let sessionLost: (() => void) | null = null
 
 export const sessionEpoch = () => epoch
 
 export function startSessionEpoch(): void {
   epoch += 1
+}
+
+export function endSession(): void {
+  epoch += 1
+  ended += 1
+}
+
+/** A resposta chegou depois de a sessão acabar (o servidor pode ter feito o que foi pedido). */
+export class SessionEndedError extends ApiError {
+  constructor() {
+    super('Sessão encerrada.', 401)
+  }
 }
 
 export function onSessionLost(handler: () => void): () => void {
@@ -72,14 +86,23 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
 
 /** Baixa um arquivo da API (um link comum mostraria o JSON do erro se a sessão expirasse). */
 export async function requestBlob(path: string): Promise<Blob> {
-  return (await send(path)).blob()
+  return inSameSession(async () => (await send(path)).blob())
+}
+
+async function inSameSession<T>(read: () => Promise<T>): Promise<T> {
+  const startedIn = ended
+  const result = await read()
+  if (startedIn !== ended) throw new SessionEndedError()
+  return result
 }
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await send(path, init)
-  // 204 (excluir): deu certo e não há corpo para ler.
-  if (response.status === 204) return undefined as T
-  return (await response.json()) as T
+  return inSameSession(async () => {
+    const response = await send(path, init)
+    // 204 (excluir): deu certo e não há corpo para ler.
+    if (response.status === 204) return undefined as T
+    return (await response.json()) as T
+  })
 }
 
 /** Requisição com corpo JSON. */

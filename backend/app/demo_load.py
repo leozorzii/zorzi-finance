@@ -178,9 +178,11 @@ def _load_investments(session: Session, today: date) -> None:
 def _ensure_demo_user(session: Session) -> None:
     """Cria o usuário da demo, ou devolve ao que o terminal mostra se alguém o mudou na tela."""
     user = session.scalars(select(User)).first()
-    if user and user.name == DEMO_USER:
-        if passwords.verify_password(DEMO_LOGIN_TEXT, user.password_hash):
-            return
+    if user and (
+        user.name != DEMO_USER  # o usuário de outra pessoa nunca é tomado
+        or passwords.verify_password(DEMO_LOGIN_TEXT, user.password_hash)
+    ):
+        return
     if user is None:
         user = User()
         session.add(user)

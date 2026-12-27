@@ -103,12 +103,23 @@ jobs:
         run: |
           status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:5173/api/categories)
           test "$status" = 401
+          head -c 5000000 /dev/zero > upload.csv
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' --form file=@upload.csv \
+            http://127.0.0.1:5173/api/imports/preview)
+          test "$status" = 401
           password=$(openssl rand -hex 16) # usuário descartável, só existe durante este job
           printf '%s' "$password" | docker compose exec -T api python -m app.auth create-user --username ci --password-stdin
           curl --fail --silent --show-error --cookie-jar cookies.txt --header 'Content-Type: application/json' \
             --header 'Origin: http://127.0.0.1:5173' --data "{\"username\":\"ci\",\"password\":\"$password\"}" \
             http://127.0.0.1:5173/api/auth/login
           curl --fail --silent --show-error --cookie cookies.txt http://127.0.0.1:5173/api/categories
+      - name: O upload legítimo passa pelo nginx
+        run: |
+          account=$(curl --fail --silent --show-error --cookie cookies.txt --header 'Content-Type: application/json' \
+            --data '{"name":"CI","type":"checking","institution":"nubank"}' http://127.0.0.1:5173/api/accounts | jq -r .id)
+          curl --fail --silent --show-error --cookie cookies.txt --form "account_id=$account" \
+            --form file=@backend/tests/fixtures/nubank_statement_sample.csv \
+            http://127.0.0.1:5173/api/imports/preview > /dev/null
       - if: failure()
         run: docker compose logs
 

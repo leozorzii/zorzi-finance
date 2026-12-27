@@ -31,6 +31,9 @@ def check_target(path: Path) -> None:
     Não grava nada: um arquivo existente é aberto somente para leitura. Na dúvida, recusa.
     """
     path = path.resolve()
+    # O SQLAlchemy decodifica `%XX` e corta no `?`: abriria um arquivo diferente do conferido.
+    if "%" in str(path) or "?" in str(path):
+        raise DemoRefusedError("o caminho do banco não pode ter os caracteres % ou ?.")
     if path.is_relative_to((REPO_ROOT / "data").resolve()):
         raise DemoRefusedError("a pasta data/ é dos seus dados reais; escolha outro arquivo.")
     if not path.exists():

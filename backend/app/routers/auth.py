@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_session
-from app.core.gate import NO_SESSION
+from app.core.gate import NO_SESSION, PASSIVE_ROUTES
 from app.models import User
 from app.schemas.auth import LoginInput, PasswordChangeInput, UserRead
 from app.services import login_attempts, login_sessions, passwords
@@ -60,7 +60,8 @@ def current_user(
     request: Request, now: datetime = Depends(get_now), session: Session = Depends(get_session)
 ) -> User:
     token = request.cookies.get(settings.session_cookie_name)
-    user = login_sessions.resolve(session, token, now) if token else None
+    touch = (request.method, request.scope["path"]) not in PASSIVE_ROUTES
+    user = login_sessions.resolve(session, token, now, touch=touch) if token else None
     if user is None:
         raise HTTPException(status_code=401, detail=NO_SESSION)
     return user
@@ -123,10 +124,12 @@ def login(
 def logout(
     request: Request,
     response: Response,
-    _user: User = Depends(current_user),
+    user: User = Depends(current_user),
     session: Session = Depends(get_session),
 ) -> None:
-    login_sessions.close(session, request.cookies[settings.session_cookie_name])
+    if not login_sessions.close(session, request.cookies[settings.session_cookie_name]):
+        # Uma troca de senha a substituiu no meio do caminho: quem pediu para sair, sai.
+        login_sessions.close_all(session, user.id)
     session.commit()
     response.delete_cookie(**_cookie_attributes())
 
@@ -174,6 +177,12 @@ def change_password(
     if not login_sessions.set_password_if_unchanged(session, user_id, old_hash, new_hash):
         session.rollback()
         raise wrong()
+    # Conferido depois do scrypt: se a sessão foi encerrada nesse meio-tempo, nada muda.
+    if not login_sessions.close(session, request.cookies[settings.session_cookie_name]):
+        session.rollback()
+        login_attempts.forget(session, attempt_id)
+        session.commit()
+        raise HTTPException(status_code=401, detail=NO_SESSION)
     login_sessions.close_all(session, user_id)
     token = login_sessions.open_session(session, user_id, now)
     login_attempts.forget(session, attempt_id)

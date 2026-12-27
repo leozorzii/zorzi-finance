@@ -239,6 +239,9 @@ Hoje **não há detecção automática** de transferências entre contas (`trans
 Regras completas em `docs/specs/0015-login.md`.
 
 - **Rotas negadas por padrão** por `core/gate.py` (ASGI, antes de ler o corpo); públicas só `POST /auth/login`, `/health` e `/ready`. Ele também recusa gravação com `Origin` fora de `APP_ORIGINS` ou `Sec-Fetch-Site: cross-site`. `create_app` monta Host, CORS (vazio por padrão, sem `*`), `no-store` e `/docs` só com `DEBUG`.
+- `GET /auth/me` **não renova a sessão** (`PASSIVE_ROUTES`): o front pergunta a cada minuto e ao voltar o foco. Sem resposta, os dados saem da tela; sair avisa as outras abas pelo evento `storage`; respostas que chegam depois de sair são descartadas.
+- Sair e trocar a senha ao mesmo tempo nunca deixa sessão: a troca confere, depois do scrypt, se a sessão atual ainda existe.
+- A demo recusa caminho com `%` ou `?` (o SQLAlchemy abriria outro arquivo).
 - Uvicorn **sempre** com `--no-proxy-headers` (na demo, `proxy_headers=False`): o IP vem de `X-Real-IP` só com `TRUST_PROXY`.
 - A API não publica porta no Compose; o nginx manda CSP, então **não ponha script embutido no `index.html`** (use `public/`).
 - Testes: a fixture `client` já entra logada; `anonymous_client` não. O middleware usa `app.state.session_factory` e `app.state.clock` (troque com `monkeypatch.setitem(app.state._state, ...)`). Cliente criado à mão precisa de `base_url=BASE_URL`.
