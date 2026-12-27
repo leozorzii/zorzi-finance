@@ -214,6 +214,30 @@ export interface Installments {
   months: UpcomingMonth[]
 }
 
+/* ---------- Pagamentos de fatura ---------- */
+
+export interface PaymentSide {
+  transaction_id: string
+  account_name: string
+  date: string
+  amount: string
+}
+
+export interface PaymentSuggestion {
+  payment: PaymentSide
+  receipt: PaymentSide
+  ambiguous: boolean
+  bill_due_date: string
+  bill_total: string | null
+  is_partial: boolean
+}
+
+export interface BillPayments {
+  suggestions: PaymentSuggestion[]
+  links: { pair_id: string; payment: PaymentSide; receipt: PaymentSide }[]
+  unmatched: PaymentSide[]
+}
+
 /* ---------- Metas ---------- */
 
 export type GoalKind = 'category' | 'total' | 'saving'
