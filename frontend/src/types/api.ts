@@ -213,3 +213,44 @@ export interface Installments {
   past_due_count: number
   months: UpcomingMonth[]
 }
+
+/* ---------- Metas ---------- */
+
+export type GoalKind = 'category' | 'total' | 'saving'
+export type GoalPeriod = 'week' | 'month'
+export type GoalStatus = 'ok' | 'warning' | 'over' | 'pending' | 'reached'
+
+export interface GoalProgress {
+  start: string
+  end: string
+  target: Money
+  actual: Money
+  remaining: Money
+  percent: string
+  status: GoalStatus
+  closed: boolean
+}
+
+export interface Goal {
+  id: string
+  kind: GoalKind
+  period: GoalPeriod
+  category: { id: string; name: string; color: string | null } | null
+  ended: boolean
+  current: GoalProgress | null
+  history: GoalProgress[]
+}
+
+export interface Goals {
+  month: string
+  goals: Goal[]
+}
+
+/** Na edição vão só `amount` e `starts_on`. */
+export interface GoalInput {
+  kind?: GoalKind
+  period?: GoalPeriod
+  category_id?: string
+  amount: Money
+  starts_on?: string
+}

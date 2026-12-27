@@ -47,6 +47,8 @@
   /* Gasto subiu = ruim (vermelho); gasto caiu = bom (verde). */
   --positive: #15803d;
   --negative: #c81e1e;
+  /* Meta perto do limite (80% a 100%). */
+  --warning: #a16207;
 
   /* Destaque do cartão selecionado */
   --bank-accent: #334155;
@@ -146,6 +148,7 @@
 
   --positive: #4ade80;
   --negative: #f87171;
+  --warning: #fbbf24;
 
   --bank-accent: #e2e8f0;
   --bank-accent-fg: #0f172a;
@@ -235,6 +238,7 @@
 
   --color-positive: var(--positive);
   --color-negative: var(--negative);
+  --color-warning: var(--warning);
   --color-bank-accent: var(--bank-accent);
   --color-bank-accent-fg: var(--bank-accent-fg);
   --color-bank-ink: var(--bank-accent-ink);

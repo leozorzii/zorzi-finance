@@ -120,7 +120,7 @@ Convenções: chave primária **UUID** (`sqlalchemy.Uuid`, funciona em SQLite e 
 
 **Transaction** também tem `category_chosen_by_user` (`true` = escolhida à mão; `false` = veio de regra; `null` = lançamento anterior a esse campo, origem desconhecida) e `search_text` (descrição, tipo e nota sem acento e em maiúsculas, preenchido pelo modelo; é nele que a busca procura, igual nos dois bancos).
 
-**Goal**, **FixedExpense**, **Investment** e **Contribution** completam o modelo nas fases seguintes.
+**Goal** (com **GoalVersion**, o valor por vigência; ver Metas) já existe. **FixedExpense**, **Investment** e **Contribution** completam o modelo nas fases seguintes.
 
 ## Importação de CSV
 
@@ -201,7 +201,11 @@ Hoje **não há detecção** de transferências entre contas (`transfer_pair_id`
 - Tipos: limite por categoria (semanal ou mensal), limite total do mês, meta de poupança/aporte.
 - Progresso = gasto do período ÷ limite. Estados visuais: ok (< 80%), atenção (80–100%), estourou (> 100%).
 - Guardar histórico mensal para mostrar se cada meta foi batida.
-- Os valores iniciais das metas são pessoais: ficam em `data/seed.json` (fora do git), nunca no código.
+- Os valores iniciais das metas são pessoais: ficam em `data/seed.json` (fora do git), nunca no código. Formato na docstring de `app/seed.py`; cada meta é criada uma vez só (encerrar na tela não faz o seed recriar).
+- **Vigência:** o valor fica em `goal_versions` (`starts_on` = dia 1 ou segunda-feira). Mudar vale do período atual em diante (ou de `starts_on`, apagando versões posteriores); encerrar grava uma versão sem valor, e o histórico continua.
+- **Realizado** (`services/goals.py`) é calculado na leitura, nunca gravado. Limites usam o gasto líquido do dashboard pela data da compra. Aporte = aplicações menos resgates nas categorias `investment`; estados `pending`/`reached`.
+- Semana de segunda a domingo. Ao escolher um mês passado, a meta semanal mostra a última semana cuja segunda cai nele; no mês atual, a semana de hoje. Histórico: os 6 períodos anteriores.
+- Total do mês e aporte são só mensais.
 
 ## Investimentos (CDI)
 
@@ -238,7 +242,7 @@ Hoje **não há detecção** de transferências entre contas (`transfer_pair_id`
 - **Nome legível:** `lib/display-name.ts` tira CNPJ, agência e conta só para exibir; o texto original do banco nunca é alterado (fica no tooltip) e, se a descrição vier vazia, o nome é o tipo do lançamento (`bank_type`). Nada aparece sem nome nem sem categoria.
 - **Busca:** a prévia de importação busca no cliente (nome, tipo, categoria, valor e data; sem acento; ignora números de CNPJ/conta) e filtra por categoria e movimento, mostrando totais de entradas e saídas para conferir com o banco. Transações busca no servidor (`q`, em descrição, tipo e nota).
 - **Conta sugerida:** `lib/file-kind.ts` lê o cabeçalho do CSV e escolhe a conta do tipo certo (cartão ou conta corrente); o backend continua sendo quem valida.
-- **Rotas e dados da API:** `react-router` (`/`, `/transacoes`, `/importar`, `/parcelas`, `/regras`, `/contas`, navbar em `components/app-nav.tsx`) e TanStack Query nas páginas Importar e Transações. Chamadas HTTP só por `lib/api-client.ts` (usa `lib/api.ts`, que lança `ApiError` com a mensagem pt-BR do backend); chaves de cache em `lib/query-keys.ts`. No dev o Vite repassa `/api` para `http://localhost:8000` (sem CORS). O backend não tem filtro por mês: `lib/month-range.ts` converte o mês em `date_from`/`date_to`, e `GET /transactions` aceita `basis=date|effective_date` (padrão: data da compra), que vale para o período e a ordem; na tela é o mesmo `?visao=caixa` do painel (`lib/date-basis.ts`).
+- **Rotas e dados da API:** `react-router` (`/`, `/transacoes`, `/importar`, `/parcelas`, `/regras`, `/contas`, `/metas`, navbar em `components/app-nav.tsx`; abaixo de `lg` as páginas menos usadas ficam no menu "Mais") e TanStack Query nas páginas Importar e Transações. Chamadas HTTP só por `lib/api-client.ts` (usa `lib/api.ts`, que lança `ApiError` com a mensagem pt-BR do backend); chaves de cache em `lib/query-keys.ts`. No dev o Vite repassa `/api` para `http://localhost:8000` (sem CORS). O backend não tem filtro por mês: `lib/month-range.ts` converte o mês em `date_from`/`date_to`, e `GET /transactions` aceita `basis=date|effective_date` (padrão: data da compra), que vale para o período e a ordem; na tela é o mesmo `?visao=caixa` do painel (`lib/date-basis.ts`).
 - **Testes de tela:** arquivos `.test.tsx` com `// @vitest-environment jsdom` na primeira linha, Testing Library e `fetch` mockado por `src/test/fetch-mock.ts`. Testes de lógica pura continuam em node.
 - **Dados do dashboard:** `hooks/use-dashboard.ts` (TanStack Query) → `lib/dashboard-api.ts`. Mês e visão ficam no endereço (`?mes=2026-11&visao=caixa`). `types/dashboard.ts` espelha `backend/app/schemas/dashboard.py`. Nos testes, use `test/dashboard-fixture.ts`.
 - **Depois de mudar lançamentos**, chame `invalidateTransactionData` (`lib/query-keys.ts`): lista, dashboard, histórico, contas e reaplicações dependem deles.
