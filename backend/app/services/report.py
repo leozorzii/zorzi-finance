@@ -18,6 +18,7 @@ from app.models import Account, Category, Transaction
 from app.schemas.dashboard import BankFilter, DateBasis
 from app.services.dashboard import (
     UNCATEGORIZED,
+    amount_in_cents,
     considered_span,
     day_column,
     load_net_spending,
@@ -60,7 +61,13 @@ def monthly_csv(
     for row in load_net_spending(session, basis=basis, banks=banks, until=span.end):
         available[refund_key(row.bank, row.category_id, row.day)] += row.refunded
     query = (
-        select(Transaction, Account.name, Account.institution, Category.name)
+        select(
+            Transaction,
+            Account.name,
+            Account.institution,
+            Category.name,
+            amount_in_cents(Transaction.amount),
+        )
         .join(Account, Account.id == Transaction.account_id)
         .outerjoin(Category, Category.id == Transaction.category_id)
         .where(
@@ -74,12 +81,14 @@ def monthly_csv(
     # ";" e vírgula decimal: é o que o Excel em português espera.
     writer = csv.writer(out, delimiter=";")
     writer.writerow(HEADER)
-    for transaction, account_name, institution, category_name in session.execute(query):
-        value = -transaction.amount
-        if transaction.amount > 0:  # reembolso
+    for record in session.execute(query):
+        transaction, account_name, institution, category_name, cents = record
+        amount = Decimal(cents).scaleb(-2)
+        value = -amount
+        if amount > 0:  # reembolso
             own_day = transaction.date if basis == "date" else transaction.effective_date
             key = refund_key(institution, str(transaction.category_id), own_day)
-            used = min(transaction.amount, available[key])
+            used = min(amount, available[key])
             available[key] -= used
             value = -used if used else Decimal("0.00")
         writer.writerow(

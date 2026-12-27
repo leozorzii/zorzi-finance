@@ -3,6 +3,7 @@
 import io
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from http.client import HTTPMessage
 from urllib.error import HTTPError, URLError
 
 import pytest
@@ -134,6 +135,16 @@ def test_no_values_in_the_period_is_an_empty_list(monkeypatch: pytest.MonkeyPatc
     body = io.BytesIO(b'{"erro":{"statusCode":404,"detail":"Value(s) not found"}}')
     answer(monkeypatch, HTTPError("url", 404, "Not Found", {}, body))
     assert cdi_rates.fetch_sgs(DAILY, TODAY, TODAY) == []
+
+
+def test_timeout_reading_a_404_becomes_unavailable(monkeypatch: pytest.MonkeyPatch):
+    class SlowBody(io.BytesIO):
+        def read(self, size=-1):
+            raise TimeoutError
+
+    answer(monkeypatch, HTTPError("url", 404, "Not Found", HTTPMessage(), SlowBody()))
+    with pytest.raises(RatesUnavailable):
+        cdi_rates.fetch_sgs(DAILY, TODAY, TODAY)
 
 
 @pytest.mark.parametrize(
