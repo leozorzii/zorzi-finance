@@ -11,19 +11,30 @@ from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from app.importers.base import ImportFileError, ParsedTransaction
 from app.importers.detect import NUBANK_CARD, NUBANK_STATEMENT, parse_file
-from app.models import Account, Category, ImportLog, Rule, Transaction
-from app.models.category import EXCLUDED_KINDS
-from app.seed import FALLBACK_CATEGORY, INCOME_CATEGORY, TRANSFER_CATEGORY
+from app.models import Account, Category, ImportLog, Transaction
 from app.services.card_cycle import effective_date_for
+from app.services.categorization import categorize, load_rule_set
 from app.services.dedup import build_dedup_hashes
-from app.services.rule_engine import RuleInput, RuleSpec, apply_rules
+from app.services.reports_scope import is_excluded_from_reports
+from app.services.rule_engine import RuleInput
 
 # Qual tipo de conta aceita cada formato de arquivo.
 FORMAT_ACCOUNT_TYPE = {NUBANK_CARD: "credit_card", NUBANK_STATEMENT: "checking"}
+
+
+class ImportConflictError(Exception):
+    """Outra importação gravou ao mesmo tempo e não deu para concluir. Nada foi salvo."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Outra importação estava em andamento e esta não foi salva. "
+            "Espere alguns segundos e confirme de novo: nada será duplicado."
+        )
 
 
 @dataclass(frozen=True)
@@ -40,6 +51,7 @@ class PreviewRow:
 class ImportPreview:
     format: str
     rows: list[PreviewRow]
+    warnings: list[str]
 
 
 @dataclass(frozen=True)
@@ -47,6 +59,7 @@ class ImportResult:
     log: ImportLog | None  # None quando não havia nada novo para salvar
     imported: int
     skipped_duplicates: int
+    warnings: list[str]
 
 
 def build_preview(session: Session, account: Account, content: bytes) -> ImportPreview:
@@ -63,14 +76,16 @@ def build_preview(session: Session, account: Account, content: bytes) -> ImportP
             )
         )
     )
-    rules = _load_rules(session)
-    category_ids = {
-        name: str(cid) for cid, name in session.execute(select(Category.id, Category.name))
-    }
+    rule_set = load_rule_set(session)
 
     rows = []
     for index, (parsed, dedup_hash) in enumerate(zip(parsed_rows, hashes, strict=True)):
-        category_id = _categorize(parsed, account, rules, category_ids)
+        suggestion = categorize(
+            RuleInput(parsed.description, parsed.amount, parsed.bank_type or ""),
+            account_type=account.type,
+            bill_payment=parsed.is_bill_payment,
+            rule_set=rule_set,
+        )
         rows.append(
             PreviewRow(
                 index=index,
@@ -79,32 +94,11 @@ def build_preview(session: Session, account: Account, content: bytes) -> ImportP
                     account.type, parsed.date, account.closing_day, account.due_day
                 ),
                 dedup_hash=dedup_hash,
-                category_id=category_id,
+                category_id=suggestion.category_id,
                 status="duplicate" if dedup_hash in existing else "new",
             )
         )
-    return ImportPreview(format=fmt, rows=rows)
-
-
-def _categorize(
-    parsed: ParsedTransaction,
-    account: Account,
-    rules: list[RuleSpec],
-    category_ids: dict[str, str],
-) -> str | None:
-    """Devolve a categoria de um lançamento. Todo lançamento sai com uma categoria nomeada."""
-    if parsed.is_bill_payment:
-        # Pagamento de fatura é movimento entre contas do próprio usuário: nunca é gasto.
-        return category_ids.get(TRANSFER_CATEGORY)
-    result = apply_rules(
-        RuleInput(parsed.description, parsed.amount, parsed.bank_type or ""), rules
-    )
-    if result.category_id is not None:
-        return result.category_id
-    if account.type == "checking" and parsed.amount > 0:
-        # Entrada em conta corrente sem regra (salário, Pix recebido): conta como renda.
-        return category_ids.get(INCOME_CATEGORY)
-    return category_ids.get(FALLBACK_CATEGORY)
+    return ImportPreview(format=fmt, rows=rows, warnings=rule_set.warnings)
 
 
 def confirm_import(
@@ -114,18 +108,48 @@ def confirm_import(
     content: bytes,
     category_overrides: Mapping[int, uuid.UUID],
 ) -> ImportResult:
-    """Salva as linhas novas (tudo ou nada) e registra o lote em ImportLog."""
+    """Salva as linhas novas (tudo ou nada) e registra o lote em ImportLog.
+
+    Se outra requisição gravar o mesmo arquivo no meio do caminho, o banco recusa a duplicata
+    (`uq_transactions_account_dedup`). Aí desfazemos tudo e tentamos mais uma vez: a nova prévia
+    já enxerga os lançamentos da outra requisição e os pula como duplicados.
+    """
+    account_id = account.id
+    for _attempt in range(2):
+        try:
+            return _save_import(session, account, filename, content, category_overrides)
+        except IntegrityError:
+            session.rollback()
+        except OperationalError as error:
+            session.rollback()
+            if "locked" not in str(error.orig):  # SQLite ocupado por outra gravação
+                raise
+        account = session.get(Account, account_id)
+        if account is None:
+            raise LookupError("Conta não encontrada.")
+    raise ImportConflictError
+
+
+def _save_import(
+    session: Session,
+    account: Account,
+    filename: str,
+    content: bytes,
+    category_overrides: Mapping[int, uuid.UUID],
+) -> ImportResult:
     preview = build_preview(session, account, content)
     _check_overrides(session, preview, category_overrides)
 
     new_rows = [row for row in preview.rows if row.status == "new"]
     skipped = len(preview.rows) - len(new_rows)
     if not new_rows:
-        return ImportResult(log=None, imported=0, skipped_duplicates=skipped)
+        return ImportResult(
+            log=None, imported=0, skipped_duplicates=skipped, warnings=preview.warnings
+        )
 
     log = ImportLog(
         account_id=account.id,
-        filename=filename,
+        filename=filename[:255],  # tamanho da coluna: o Postgres recusa nomes maiores
         format=preview.format,
         transaction_count=len(new_rows),
         total_credit=sum((r.parsed.amount for r in new_rows if r.parsed.amount > 0), Decimal(0)),
@@ -155,15 +179,21 @@ def confirm_import(
                 import_id=log.id,
                 installment_number=parsed.installment_number,
                 total_installments=parsed.total_installments,
-                # Fora dos relatórios: pagamento de fatura e categorias de transferência,
-                # investimento ou "a confirmar" (o que vale é a categoria final, já com a correção).
-                exclude_from_reports=parsed.is_bill_payment
-                or kinds.get(category_id) in EXCLUDED_KINDS,
+                category_chosen_by_user=chosen is not None,
+                # O que vale é a categoria final, já com a correção feita na prévia.
+                exclude_from_reports=is_excluded_from_reports(
+                    kinds.get(category_id), bill_payment=parsed.is_bill_payment
+                ),
                 dedup_hash=row.dedup_hash,
             )
         )
     session.commit()
-    return ImportResult(log=log, imported=len(new_rows), skipped_duplicates=skipped)
+    return ImportResult(
+        log=log,
+        imported=len(new_rows),
+        skipped_duplicates=skipped,
+        warnings=preview.warnings,
+    )
 
 
 def undo_import(session: Session, import_id: uuid.UUID) -> int:
@@ -177,19 +207,6 @@ def undo_import(session: Session, import_id: uuid.UUID) -> int:
     session.delete(log)
     session.commit()
     return removed
-
-
-def _load_rules(session: Session) -> list[RuleSpec]:
-    return [
-        RuleSpec(
-            id=str(rule.id),
-            priority=rule.priority,
-            conditions=rule.conditions,
-            actions=rule.actions,
-            is_active=rule.is_active,
-        )
-        for rule in session.scalars(select(Rule).where(Rule.is_active))
-    ]
 
 
 def _check_overrides(

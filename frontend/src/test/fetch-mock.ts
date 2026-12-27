@@ -24,7 +24,7 @@ export function mockApi(routes: Record<string, Handler>) {
       const path = url.replace(/^\/api/, '').split('?')[0]
       const handler = routes[`${method} ${path}`]
       if (!handler) return new Response(JSON.stringify({ detail: `sem mock: ${method} ${path}` }), { status: 500 })
-      const result = handler(call)
+      const result = await handler(call) // o handler pode devolver uma Promise (resposta atrasada)
       return result instanceof Response ? result : new Response(JSON.stringify(result), { status: 200 })
     }),
   )

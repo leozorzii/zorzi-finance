@@ -8,20 +8,26 @@ Exemplo:
 
 As regras são avaliadas em ordem de `priority` (menor primeiro) e a primeira que bate vence.
 Texto é comparado normalizado (maiúsculas, sem acentos); valores numéricos usam Decimal.
-Em `regex`, escreva o padrão sem acentos: o texto já foi normalizado (caixa tanto faz).
+Em `regex`, acento e caixa também não importam: o padrão perde os acentos antes de comparar.
+
+`apply_rules` confia que as regras são válidas. Quem grava uma regra chama `validate_conditions`
+antes; quem lê do banco separa as quebradas com `split_valid_rules`.
 """
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
+from functools import lru_cache
 from typing import Any
 
-from app.services.text import normalize_text
+from app.services.text import normalize_text, strip_accents
+
+MAX_VALUE_LENGTH = 300
 
 
 class InvalidRuleError(ValueError):
-    """A regra está mal formada (campo, operador ou valor inválido)."""
+    """A regra está mal formada. A mensagem é em pt-BR e pode ser mostrada ao usuário."""
 
 
 @dataclass(frozen=True)
@@ -40,6 +46,7 @@ class RuleSpec:
     conditions: Sequence[dict[str, Any]]
     actions: dict[str, Any]
     is_active: bool = True
+    name: str = ""
 
 
 @dataclass(frozen=True)
@@ -66,11 +73,50 @@ _NUMBER_OPS: dict[str, Callable[[Decimal, Decimal], bool]] = {
 def apply_rules(item: RuleInput, rules: Sequence[RuleSpec]) -> RuleResult:
     """Devolve o resultado da primeira regra ativa que bate, ou um resultado vazio."""
     for rule in sorted(rules, key=lambda r: r.priority):
-        if not rule.is_active or not rule.conditions:
-            continue
-        if all(_matches(item, condition) for condition in rule.conditions):
+        if rule.is_active and matches_all(item, rule.conditions):
             return RuleResult(category_id=rule.actions.get("set_category"), rule_id=rule.id)
     return RuleResult()
+
+
+def matches_all(item: RuleInput, conditions: Sequence[dict[str, Any]]) -> bool:
+    """O lançamento atende a TODAS as condições? Lista vazia nunca atende."""
+    return bool(conditions) and all(_matches(item, condition) for condition in conditions)
+
+
+def validate_conditions(conditions: Any) -> None:
+    """Levanta `InvalidRuleError` se alguma condição não puder ser avaliada."""
+    if not isinstance(conditions, list) or not conditions:
+        raise InvalidRuleError("a regra precisa de pelo menos uma condição")
+    for condition in conditions:
+        if not isinstance(condition, dict):
+            raise InvalidRuleError("condição em formato inválido")
+        value = condition.get("value")
+        if not isinstance(value, str | int | Decimal) or not str(value).strip():
+            raise InvalidRuleError("a condição está sem valor")
+        if len(str(value)) > MAX_VALUE_LENGTH:
+            raise InvalidRuleError(f"o valor da condição passa de {MAX_VALUE_LENGTH} caracteres")
+        # Avaliar contra um lançamento qualquer exercita campo, operador, regex e número.
+        _matches(RuleInput(description="", amount=Decimal(0)), condition)
+
+
+def split_valid_rules(
+    rules: Sequence[RuleSpec], valid_category_ids: Collection[str]
+) -> tuple[list[RuleSpec], dict[str, str]]:
+    """Separa as regras utilizáveis das quebradas: (válidas, {id da regra: motivo})."""
+    valid: list[RuleSpec] = []
+    problems: dict[str, str] = {}
+    for rule in rules:
+        try:
+            validate_conditions(rule.conditions)
+            if not isinstance(rule.actions, dict):
+                raise InvalidRuleError("ação em formato inválido")
+            if rule.actions.get("set_category") not in valid_category_ids:
+                raise InvalidRuleError("a categoria da regra não existe mais")
+        except InvalidRuleError as error:
+            problems[rule.id] = str(error)
+        else:
+            valid.append(rule)
+    return valid, problems
 
 
 def _matches(item: RuleInput, condition: dict[str, Any]) -> bool:
@@ -86,13 +132,18 @@ def _matches(item: RuleInput, condition: dict[str, Any]) -> bool:
 
 def _match_text(text: str, op: Any, value: Any) -> bool:
     if op == "regex":
-        try:
-            return re.search(str(value), text, re.IGNORECASE) is not None
-        except re.error as error:
-            raise InvalidRuleError(f"regex inválida: {error}") from None
+        return _compile(str(value)).search(text) is not None
     if op not in _TEXT_OPS:
         raise InvalidRuleError(f"operador inválido para texto: {op!r}")
     return _TEXT_OPS[op](text, normalize_text(str(value)))
+
+
+@lru_cache(maxsize=256)
+def _compile(pattern: str) -> re.Pattern[str]:
+    try:
+        return re.compile(strip_accents(pattern), re.IGNORECASE)
+    except (re.error, OverflowError, RecursionError):
+        raise InvalidRuleError("expressão regular inválida") from None
 
 
 def _match_number(amount: Decimal, op: Any, value: Any) -> bool:
@@ -102,4 +153,6 @@ def _match_number(amount: Decimal, op: Any, value: Any) -> bool:
         number = Decimal(str(value))
     except InvalidOperation:
         raise InvalidRuleError(f"número inválido: {value!r}") from None
+    if not number.is_finite():
+        raise InvalidRuleError(f"número inválido: {value!r}")
     return _NUMBER_OPS[op](amount, number)

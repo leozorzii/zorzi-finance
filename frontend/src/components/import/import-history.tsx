@@ -5,7 +5,7 @@ import { useAccounts } from '@/hooks/use-reference-data'
 import { fetchImports, undoImport } from '@/lib/api-client'
 import { makeFormatters, toNumber } from '@/lib/format'
 import { formatDateTime } from '@/lib/format-date'
-import { queryKeys } from '@/lib/query-keys'
+import { invalidateTransactionData, queryKeys } from '@/lib/query-keys'
 
 const fmt = makeFormatters()
 
@@ -21,8 +21,7 @@ export function ImportHistory() {
     onSuccess: (result) => {
       setConfirmingId(null)
       setNotice(`Importação desfeita: ${result.removed} lançamento(s) removido(s).`)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.imports })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll })
+      invalidateTransactionData(queryClient)
     },
   })
 

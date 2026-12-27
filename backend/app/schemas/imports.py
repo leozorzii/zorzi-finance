@@ -28,12 +28,14 @@ class ImportPreviewRead(BaseModel):
     new_count: int
     duplicate_count: int
     rows: list[PreviewRowRead]
+    warnings: list[str]  # regras ignoradas por estarem quebradas
 
 
 class ImportConfirmRead(BaseModel):
     import_id: uuid.UUID | None
     imported: int
     skipped_duplicates: int
+    warnings: list[str]
 
 
 class ImportLogRead(BaseModel):

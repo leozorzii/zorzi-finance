@@ -15,7 +15,13 @@ from app.schemas.imports import (
     ImportPreviewRead,
     PreviewRowRead,
 )
-from app.services.importing import ImportPreview, build_preview, confirm_import, undo_import
+from app.services.importing import (
+    ImportConflictError,
+    ImportPreview,
+    build_preview,
+    confirm_import,
+    undo_import,
+)
 
 router = APIRouter(prefix="/imports", tags=["imports"])
 
@@ -74,6 +80,7 @@ def _to_read(account_id: uuid.UUID, preview: ImportPreview) -> ImportPreviewRead
         new_count=new_count,
         duplicate_count=len(rows) - new_count,
         rows=rows,
+        warnings=preview.warnings,
     )
 
 
@@ -109,10 +116,15 @@ async def confirm_import_endpoint(
         )
     except ImportFileError as error:
         raise _unprocessable(str(error)) from None
+    except LookupError as error:  # a conta foi excluída no meio do caminho
+        raise HTTPException(status_code=404, detail=str(error)) from None
+    except ImportConflictError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from None
     return ImportConfirmRead(
         import_id=result.log.id if result.log else None,
         imported=result.imported,
         skipped_duplicates=result.skipped_duplicates,
+        warnings=result.warnings,
     )
 
 

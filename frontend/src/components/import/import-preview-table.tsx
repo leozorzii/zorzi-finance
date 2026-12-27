@@ -1,11 +1,14 @@
 import { Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { CategoryBadge, CategoryChipSelect } from '@/components/category-chip'
 import { DescriptionText } from '@/components/description-text'
 import { controlClass } from '@/components/field'
+import { RuleForm } from '@/components/rules/rule-form'
 import { displayName } from '@/lib/display-name'
 import { makeFormatters, toNumber } from '@/lib/format'
 import { formatDate } from '@/lib/format-date'
+import { responsiveTable } from '@/lib/responsive-table'
+import { draftRule } from '@/lib/rule-text'
 import { matchesSearch } from '@/lib/search'
 import { cn } from '@/lib/utils'
 import type { Category, ImportPreview, ImportPreviewRow } from '@/types/api'
@@ -39,15 +42,24 @@ export function ImportPreviewTable({
   categories,
   chosen,
   onChoose,
+  onRuleCreated,
 }: {
   preview: ImportPreview
   categories: Category[]
   chosen: Record<number, string>
   onChoose: (index: number, categoryId: string) => void
+  /** Uma regra nova pode mudar outras linhas: a página refaz a prévia. */
+  onRuleCreated: () => void
 }) {
   const [query, setQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
   const [direction, setDirection] = useState<Direction>('all')
+  const [ruleRow, setRuleRow] = useState<number | null>(null) // linha com o formulário de regra aberto
+  const ruleRowElement = useRef<HTMLTableRowElement>(null)
+  function closeRuleForm() {
+    setRuleRow(null)
+    ruleRowElement.current?.querySelector('select')?.focus() // o formulário some; o foco volta à linha
+  }
 
   const lines = useMemo<Line[]>(
     () =>
@@ -87,7 +99,7 @@ export function ImportPreviewTable({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-3 rounded-[28px] border border-border bg-card p-4">
-        <div className="relative min-w-[16rem] flex-1">
+        <div className="relative min-w-0 flex-1 basis-56">
           <label htmlFor="preview-search" className="sr-only">
             Buscar lançamento
           </label>
@@ -171,32 +183,39 @@ export function ImportPreviewTable({
           Nenhum lançamento encontrado para esse filtro.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-[28px] border border-border bg-card">
-          <table className="w-full min-w-[820px] text-left text-sm">
+        <div className="rounded-[28px] border border-border bg-card">
+          <table role="table" className={responsiveTable.table}>
             <caption className="sr-only">Prévia da importação</caption>
-            <thead className="text-muted-foreground">
-              <tr className="border-b border-border">
-                <th scope="col" className="px-4 py-3 font-medium">Data</th>
-                <th scope="col" className="px-4 py-3 font-medium">Vence na fatura</th>
-                <th scope="col" className="px-4 py-3 font-medium">Lançamento</th>
-                <th scope="col" className="px-4 py-3 font-medium">Categoria</th>
-                <th scope="col" className="px-4 py-3 text-right font-medium">Valor</th>
-                <th scope="col" className="px-4 py-3 font-medium">Situação</th>
+            <thead role="rowgroup" className={responsiveTable.head}>
+              <tr role="row" className="border-b border-border">
+                <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Data</th>
+                <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Vence na fatura</th>
+                <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Lançamento</th>
+                <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Categoria</th>
+                <th role="columnheader" scope="col" className="px-4 py-3 text-right font-medium">Valor</th>
+                <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Situação</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup" className={responsiveTable.body}>
               {visible.map(({ row, category, amount, excluded }) => {
                 const isDuplicate = row.status === 'duplicate'
                 const label = displayName(row.description, row.bank_type)
+                const corrected = !isDuplicate && category !== undefined && category.id !== row.category_id
                 return (
+                  <Fragment key={row.index}>
                   <tr
-                    key={row.index}
+                    role="row"
                     data-status={row.status}
-                    className={cn('border-b border-border last:border-0', isDuplicate && 'opacity-55')}
+                    className={cn(responsiveTable.row, isDuplicate && 'opacity-55')}
                   >
-                    <td className="whitespace-nowrap px-4 py-3">{formatDate(row.date)}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{formatDate(row.effective_date)}</td>
-                    <td className="px-4 py-3">
+                    <td role="cell" className={cn(responsiveTable.cell, 'whitespace-nowrap max-lg:order-3 max-lg:text-xs max-lg:text-muted-foreground')}>
+                      {formatDate(row.date)}
+                    </td>
+                    <td role="cell" className={cn(responsiveTable.cell, 'whitespace-nowrap max-lg:order-4 max-lg:text-right max-lg:text-xs max-lg:text-muted-foreground')}>
+                      <span className="lg:hidden">Sai em </span>
+                      {formatDate(row.effective_date)}
+                    </td>
+                    <td role="cell" className={cn(responsiveTable.cell, 'max-lg:order-1')}>
                       <DescriptionText
                         description={row.description}
                         bankType={row.bank_type}
@@ -205,7 +224,7 @@ export function ImportPreviewTable({
                         }
                       />
                     </td>
-                    <td className="px-4 py-3">
+                    <td role="cell" className={cn(responsiveTable.cell, 'max-lg:order-5')}>
                       {isDuplicate || row.is_bill_payment || !category ? (
                         <CategoryBadge name={category?.name ?? 'Sem categoria'} color={category?.color ?? 'neutral'} />
                       ) : (
@@ -217,16 +236,31 @@ export function ImportPreviewTable({
                           onChange={(value) => onChoose(row.index, value)}
                         />
                       )}
+                      {corrected && ruleRow !== row.index && (
+                        <button
+                          type="button"
+                          aria-label={`Criar regra a partir de ${label}`}
+                          onClick={(event) => {
+                            ruleRowElement.current = event.currentTarget.closest('tr')
+                            setRuleRow(row.index)
+                          }}
+                          className="mt-1 block min-h-9 text-left text-xs font-medium text-bank-ink underline underline-offset-4"
+                        >
+                          Fazer sempre assim
+                        </button>
+                      )}
                     </td>
                     <td
+                      role="cell"
                       className={cn(
-                        'whitespace-nowrap px-4 py-3 text-right tabular-nums',
+                        responsiveTable.cell,
+                        'whitespace-nowrap text-right tabular-nums max-lg:order-2 max-lg:font-medium',
                         amount < 0 ? 'text-negative' : 'text-positive',
                       )}
                     >
                       {fmt.moneyExact(amount)}
                     </td>
-                    <td className="px-4 py-3">
+                    <td role="cell" className={cn(responsiveTable.cell, 'max-lg:order-6 max-lg:self-center max-lg:text-right max-lg:text-xs')}>
                       {isDuplicate ? (
                         <span className="text-muted-foreground">Já importada</span>
                       ) : excluded ? (
@@ -238,6 +272,23 @@ export function ImportPreviewTable({
                       )}
                     </td>
                   </tr>
+                  {corrected && ruleRow === row.index && (
+                    <tr role="row" className="max-lg:block">
+                      <td role="cell" colSpan={6} className="p-3 max-lg:block">
+                        <RuleForm
+                          key={category.id}
+                          initial={draftRule(row, category.id)}
+                          categories={categories}
+                          onCancel={closeRuleForm}
+                          onSaved={() => {
+                            closeRuleForm()
+                            onRuleCreated()
+                          }}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 )
               })}
             </tbody>

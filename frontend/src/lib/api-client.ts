@@ -1,10 +1,20 @@
-import { request } from '@/lib/api'
+import { request, sendJson } from '@/lib/api'
 import type {
   Account,
+  AccountInput,
+  AccountUpdate,
+  AccountUpdated,
   Category,
   ImportConfirm,
   ImportLog,
   ImportPreview,
+  Rule,
+  RuleChangeChoice,
+  RuleCondition,
+  RuleInput,
+  RuleRun,
+  RuleRunPreview,
+  RuleTestResult,
   Transaction,
   TransactionFilters,
   TransactionList,
@@ -53,15 +63,43 @@ export const fetchTransactions = (filters: TransactionFilters) =>
   request<TransactionList>(`/transactions?${transactionsQuery(filters)}`)
 
 export const updateTransactionNote = (id: string, note: string | null) =>
-  request<Transaction>(`/transactions/${id}/note`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ note }),
-  })
+  sendJson<Transaction>('PATCH', `/transactions/${id}/note`, { note })
 
 export const updateTransactionCategory = (id: string, categoryId: string | null) =>
-  request<Transaction>(`/transactions/${id}/category`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ category_id: categoryId }),
-  })
+  sendJson<Transaction>('PATCH', `/transactions/${id}/category`, { category_id: categoryId })
+
+/* ---------- Contas ---------- */
+
+export const createAccount = (data: AccountInput) => sendJson<Account>('POST', '/accounts', data)
+
+export const updateAccount = (id: string, data: AccountUpdate) =>
+  sendJson<AccountUpdated>('PATCH', `/accounts/${id}`, data)
+
+export const deleteAccount = (id: string) => request<void>(`/accounts/${id}`, { method: 'DELETE' })
+
+/* ---------- Regras ---------- */
+
+export const fetchRules = () => request<Rule[]>('/rules')
+
+export const createRule = (data: RuleInput) => sendJson<Rule>('POST', '/rules', data)
+
+export const updateRule = (id: string, data: Partial<RuleInput> & { is_active?: boolean }) =>
+  sendJson<Rule>('PATCH', `/rules/${id}`, data)
+
+export const deleteRule = (id: string) => request<void>(`/rules/${id}`, { method: 'DELETE' })
+
+export const reorderRules = (ids: string[]) => sendJson<Rule[]>('PUT', '/rules/order', { ids })
+
+export const testRule = (conditions: RuleCondition[], categoryId: string | null) =>
+  sendJson<RuleTestResult>('POST', '/rules/test', { conditions, category_id: categoryId })
+
+/* ---------- Reaplicar regras ao histórico ---------- */
+
+export const fetchRuleRunPreview = () => request<RuleRunPreview>('/rule-runs/preview')
+
+export const fetchRuleRuns = () => request<RuleRun[]>('/rule-runs')
+
+export const applyRuleRun = (changes: RuleChangeChoice[]) => sendJson<RuleRun>('POST', '/rule-runs', { changes })
+
+export const undoRuleRun = (id: string) =>
+  request<{ restored: number; skipped: number }>(`/rule-runs/${id}`, { method: 'DELETE' })

@@ -1,9 +1,10 @@
 """Categorias e regras iniciais. Idempotente: pode rodar a cada inicialização.
 
-As categorias e regras padrão pertencem ao app: a cada execução o seed cria o que falta e
-realinha `kind`, `color` e as regras padrão (pelo nome) com as definições abaixo. Uma regra padrão
-que o usuário editou (prioridade, condições ou ações) é reconhecida por `Rule.seed_signature` e
-fica como está; as que ele não mexeu continuam recebendo as atualizações.
+A cada execução o seed cria o que falta e atualiza o que ainda é dele. Para saber se o usuário
+mexeu, cada linha guarda uma impressão digital (`seed_signature`) do que o seed gravou: se o
+conteúdo atual não bate mais com ela, a edição é do usuário e fica como está. Vale para o tipo e a
+cor das categorias e para o conteúdo das regras padrão (reconhecidas por `Rule.seed_key`, então
+renomear, reordenar, desativar ou excluir uma delas também é respeitado).
 
 Dados pessoais (pessoas conhecidas) não ficam no código: vêm de `data/seed.json`, fora do git:
     {"known_people": ["NOME DA PESSOA", ...]}
@@ -56,8 +57,28 @@ def _text(field: str, op: str, value: str) -> dict[str, str]:
     return {"field": field, "op": op, "value": value}
 
 
+def _shop(pattern: str) -> list[dict[str, str]]:
+    """Condições de um estabelecimento: o nome casa e não é um Pix RECEBIDO.
+
+    Quem recebe um Pix de "RESTAURANTE X" está ganhando dinheiro (Renda), não gastando. Reembolso
+    e estorno têm outro tipo no extrato e continuam na categoria da compra original.
+    """
+    return [
+        _text("description", "regex", pattern),
+        _text("bank_type", "regex", r"^(?!TRANSFERENCIA RECEBIDA)"),
+    ]
+
+
+# Nomes de barbearia. "BARB" solto casaria com sobrenomes (BARBOSA, BARBARA). BARBER, BARBEIRO e
+# BARB sozinhos também podem ser gente: só valem se o Pix não for para uma pessoa.
+_BARBERSHOP = (
+    r"BARBEARIA|BARBER ?SHOP|"
+    r"^(?!.*(•••|\(TRANSFERENCIA ENVIADA\))).*\b(BARBER|BARBEIRO|BARB)\b"
+)
+
 # (nome, condições, categoria, prioridade). Menor prioridade avalia primeiro.
-# Em `regex`, o padrão é escrito sem acentos: o texto comparado já foi normalizado.
+# Em `regex`, o texto comparado já foi normalizado (maiúsculas, sem acentos). `\b` marca o começo ou
+# o fim de uma palavra: sem ele, "UBER" casaria com "UBERLANDIA".
 DEFAULT_RULES: list[tuple[str, list[dict[str, str]], str, int]] = [
     (
         "Investimentos (aplicação e resgate)",
@@ -78,60 +99,40 @@ DEFAULT_RULES: list[tuple[str, list[dict[str, str]], str, int]] = [
         7,
     ),
     (
+        # O Uber aparece como "UBER *TRIP", "UBERTRIP", "DL*UBERRIDES"...
         "Apps de transporte",
-        [_text("description", "regex", r"uber|^99 TECNOLOGIA")],
+        _shop(r"\bUBER(TRIP|RIDES?|BR)?\b|^99 TECNOLOGIA"),
         "Transporte por app",
         10,
     ),
-    ("Delivery", [_text("description", "regex", r"^99 FOOD|IFOOD|^IFD\*|RAPPI")], "Delivery", 15),
-    ("Barbearia", [_text("description", "regex", "barb")], "Barbearia", 20),
-    (
-        "Assinaturas",
-        [_text("description", "regex", "spotify|netflix|youtube|disney|deezer")],
-        "Assinaturas",
-        30,
-    ),
+    ("Delivery", _shop(r"^99 FOOD|IFOOD|^IFD\*|RAPPI"), "Delivery", 15),
+    ("Barbearia", _shop(_BARBERSHOP), "Barbearia", 20),
+    ("Assinaturas", _shop("SPOTIFY|NETFLIX|YOUTUBE|DISNEY|DEEZER"), "Assinaturas", 30),
     (
         "Alimentação",
-        [
-            _text(
-                "description",
-                "regex",
-                r"CANTINA|RESTAURANTE|LANCHONETE|PADARIA|SALGAD|FOOD TRUCK|HAMBURGUER|PIZZA|"
-                r"CAFE|SORVETE|ACAI|SUPERMERCADO|MERCADO(?! PAGO)",
-            )
-        ],
+        # SALGADOS e SALGADERIA, mas não o sobrenome SALGADO; MERCADO, mas não Mercado Pago
+        # (meio de pagamento) nem Mercado Livre (compras online), com ou sem espaço.
+        _shop(
+            r"CANTINA|RESTAURANTE|LANCHONETE|PADARIA|SALGAD(OS|INHO|ERIA)|FOOD TRUCK|HAMBURGUER|"
+            r"PIZZA|CAFE|SORVETE|ACAI|SUPERMERCADO|MERCADO(?! ?(PAGO|LIVRE))"
+        ),
         "Alimentação",
         40,
     ),
     (
         "Saúde",
-        [
-            _text(
-                "description",
-                "regex",
-                r"FARMACIA|DROGARIA|LABORATORIO|ODONTO|DIAGNOS|CLINICA|HOSPITAL|SAUDE|"
-                r"ACADEMIA|\bPROFIT\b|SUPLEMENT|LABIMED",
-            )
-        ],
+        _shop(
+            r"FARMACIA|DROGARIA|LABORATORIO|ODONTO|DIAGNOS|CLINICA|HOSPITAL|SAUDE|"
+            r"ACADEMIA|\bPROFIT\b|SUPLEMENT|LABIMED"
+        ),
         "Saúde",
         45,
     ),
-    (
-        "Educação",
-        [_text("description", "regex", r"UNIVERSIDADE|FACULDADE|ESCOLA|COLEGIO|CURSO")],
-        "Educação",
-        50,
-    ),
-    (
-        "Lazer",
-        [_text("description", "regex", r"\bBAR\b|LOUNGE|CINEMA|CLUBE|BOATE|INGRESSO")],
-        "Lazer",
-        55,
-    ),
+    ("Educação", _shop(r"UNIVERSIDADE|FACULDADE|ESCOLA|COLEGIO|CURSO"), "Educação", 50),
+    ("Lazer", _shop(r"\bBAR\b|LOUNGE|CINEMA|CLUBE|BOATE|INGRESSO"), "Lazer", 55),
     (
         "Compras online",
-        [_text("description", "regex", r"MARKETPLACE|STRIPE|EBANX|SHOPEE|AMAZON|TIKTOK")],
+        _shop(r"MARKETPLACE|MERCADO ?LIVRE|STRIPE|EBANX|SHOPEE|AMAZON|TIKTOK"),
         "Compras online",
         60,
     ),
@@ -169,14 +170,19 @@ def seed_defaults(session: Session, known_people: Sequence[str] = ()) -> None:
     categories = {c.name: c for c in session.scalars(select(Category))}
     for name, kind, color in DEFAULT_CATEGORIES:
         if name not in categories:
-            categories[name] = Category(name=name, kind=kind, color=color)
+            categories[name] = Category(name=name)
             session.add(categories[name])
-        else:
-            categories[name].kind = kind
-            categories[name].color = color
+        elif not _category_is_untouched(categories[name], kind, color):
+            continue  # o usuário escolheu outro tipo ou outra cor
+        categories[name].kind = kind
+        categories[name].color = color
+        categories[name].seed_signature = _fingerprint(kind, color)
     session.flush()
 
-    existing = {rule.name: rule for rule in session.scalars(select(Rule))}
+    existing = {
+        rule.seed_key: rule
+        for rule in session.scalars(select(Rule).where(Rule.seed_key.is_not(None)))
+    }
     for name, conditions, category_name, priority in DEFAULT_RULES:
         actions: dict[str, Any] = {"set_category": str(categories[category_name].id)}
         _upsert_rule(session, existing, name, priority, conditions, actions)
@@ -185,62 +191,93 @@ def seed_defaults(session: Session, known_people: Sequence[str] = ()) -> None:
     session.commit()
 
 
+def _category_is_untouched(category: Category, default_kind: str, default_color: str) -> bool:
+    if category.seed_signature is None:
+        # Gravada antes da coluna existir. Sem cor, é de um seed antigo que ainda não pintava as
+        # categorias; com cor diferente da padrão, só pode ter sido editada.
+        return category.color is None or (category.kind, category.color) == (
+            default_kind,
+            default_color,
+        )
+    return category.seed_signature == _fingerprint(category.kind, category.color)
+
+
 def _upsert_rule(
     session: Session,
-    existing: dict[str, Rule],
+    existing: dict[str | None, Rule],
     name: str,
     priority: int,
     conditions: list[dict[str, str]],
     actions: dict[str, Any],
 ) -> Rule:
-    signature = _signature(priority, conditions, actions)
     rule = existing.get(name)
     if rule is None:
         rule = Rule(
             name=name,
+            seed_key=name,
             priority=priority,
             conditions=conditions,
             actions=actions,
-            seed_signature=signature,
+            seed_signature=_signature(priority, conditions, actions),
         )
         session.add(rule)
         existing[name] = rule
-    elif rule.seed_signature is None or rule.seed_signature == _signature(
-        rule.priority, rule.conditions, rule.actions
-    ):
-        # Regra que o seed gravou e ninguém mexeu (ou de antes da coluna existir): realinha.
-        rule.priority, rule.conditions, rule.actions = priority, conditions, actions
-        rule.seed_signature = signature
+    elif rule_is_untouched(rule):
+        rule.conditions, rule.actions = conditions, actions
+        if not rule.priority_edited:
+            rule.priority = priority
+        sign_rule(rule)
     # Senão o usuário editou a regra padrão: preserva a edição.
     return rule
 
 
+def rule_is_untouched(rule: Rule) -> bool:
+    """O conteúdo ainda é o que o seed gravou? Sem assinatura = de antes da coluna existir."""
+    return rule.seed_signature is None or rule.seed_signature == _signature(
+        rule.priority, rule.conditions, rule.actions
+    )
+
+
+def sign_rule(rule: Rule) -> None:
+    """Registra o conteúdo atual como sendo do seed."""
+    rule.seed_signature = _signature(rule.priority, rule.conditions, rule.actions)
+
+
 def _signature(priority: int, conditions: Any, actions: Any) -> str:
-    """Impressão digital estável do conteúdo de uma regra."""
-    payload = json.dumps([priority, conditions, actions], sort_keys=True, ensure_ascii=True)
+    """Impressão digital do conteúdo de uma regra."""
+    return _fingerprint(priority, conditions, actions)
+
+
+def _fingerprint(*parts: Any) -> str:
+    """Hash estável de valores simples (os mesmos valores dão sempre o mesmo texto)."""
+    payload = json.dumps(parts, sort_keys=True, ensure_ascii=True)
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
 def _sync_known_people_rule(
     session: Session,
-    existing: dict[str, Rule],
+    existing: dict[str | None, Rule],
     categories: dict[str, Category],
     known_people: Sequence[str],
 ) -> None:
     """Pessoas conhecidas vão para "A confirmar": o extrato não diz se é renda ou repasse."""
     names = sorted({normalize_text(person) for person in known_people if person.strip()})
+    rule = existing.get(KNOWN_PEOPLE_RULE)
     if not names:
-        rule = existing.get(KNOWN_PEOPLE_RULE)
         if rule is not None:
             rule.is_active = False
+            rule.seed_signature = None  # marca: quem desativou foi o seed, não o usuário
         return
+    was_switched_off_by_seed = rule is not None and rule.seed_signature is None
     pattern = "|".join(re.escape(name) for name in names)
     rule = _upsert_rule(
         session,
         existing,
         KNOWN_PEOPLE_RULE,
         5,
-        [_text("description", "regex", f"(?:{pattern})")],
+        # Nome como palavra inteira: "ANA" não pode casar com "BANANA".
+        [_text("description", "regex", rf"(?<!\w)(?:{pattern})(?!\w)")],
         {"set_category": str(categories[PENDING_CATEGORY].id)},
     )
-    rule.is_active = True
+    if was_switched_off_by_seed:
+        rule.is_active = True

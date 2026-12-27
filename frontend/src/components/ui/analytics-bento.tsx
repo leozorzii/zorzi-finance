@@ -9,10 +9,16 @@
  *   - delta com semântica de GASTO: subiu = vermelho/seta para cima; caiu = verde/seta para baixo;
  *   - cores vêm de tokens CSS (var(--...)), não de hex soltos;
  *   - card B é genérico (duas ondas, eixo por dia) e os tooltips mostram o dia do mês;
+ *   - um terceiro conjunto opcional de ondas (`extra`), para contas de outras instituições;
+ *   - mês com um dia só (dia 1º) desenha o ponto, e período sem gasto diz isso no treemap;
+ *   - o radar parte do zero (o original partia do menor mês, e zero parecia quase metade);
+ *   - o radar liga só meses com dado, por retas (o original interpolava e fechava a volta);
+ *   - as curvas não passam dos valores (nada abaixo de zero, o acumulado nunca cai);
  *   - acessibilidade: tiles do treemap são texto de verdade, seletor de ano é radiogroup.
  * Nenhum cálculo financeiro acontece aqui: o componente só formata e desenha o que recebe.
  */
 import * as React from 'react'
+import { RADAR_HOLE, radarPath, radarPoints, smoothPath } from '@/lib/chart-paths'
 import { deltaSemantics, makeFormatters, type Formatters } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -73,9 +79,13 @@ export type AnalyticsBentoProps = Omit<React.ComponentPropsWithoutRef<'div'>, 'c
     days: number
     up?: WaveSet
     down?: WaveSet
+    /** desenhado para baixo, junto de `down`, com cor própria */
+    extra?: WaveSet
   }
   categories: {
     title: string
+    /** índice do período aberto no começo (padrão: o primeiro) */
+    initialPeriod?: number
     /** `color` e `ink` aceitam qualquer cor CSS, inclusive var(--cat-1) */
     groups: { id: string; name: string; color: string; ink: string }[]
     periods: { label: string; total: number; delta: number | null; compare: string }[]
@@ -138,23 +148,6 @@ function useSize() {
     return () => observer.disconnect()
   }, [])
   return [ref, size] as const
-}
-
-/** Curva suave por pontos (Catmull-Rom convertida em béziers cúbicos). */
-function smooth(points: [number, number][]) {
-  const n = points.length
-  if (n < 2) return ''
-  const at = (i: number) => points[Math.max(0, Math.min(n - 1, i))]
-  let d = `M${points[0][0]},${points[0][1]}`
-  for (let i = 0; i < n - 1; i++) {
-    const p0 = at(i - 1)
-    const p1 = at(i)
-    const p2 = at(i + 1)
-    const p3 = at(i + 2)
-    const k = 0.18
-    d += `C${p1[0] + (p2[0] - p0[0]) * k},${p1[1] + (p2[1] - p0[1]) * k} ${p2[0] - (p3[0] - p1[0]) * k},${p2[1] - (p3[1] - p1[1]) * k} ${p2[0]},${p2[1]}`
-  }
-  return d
 }
 
 function CountUp({
@@ -425,7 +418,7 @@ function TrendChart({
     return () => cancelAnimationFrame(raf)
   }, [W])
 
-  const empty = series.length < 2
+  const empty = series.length === 0
   const vals = series.map((s) => s.value)
   const lo = Math.min(...vals)
   const hi = Math.max(...vals)
@@ -440,8 +433,8 @@ function TrendChart({
   const Y = (v: number) => top + (1 - (v - mn) / (mx - mn)) * (H - top - bot)
   const ticks: number[] = []
   if (!empty) for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(v)
-  const P = vals.map((v, i) => [14 + (i / (vals.length - 1)) * (W - 66), Y(v)] as [number, number])
-  const d = W && !empty ? smooth(P) : ''
+  const P = vals.map((v, i) => [14 + (i / Math.max(1, vals.length - 1)) * (W - 66), Y(v)] as [number, number])
+  const d = W && !empty ? smoothPath(P) : ''
   const last = P[P.length - 1]
 
   const move = (e: React.PointerEvent) => {
@@ -507,7 +500,7 @@ function TrendChart({
               </text>
             </g>
           ))}
-          <path d={`${d}L${last[0]},${H}L${P[0][0]},${H}Z`} fill={`url(#${id}a)`} mask={`url(#${id}k)`} />
+          {d && <path d={`${d}L${last[0]},${H}L${P[0][0]},${H}Z`} fill={`url(#${id}a)`} mask={`url(#${id}k)`} />}
           <path
             d={d}
             pathLength={1}
@@ -548,12 +541,13 @@ function TrendChart({
 /*  B: duas ondas por dia do mês (uma para cima, outra para baixo)      */
 /* ------------------------------------------------------------------ */
 
-type Wave = { values: number[]; dir: -1 | 1; k: number; g: 'u' | 'd' }
+type Wave = { values: number[]; dir: -1 | 1; k: number; g: 'u' | 'd' | 'e' }
 
 function WavesChart({
   days,
   up,
   down,
+  extra,
   f,
   labels,
   tip,
@@ -562,6 +556,7 @@ function WavesChart({
   days: number
   up?: WaveSet
   down?: WaveSet
+  extra?: WaveSet
   f: Formatters
   labels: BentoLabels
   tip: TipRef
@@ -577,8 +572,9 @@ function WavesChart({
     () => [
       ...(up ? [up.current, ...up.previous].map((values, k): Wave => ({ values: values.slice(0, days), dir: -1, k, g: 'u' })) : []),
       ...(down ? [down.current, ...down.previous].map((values, k): Wave => ({ values: values.slice(0, days), dir: 1, k, g: 'd' })) : []),
+      ...(extra ? [extra.current, ...extra.previous].map((values, k): Wave => ({ values: values.slice(0, days), dir: 1, k, g: 'e' })) : []),
     ],
-    [up, down, days],
+    [up, down, extra, days],
   )
   const max = Math.max(1, ...sets.flatMap((s) => s.values))
   const pad = 18
@@ -598,7 +594,7 @@ function WavesChart({
         const pts = s.values.map(
           (v, i) => [X(i), mid + s.dir * (3 + (v / max) * amp * grow * breathe)] as [number, number],
         )
-        paths.current[j]?.setAttribute('d', smooth(pts))
+        paths.current[j]?.setAttribute('d', smoothPath(pts))
       })
       if (!reduced) raf = requestAnimationFrame(frame)
     }
@@ -615,8 +611,9 @@ function WavesChart({
       Math.min(days - 1, Math.round(((e.clientX - r.left - pad - 6) / (W - 2 * pad - 12)) * (days - 1))),
     )
     const rows: Tip['rows'] = []
-    if (up && up.current[i] !== undefined) rows.push({ label: up.label, value: f.moneyExact(up.current[i]), color: up.colors[1] })
-    if (down && down.current[i] !== undefined) rows.push({ label: down.label, value: f.moneyExact(down.current[i]), color: down.colors[1] })
+    for (const set of [up, down, extra]) {
+      if (set && set.current[i] !== undefined) rows.push({ label: set.label, value: f.moneyExact(set.current[i]), color: set.colors[1] })
+    }
     if (!rows.length) {
       setHover(null)
       tip.current?.hide()
@@ -630,7 +627,7 @@ function WavesChart({
   }
 
   const dayTicks = [1, 5, 10, 15, 20, 25, 30].filter((d) => d <= days)
-  const names = [up?.label, down?.label].filter(Boolean).join(' × ')
+  const names = [up?.label, down?.label, extra?.label].filter(Boolean).join(' × ')
 
   return (
     <div
@@ -640,8 +637,8 @@ function WavesChart({
       {W > 0 && (
         <svg width={W} height={H} className="block" role="img" aria-label={labels.wavesAria(names)}>
           <defs>
-            {(['u', 'd'] as const).map((g) => {
-              const set = g === 'u' ? up : down
+            {(['u', 'd', 'e'] as const).map((g) => {
+              const set = { u: up, d: down, e: extra }[g]
               return set ? (
                 <linearGradient key={g} id={`${id}${g}`} x1="0" x2="1" y1="0" y2="0">
                   <stop offset=".1" style={{ stopColor: set.colors[0] }} />
@@ -803,6 +800,11 @@ function Treemap({
       aria-label={labels.categoriesAria(data.title, periodLabel)}
       className="relative mt-1.5 h-[300px] sm:h-[340px]"
     >
+      {items.length === 0 && (
+        <p className="grid h-full place-items-center rounded-[14px] border border-dashed border-border text-sm text-muted-foreground">
+          {labels.noData}
+        </p>
+      )}
       {rects.map((r) => {
         const g = data.groups.find((x) => x.id === r.group)
         const w = r.w - G
@@ -823,6 +825,18 @@ function Treemap({
           <div
             key={r.name}
             role="listitem"
+            tabIndex={0}
+            onFocus={(e) => {
+              const box = e.currentTarget.getBoundingClientRect()
+              tip.current?.show(box.x + box.width / 2, box.y, {
+                title: `${periodLabel} · ${g?.name ?? ''}`,
+                rows: [
+                  { label: r.name, value: valueText, color: g?.color },
+                  { label: labels.share, value: share },
+                ],
+              })
+            }}
+            onBlur={() => tip.current?.hide()}
             className="absolute flex flex-col justify-between overflow-hidden rounded-[14px] p-3 transition-[left,top,width,height,filter,background-color] duration-700 [transition-timing-function:cubic-bezier(.2,.9,.25,1)] hover:brightness-[1.08] motion-reduce:transition-none"
             style={{
               left: placed ? r.x : W / 2,
@@ -880,23 +894,6 @@ function Treemap({
 /*  D: radar de sazonalidade                                           */
 /* ------------------------------------------------------------------ */
 
-/** Meses sem dado (null) são preenchidos por interpolação só para fechar a curva; o tooltip diz "sem dados". */
-function fillGaps(values: (number | null)[]): number[] {
-  const known = values.map((v, i) => (v === null ? -1 : i)).filter((i) => i >= 0)
-  if (!known.length) return values.map(() => 0)
-  const n = values.length
-  return values.map((v, i) => {
-    if (v !== null) return v
-    let prev = i
-    while (values[prev] === null) prev = (prev - 1 + n) % n
-    let next = i
-    while (values[next] === null) next = (next + 1) % n
-    const spanPrev = (i - prev + n) % n
-    const spanAll = (next - prev + n) % n || 1
-    return (values[prev] as number) + ((values[next] as number) - (values[prev] as number)) * (spanPrev / spanAll)
-  })
-}
-
 function Radar({
   values,
   axis,
@@ -921,73 +918,37 @@ function Radar({
   const line = React.useRef<SVGPathElement>(null)
   const cur = React.useRef<number[] | null>(null)
   const [hover, setHover] = React.useState<number | null>(null)
-  const filled = React.useMemo(() => fillGaps(values), [values])
   const N = values.length
   const S = Math.min(w, 420)
   const R = S / 2 - 34
   const C = S / 2
   const ang = (i: number) => -Math.PI / 2 + (i / N) * Math.PI * 2
 
-  /* Um ajuste de Fourier de baixa ordem mantém os lóbulos redondos e uniformes. */
-  const norm = (v: number[]) => {
-    const lo = Math.min(...v)
-    const hi = Math.max(...v)
-    return v.map((x) => 0.42 + ((x - lo) / (hi - lo || 1)) * 0.58)
-  }
-  const fit = (v: number[]) => {
-    const K = Math.min(5, Math.floor(N / 2))
-    const co: [number, number][] = []
-    for (let k = 0; k <= K; k++) {
-      let a = 0
-      let b = 0
-      v.forEach((x, i) => {
-        const th = (i / N) * Math.PI * 2
-        a += x * Math.cos(k * th)
-        b += x * Math.sin(k * th)
-      })
-      co.push([(a * (k ? 2 : 1)) / N, (b * (k ? 2 : 1)) / N])
-    }
-    return (th: number) => co.reduce((r, [a, b], k) => r + a * Math.cos(k * th) + b * Math.sin(k * th), 0)
-  }
-  const at = (fn: (t: number) => number, th: number): [number, number] => {
-    const v = Math.max(0.05, fn(th))
-    const a = -Math.PI / 2 + th
-    return [C + Math.cos(a) * (R * 0.2 + v * R * 0.8), C + Math.sin(a) * (R * 0.2 + v * R * 0.8)]
-  }
-  const shape = (v: number[]) => {
-    const fn = fit(norm(v))
-    let d = ''
-    for (let j = 0; j <= 180; j++) {
-      const p = at(fn, (j / 180) * Math.PI * 2)
-      d += (j ? 'L' : 'M') + p[0].toFixed(2) + ',' + p[1].toFixed(2)
-    }
-    return d + 'Z'
-  }
-  const point = (v: number[], i: number) => at(fit(norm(v)), (i / N) * Math.PI * 2)
+  const geometry = React.useMemo(() => ({ center: C, radius: R }), [C, R])
+  const points = radarPoints(values, geometry)
 
+  // A linha desliza dos valores anteriores para os novos; mês sem dado fica de fora do desenho.
   React.useEffect(() => {
     if (!S) return
-    const from = cur.current ?? filled.map(() => 1)
-    const to = filled
+    const from = cur.current ?? values.map(() => 0)
     const t0 = performance.now()
     let raf = 0
     const step = (now: number) => {
       const t = reduced ? 1 : ease(Math.min(1, (now - t0) / 900))
-      cur.current = from.map((v, i) => v + (to[i] - v) * t)
-      line.current?.setAttribute('d', shape(cur.current))
+      const shown = values.map((value, i) => (value === null ? null : from[i] + (value - from[i]) * t))
+      cur.current = shown.map((value) => value ?? 0)
+      line.current?.setAttribute('d', radarPath(radarPoints(shown, geometry)))
       if (t < 1) raf = requestAnimationFrame(step)
     }
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
-    // shape depende de S/R/C, que derivam de S.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filled, S, reduced])
+  }, [values, geometry, S, reduced])
 
   const move = (e: React.PointerEvent) => {
     const r = (e.currentTarget as SVGRectElement).ownerSVGElement!.getBoundingClientRect()
     const x = e.clientX - r.left - C
     const y = e.clientY - r.top - C
-    if (Math.hypot(x, y) < R * 0.2) {
+    if (Math.hypot(x, y) < R * RADAR_HOLE) {
       setHover(null)
       tip.current?.hide()
       return
@@ -995,28 +956,34 @@ function Radar({
     let a = Math.atan2(y, x) + Math.PI / 2
     if (a < 0) a += Math.PI * 2
     const i = Math.round((a / (Math.PI * 2)) * N) % N
-    const p = point(filled, i)
+    const p = points[i]
     const v = values[i]
     setHover(v === null ? null : i)
-    tip.current?.show(r.left + p[0], r.top + p[1], {
+    // Mês sem dado não tem ponto no desenho: a dica aparece junto do ponteiro.
+    tip.current?.show(p ? r.left + p[0] : e.clientX, p ? r.top + p[1] : e.clientY, {
       title: `${axis[i]} ${year}`,
       rows: [{ label: labels.spent, value: v === null ? labels.noData : f.moneyExact(v), color }],
     })
   }
-  const hp = hover !== null ? point(filled, hover) : null
+  const hp = hover !== null ? points[hover] : null
 
   return (
     <div ref={ref} className="mx-auto mt-1.5 w-full max-w-[420px]" style={{ height: S || 300 }}>
       {S > 0 && (
-        <svg width={S} height={S} className="mx-auto block" role="img" aria-label={labels.radarAria(year)}>
+        <svg width={S} height={S} className="mx-auto block" role="img"
+          aria-label={
+            labels.radarAria(year) +
+            values.map((v, i) => (v === null ? '' : ` ${axis[i]}: ${f.moneyExact(v)}.`)).join('')
+          }
+        >
           {[0.33, 0.66, 1].map((k) => (
             <circle key={k} cx={C} cy={C} r={R * k} fill="none" className="stroke-border" strokeWidth={1} />
           ))}
           {axis.map((m, i) => (
             <g key={m}>
               <line
-                x1={C + Math.cos(ang(i)) * R * 0.2}
-                y1={C + Math.sin(ang(i)) * R * 0.2}
+                x1={C + Math.cos(ang(i)) * R * RADAR_HOLE}
+                y1={C + Math.sin(ang(i)) * R * RADAR_HOLE}
                 x2={C + Math.cos(ang(i)) * R}
                 y2={C + Math.sin(ang(i)) * R}
                 className="stroke-border"
@@ -1036,7 +1003,9 @@ function Radar({
             </g>
           ))}
           <path ref={line} fill="none" strokeWidth={2.5} strokeLinejoin="round" style={{ stroke: color }} />
-          <circle cx={C} cy={C} r={R * 0.2} className="fill-card stroke-border" strokeWidth={1} />
+          {/* Um ponto por mês com dado: um mês isolado não forma linha. */}
+          {points.map((p, i) => p && <circle key={axis[i]} cx={p[0]} cy={p[1]} r={2.5} style={{ fill: color }} />)}
+          <circle cx={C} cy={C} r={R * RADAR_HOLE} className="fill-card stroke-border" strokeWidth={1} />
           <g transform={`translate(${C - 11} ${C - 11})`} fill="none" className="stroke-muted-foreground" strokeWidth={1.4} strokeLinejoin="round">
             <path d="M11 1.5l8.5 5v9L11 20.5l-8.5-5v-9z M11 1.5v19 M2.5 6.5L19.5 15.5 M19.5 6.5L2.5 15.5" />
           </g>
@@ -1110,7 +1079,7 @@ export function AnalyticsBento({
   ...rest
 }: AnalyticsBentoProps) {
   const tip = React.useRef<TipApi | null>(null) as TipRef
-  const [period, setPeriod] = React.useState(0)
+  const [period, setPeriod] = React.useState(categories.initialPeriod ?? 0)
   const [year, setYear] = React.useState(0)
   const [shown, setShown] = React.useState(false)
   React.useEffect(() => {
@@ -1134,7 +1103,7 @@ export function AnalyticsBento({
       shown ? 'translate-y-0 opacity-100' : 'translate-y-3.5 opacity-0',
       ['', 'delay-75', 'delay-150', 'delay-200'][i],
     )
-  const hasPrevious = (waves.up?.previous.length ?? 0) > 0 || (waves.down?.previous.length ?? 0) > 0
+  const hasPrevious = (waves.up?.previous.length ?? 0) > 0 || (waves.down?.previous.length ?? 0) > 0 || (waves.extra?.previous.length ?? 0) > 0
 
   return (
     <div className={cn('w-full text-foreground', className)} style={{ fontFamily, ...style }} {...rest}>
@@ -1165,7 +1134,7 @@ export function AnalyticsBento({
               </div>
               {waves.note && <div className="mt-2 text-[13px] tracking-[-0.01em] text-muted-foreground">{waves.note}</div>}
               <div className="mt-3.5 flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs tracking-[-0.01em] text-muted-foreground">
-                {[waves.up, waves.down].map(
+                {[waves.up, waves.down, waves.extra].map(
                   (set) =>
                     set && (
                       <span key={set.label} className="inline-flex items-center gap-1.5">
@@ -1182,7 +1151,7 @@ export function AnalyticsBento({
                 )}
               </div>
             </div>
-            <WavesChart days={waves.days} up={waves.up} down={waves.down} f={f} labels={labels} tip={tip} mono={monoFamily} />
+            <WavesChart days={waves.days} up={waves.up} down={waves.down} extra={waves.extra} f={f} labels={labels} tip={tip} mono={monoFamily} />
           </div>
         </Card>
 

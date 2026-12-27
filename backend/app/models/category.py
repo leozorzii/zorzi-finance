@@ -31,6 +31,9 @@ class Category(Base):
     name: Mapped[str] = mapped_column(String(100), unique=True)
     color: Mapped[str | None] = mapped_column(String(20), default=None)
     kind: Mapped[str] = mapped_column(String(20), default="expense", server_default="expense")
+    # Impressão digital (tipo, cor) da última versão gravada pelo seed. Se a categoria deixou de
+    # bater com ela, o usuário a editou e o seed não mexe mais. Mesma ideia de `Rule`.
+    seed_signature: Mapped[str | None] = mapped_column(String(64), default=None)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
