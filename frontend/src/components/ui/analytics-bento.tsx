@@ -825,6 +825,18 @@ function Treemap({
           <div
             key={r.name}
             role="listitem"
+            tabIndex={0}
+            onFocus={(e) => {
+              const box = e.currentTarget.getBoundingClientRect()
+              tip.current?.show(box.x + box.width / 2, box.y, {
+                title: `${periodLabel} · ${g?.name ?? ''}`,
+                rows: [
+                  { label: r.name, value: valueText, color: g?.color },
+                  { label: labels.share, value: share },
+                ],
+              })
+            }}
+            onBlur={() => tip.current?.hide()}
             className="absolute flex flex-col justify-between overflow-hidden rounded-[14px] p-3 transition-[left,top,width,height,filter,background-color] duration-700 [transition-timing-function:cubic-bezier(.2,.9,.25,1)] hover:brightness-[1.08] motion-reduce:transition-none"
             style={{
               left: placed ? r.x : W / 2,
@@ -958,7 +970,12 @@ function Radar({
   return (
     <div ref={ref} className="mx-auto mt-1.5 w-full max-w-[420px]" style={{ height: S || 300 }}>
       {S > 0 && (
-        <svg width={S} height={S} className="mx-auto block" role="img" aria-label={labels.radarAria(year)}>
+        <svg width={S} height={S} className="mx-auto block" role="img"
+          aria-label={
+            labels.radarAria(year) +
+            values.map((v, i) => (v === null ? '' : ` ${axis[i]}: ${f.moneyExact(v)}.`)).join('')
+          }
+        >
           {[0.33, 0.66, 1].map((k) => (
             <circle key={k} cx={C} cy={C} r={R * k} fill="none" className="stroke-border" strokeWidth={1} />
           ))}

@@ -157,4 +157,18 @@ describe('gráficos desenhados', () => {
       expect(curves.length).toBeGreaterThanOrEqual(3) // tendência (linha e área) e ondas
     })
   })
+
+  it('quem usa teclado ou leitor de tela recebe os valores do radar e dos blocos', async () => {
+    mockApi({ 'GET /dashboard': () => dashboardFixture() })
+    renderPage()
+    const radar = await screen.findByRole('img', { name: /2026/ })
+    const label = radar.getAttribute('aria-label')?.replace(/\u00a0/g, ' ')
+    expect(label).toContain('R$ 80,00')
+    expect(label).toContain('R$ 60,00')
+
+    const tile = await waitFor(() => screen.getAllByRole('listitem').find((el) => el.tabIndex === 0)!)
+    fireEvent.focus(tile)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Alimentação')
+    fireEvent.blur(tile)
+  })
 })
