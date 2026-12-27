@@ -140,7 +140,6 @@ def test_turn_of_the_year() -> None:
     [
         (31, 7, ["2026-03-07", "2026-04-07", "2026-05-07"]),
         (20, 30, ["2026-02-28", "2026-03-30", "2026-04-30"]),
-        (29, 31, ["2026-03-31", "2026-03-31", "2026-04-30"]),
     ],
 )
 def test_short_months_do_not_skip_a_bill(closing_day: int, due_day: int, expected: list) -> None:
@@ -149,6 +148,16 @@ def test_short_months_do_not_skip_a_bill(closing_day: int, due_day: int, expecte
     projection = project(row("2026-01-15", 1, 4), cards=(card,))
 
     assert [d for d, _, _ in numbers(projection)] == expected
+
+
+def test_due_day_right_after_closing_keeps_the_card_cycle_convention() -> None:
+    # Fecha 29, vence 31: em fevereiro os dois caem no dia 28, então a fatura de fevereiro vence
+    # em março, junto com a de março. É a convenção do `card_cycle`, a mesma da importação.
+    card = Card(CARD.id, "Cartão", 29, 31)
+
+    projection = project(row("2026-01-15", 1, 4), cards=(card,))
+
+    assert [d for d, _, _ in numbers(projection)] == ["2026-03-31", "2026-03-31", "2026-04-30"]
 
 
 def test_nothing_after_the_last_installment_or_for_refunds() -> None:
@@ -234,3 +243,25 @@ def test_endpoint_without_installments(client: TestClient, card: Account) -> Non
         "past_due_count": 0,
         "months": [],
     }
+
+
+def test_one_file_with_two_bills_counts_the_purchase_once(
+    client: TestClient, card: Account
+) -> None:
+    upload(
+        client,
+        card,
+        '2025-12-10,Loja - Parcela 1/3,"33,34"',
+        '2026-01-10,Loja - Parcela 2/3,"33,33"',
+    )
+
+    [month] = client.get("/installments").json()["months"]
+
+    assert [i["installment_number"] for i in month["items"]] == [3]
+
+
+def test_bill_without_recurring_installments_does_not_hide_the_next_one() -> None:
+    # Só uma compra à vista na fatura seguinte (aberta, ou reimportada): a 2/3 continua prevista.
+    projection = project(row("2025-12-10", 1, 3), row("2026-01-10"), today=date(2026, 1, 11))
+
+    assert [n for _, n, _ in numbers(projection)] == [2, 3]

@@ -7,12 +7,15 @@ Três ideias sustentam a conta:
 
 1. **Em que fatura está cada linha.** Um arquivo importado é uma fatura: vale o mês de fechamento
    da maioria das compras à vista dele. Assim a conta funciona tanto se o banco datar a parcela no
-   mês da cobrança quanto se repetir a data da compra original.
+   mês da cobrança quanto se repetir a data da compra original. Exceção: se o mesmo arquivo traz
+   a mesma compra com datas que avançam junto com o número, ele junta várias faturas e vale a
+   data de cada linha.
 2. **Que linhas são da mesma compra.** Mesmo cartão, nome, total de parcelas e mês da 1ª parcela
    (mês da fatura menos o número da parcela), com valor quase igual. Uma compra tem cada número
    uma vez só: duas "1/3" iguais são duas compras.
-3. **O que falta.** As parcelas depois da maior já importada, uma por fatura. Uma fatura que já foi
-   importada sem a parcela não a receberá mais (ex.: foi antecipada), então não entra na projeção.
+3. **O que falta.** As parcelas depois da maior já importada, uma por fatura. Uma fatura em que o
+   cartão já cobrou parcelas seguintes (2ª em diante) e não trouxe esta não a receberá mais, então
+   não entra na projeção. Só compras à vista ou 1ªs parcelas não bastam: a fatura pode estar aberta.
 
 `bill` é o número do mês em que a fatura fecha (ano * 12 + mês), para somar meses sem calendário.
 """
@@ -104,12 +107,17 @@ def project_installments(rows: Sequence[CardRow], cards: Iterable[Card], today: 
     by_id = {card.id: card for card in cards}
     file_bills = _file_bills(rows, by_id)
 
+    several_bills = _files_joining_bills(rows, by_id)
+
     def bill_of(row: CardRow) -> int:
+        if row.import_id in several_bills:
+            return _closing_bill(row, by_id[row.card_id])
         return file_bills.get(row.import_id) or _closing_bill(row, by_id[row.card_id])
 
     last_imported: dict[uuid.UUID, int] = {}
     for row in rows:
-        last_imported[row.card_id] = max(bill_of(row), last_imported.get(row.card_id, 0))
+        if (row.installment_number or 0) >= 2:
+            last_imported[row.card_id] = max(bill_of(row), last_imported.get(row.card_id, 0))
 
     same_name: dict[tuple, list[tuple[int, CardRow]]] = defaultdict(list)
     for row in rows:
@@ -130,7 +138,7 @@ def project_installments(rows: Sequence[CardRow], cards: Iterable[Card], today: 
         for bill, latest in _latest_of_each_purchase(found, total):
             for number in range(latest.installment_number + 1, total + 1):
                 due_bill = bill + number - latest.installment_number
-                if due_bill <= last_imported[card_id]:
+                if due_bill <= last_imported.get(card_id, 0):
                     continue
                 year, month = divmod(due_bill - 1, 12)
                 due = due_date_of_bill(year, month + 1, card.closing_day, card.due_day)
@@ -184,6 +192,25 @@ def _file_bills(rows: Sequence[CardRow], cards: dict[uuid.UUID, Card]) -> dict[u
         if len(counts) <= MAX_CLOSING_MONTHS_PER_BILL:
             bills[import_id] = max(counts, key=lambda bill: (counts[bill], bill))
     return bills
+
+
+def _files_joining_bills(rows: Sequence[CardRow], cards: dict[uuid.UUID, Card]) -> set[uuid.UUID]:
+    """Arquivos em que a mesma compra aparece em faturas seguidas, pelas datas das linhas."""
+    seen: dict[tuple, int] = {}
+    joined = set()
+    for row in rows:
+        if row.import_id is None or not row.total_installments or not row.installment_number:
+            continue
+        bill = _closing_bill(row, cards[row.card_id])
+        key = (
+            row.import_id,
+            normalize_text(row.description),
+            row.total_installments,
+            bill - row.installment_number,  # igual quando data e número avançam juntos
+        )
+        if seen.setdefault(key, bill) != bill:
+            joined.add(row.import_id)
+    return joined
 
 
 def _latest_of_each_purchase(
