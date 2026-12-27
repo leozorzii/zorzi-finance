@@ -133,6 +133,52 @@ def test_backup_upgrade_restore_brings_back_the_same_transactions(sandbox, tmp_p
     assert not list(tmp_path.glob(".restore-*"))
 
 
+PLAN_ID, GOAL_ID = "1" * 32, "2" * 32
+GOAL = (
+    "INSERT INTO goals (id, scope, kind, period, created_at) "
+    f"VALUES ('{GOAL_ID}', 'saving:month:', 'saving', 'month', '2026-12-01 10:00:00')"
+)
+
+
+def test_restore_of_a_backup_from_before_the_plan_imports_keeps_the_goals(sandbox, tmp_path):
+    upgrade("0011")
+    query(sandbox, GOAL)
+    copy = tmp_path / "antigo.db"
+    assert backup.main(["create", str(copy)]) == 0
+    upgrade("head")
+
+    assert backup.main(["restore", str(copy), "--yes"]) == 0
+
+    assert query(sandbox, "SELECT id FROM goals") == [(GOAL_ID,)]
+    assert query(sandbox, "SELECT count(*) FROM plan_imports") == [(0,)]
+    assert query(sandbox, "SELECT count(*) FROM plan_import_goals") == [(0,)]
+
+
+def test_restore_brings_back_the_plan_imports(sandbox, tmp_path):
+    upgrade("head")
+    query(sandbox, GOAL)
+    query(
+        sandbox,
+        "INSERT INTO plan_imports (id, filename, year, created_at) "
+        f"VALUES ('{PLAN_ID}', 'plano.xlsx', 2027, '2026-12-01 10:00:00')",
+    )
+    query(
+        sandbox,
+        "INSERT INTO plan_import_goals (plan_import_id, goal_id, versions) "
+        f"VALUES ('{PLAN_ID}', '{GOAL_ID}', '[]')",
+    )
+    before = query(sandbox, "SELECT * FROM plan_import_goals")
+    copy = tmp_path / "plano.db"
+    assert backup.main(["create", str(copy)]) == 0
+    query(sandbox, "DELETE FROM plan_import_goals")
+    query(sandbox, "DELETE FROM plan_imports")
+
+    assert backup.main(["restore", str(copy), "--yes"]) == 0
+
+    assert query(sandbox, "SELECT * FROM plan_import_goals") == before
+    assert query(sandbox, "SELECT id FROM plan_imports") == [(PLAN_ID,)]
+
+
 def test_restore_revokes_the_sessions_that_were_in_the_backup(sandbox, tmp_path):
     upgrade("head")
     engine = make_engine(settings.database_url)
