@@ -167,7 +167,8 @@ Fluxo: **upload → detectar formato → parser → normalizar → deduplicar �
 ## Dashboard
 
 - `GET /dashboard?bank=all|nubank|inter&month=AAAA-MM&basis=date|effective_date`, em `services/dashboard.py`: uma consulta soma por dia, categoria e instituição em **centavos inteiros** (o SQLite somaria `NUMERIC` como float) e o resto é função pura.
-- Gasto = `amount < 0`, não excluído, categoria `expense` ou nenhuma. Reembolso não abate.
+- Gasto = `amount < 0`, não excluído, categoria `expense` ou nenhuma.
+- **Reembolso abate o gasto** (nada é gravado, é calculado na consulta): entrada não excluída, `bank_type` começando com "Reembolso recebido" e categoria `expense`, no mês em que o dinheiro voltou. Pix recebido comum, reembolso em Renda, sem categoria ou crédito de cartão (sem `bank_type`) não abatem. `apply_refunds` distribui cada um sobre os gastos da mesma **instituição, categoria e mês** (do dia do reembolso para trás, depois os posteriores), sem nunca ficar negativo; o excedente não abate nada. Painel: `total`/`values` são líquidos, com `gross` e `refunds` (parte aplicada) no mês e `month_gross`/`month_refunds` por categoria. No CSV o reembolso é uma linha negativa com a parte aplicada. A categoria vem das regras (lojas) ou da correção do usuário; não há casamento automático com a compra original.
 - "Hoje" vem de `services/clock.py` (`America/Sao_Paulo`), dependência que os testes trocam. Mês corrente: até hoje, comparado com os mesmos dias do mês anterior. Mês encerrado: inteiro contra inteiro. Na visão de caixa o mês corrente entra inteiro, porque os vencimentos já são conhecidos.
 - "Semana" são os 7 dias que terminam no dia de referência. Base zero → variação `null`, nunca infinito.
 - Contas de instituição `other` entram em "Todos" como "Outras contas". Cada categoria é o seu próprio grupo no treemap, com a cor dela.

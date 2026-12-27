@@ -31,7 +31,8 @@ export function isDashboardEmpty(data: DashboardResponse): boolean {
 
 /** O mês escolhido não tem gasto, embora o histórico tenha. */
 export function isMonthEmpty(data: DashboardResponse): boolean {
-  return data.month_spending.daily_cumulative.every((value) => toNumber(value) === 0)
+  // Pelo bruto: um mês todo reembolsado teve gasto, e o relatório dele continua disponível.
+  return toNumber(data.month_spending.gross) === 0
 }
 
 /**

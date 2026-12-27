@@ -127,6 +127,36 @@ describe('gráficos desenhados', () => {
     )
   })
 
+  it('mês com líquido zero mostra bruto, reembolsos, categoria e o download', async () => {
+    const data = dashboardFixture()
+    const [food] = data.categories.items
+    mockApi({
+      'GET /dashboard': () => ({
+        ...data,
+        month_spending: {
+          ...data.month_spending,
+          gross: '40.00',
+          refunds: '40.00',
+          total: '0.00',
+          daily_cumulative: ['0.00', '0.00', '0.00'],
+        },
+        categories: {
+          ...data.categories,
+          items: [{ ...food, values: { ...food.values, month: '0.00' }, month_refunds: '40.00' }],
+        },
+      }),
+    })
+    renderPage()
+
+    const report = within(await screen.findByTestId('month-report'))
+    const line = (label: string) => report.getByText(label).parentElement?.textContent?.replace(/\u00a0/g, ' ')
+    expect(line('Gasto bruto')).toContain('R$ 40,00')
+    expect(line('Reembolsos abatidos')).toContain('R$ 40,00')
+    expect(line('Total do mês')).toContain('R$ 0,00')
+    expect(line('Alimentação')).toContain('reembolso de R$ 40,00')
+    expect(report.getByRole('link', { name: 'Baixar despesas em CSV' })).toBeInTheDocument()
+  })
+
   it('o radar desenha só os meses com dado e aceita o ponteiro num mês sem dado', async () => {
     mockApi({ 'GET /dashboard': () => dashboardFixture() }) // só outubro e novembro têm dado
     renderPage()

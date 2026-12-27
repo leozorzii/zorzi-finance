@@ -35,7 +35,10 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
     await expect(reportLine(report, 'Educação')).toContainText(/R\$\s75,50/)
 
     const november = await openReport(page, '2026-11')
-    await expect(reportLine(november, 'Total do mês')).toContainText(/R\$\s5\.636,30/)
+    await expect(reportLine(november, 'Total do mês')).toContainText(/R\$\s5\.615,37/)
+    // Dois reembolsos da 99 (10,62 e 10,31) abatem o gasto de transporte.
+    await expect(reportLine(november, 'Gasto bruto')).toContainText(/R\$\s5\.636,30/)
+    await expect(reportLine(november, 'Reembolsos abatidos')).toContainText(/R\$\s20,93/)
   })
 
   await test.step('desfazer as importações', async () => {

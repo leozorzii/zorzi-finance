@@ -22,7 +22,9 @@ class PeriodRead(BaseModel):
 
 
 class MonthSpendingRead(BaseModel):
-    total: Money
+    gross: Money  # o que saiu
+    refunds: Money  # a parte dos reembolsos que abateu; gross - refunds = total
+    total: Money  # líquido; é o que os gráficos mostram
     average_per_day: Money
     delta_pct: Percent
     daily_cumulative: list[Money]
@@ -63,7 +65,9 @@ class CategoryItemRead(BaseModel):
     id: str
     name: str
     group_id: str
-    values: PeriodValues
+    values: PeriodValues  # líquido
+    month_gross: Money
+    month_refunds: Money
 
 
 class BankPeriodsRead(PeriodValues):

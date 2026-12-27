@@ -26,6 +26,9 @@ export interface DashboardResponse {
   }
   /** Card A: gasto acumulado dia a dia no mês corrente. */
   month_spending: {
+    /** O que saiu, a parte dos reembolsos que abateu e o líquido (`total` = gross - refunds). */
+    gross: Money
+    refunds: Money
     total: Money
     average_per_day: Money
     delta_pct: Percent // vs. o mesmo ponto do mês anterior
@@ -46,7 +49,14 @@ export interface DashboardResponse {
     /** Cada categoria é o seu próprio grupo, com a cor que tem no resto do app (`tag-N`). */
     groups: { id: string; name: string; color: string | null }[]
     periods: { key: PeriodKey; total: Money; delta_pct: Percent; previous_total: Money }[]
-    items: { id: string; name: string; group_id: string; values: Record<PeriodKey, Money> }[]
+    items: {
+      id: string
+      name: string
+      group_id: string
+      values: Record<PeriodKey, Money> // líquido
+      month_gross: Money
+      month_refunds: Money
+    }[]
     by_bank: ({ bank: Institution } & Record<PeriodKey, Money>)[]
   }
   /** Radar: gasto mês a mês. */
