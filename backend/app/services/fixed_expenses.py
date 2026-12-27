@@ -309,13 +309,23 @@ def update(
     _check_category(session, category_id)
     expense.name, expense.category_id = name, category_id
     month = starts_on.replace(day=1) if starts_on else _default_month(expense, today)
-    _set_version(expense, month, amount, due_day)
+    current = version_for(expense.versions, month)
+    # Só renomear ou trocar a categoria não pode apagar uma mudança já agendada para depois.
+    if current is None or (current.amount, current.due_day) != (amount, due_day):
+        _set_version(expense, month, amount, due_day)
     session.commit()
 
 
 def end(session: Session, expense: FixedExpense, today: date) -> None:
-    """Encerra a partir do mês atual. O passado e os meses já pagos continuam."""
+    """Encerra a partir do mês atual, ou do primeiro depois dele que ainda não foi pago.
+
+    Um mês já pago continua valendo: se o pagamento for desmarcado (ou a importação desfeita),
+    ele volta a ficar em aberto em vez de sumir.
+    """
     month = _default_month(expense, today)
+    paid = {payment.month for payment in expense.payments}
+    while month in paid:
+        month = date(month.year + month.month // 12, month.month % 12 + 1, 1)
     _set_version(expense, month, None, expense.versions[-1].due_day)
     # Nunca chegou a valer e não tem pagamento: não há histórico para guardar.
     if not expense.payments and all(v.amount is None for v in expense.versions):

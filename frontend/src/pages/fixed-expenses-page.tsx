@@ -115,6 +115,7 @@ export function FixedExpensesPage() {
                   // O mês entra na chave para um formulário aberto não passar de um mês a outro.
                   key={`${id}-${shown}`}
                   item={item}
+                  month={shown}
                   closed={list.data.closed}
                   categories={categories.data ?? []}
                   busy={change.isPending}

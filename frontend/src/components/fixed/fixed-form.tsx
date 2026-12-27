@@ -8,6 +8,7 @@ export function FixedForm({
   title,
   categories,
   initial,
+  initialMonth = '',
   busy,
   onSubmit,
   onCancel,
@@ -15,6 +16,8 @@ export function FixedForm({
   title: string
   categories: Category[]
   initial?: FixedOccurrence
+  /** Na edição, o mês que está na tela: os valores preenchidos são os dele. */
+  initialMonth?: string
   busy: boolean
   onSubmit: (data: FixedExpenseInput) => void
   onCancel: () => void
@@ -24,7 +27,7 @@ export function FixedForm({
   const [categoryId, setCategoryId] = useState(initial?.category.id ?? '')
   const [amount, setAmount] = useState(initial?.expected.replace('.', ',') ?? '')
   const [dueDay, setDueDay] = useState(initial ? String(initial.due_day) : '')
-  const [startsOn, setStartsOn] = useState('')
+  const [startsOn, setStartsOn] = useState(initialMonth)
   const [error, setError] = useState('')
 
   function submit(event: FormEvent) {
@@ -109,7 +112,7 @@ export function FixedForm({
       </div>
       <p id={`${id}-hint`} className="text-xs text-muted-foreground">
         Em meses curtos, o vencimento cai no último dia. Sem mês, vale a partir do atual; valor e vencimento dos meses
-        anteriores continuam como estavam.
+        anteriores continuam como estavam. Mudar o valor ou o vencimento substitui as mudanças já marcadas para depois.
       </p>
       {error && (
         <p role="alert" className="text-sm text-negative">

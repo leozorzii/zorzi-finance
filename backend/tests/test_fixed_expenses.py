@@ -208,6 +208,35 @@ def test_ending_keeps_the_past_and_a_month_already_paid(api, session):
     assert month(api, "2027-01")["items"] == []
 
 
+def test_a_paid_month_reopens_even_after_the_expense_ended(api, session):
+    expense = create(api, session)
+    api.put(f"/fixed-expenses/{expense}/months/2026-12/payment", json={})
+    api.delete(f"/fixed-expenses/{expense}")
+
+    api.delete(f"/fixed-expenses/{expense}/months/2026-12/payment")
+
+    assert (only(api)["status"], only(api)["expected"]) == ("overdue", "99.90")
+    assert month(api, "2027-01")["items"] == []
+
+
+def test_renaming_keeps_a_scheduled_change(api, session):
+    expense = create(api, session)
+    body = {
+        "name": "Academia",
+        "category_id": category_id(session, "Saúde"),
+        "amount": "120.00",
+        "due_day": 10,
+        "starts_on": "2027-03-01",
+    }
+    api.put(f"/fixed-expenses/{expense}", json=body)
+
+    renamed = body | {"name": "Outro nome", "amount": "99.90", "starts_on": "2026-12-01"}
+    api.put(f"/fixed-expenses/{expense}", json=renamed)
+
+    assert only(api)["name"] == "Outro nome"
+    assert only(api, "2027-03")["expected"] == "120.00"
+
+
 def test_ending_before_it_ever_applied_deletes_it(api, session):
     expense = create(api, session, starts_on="2027-03-01")
 

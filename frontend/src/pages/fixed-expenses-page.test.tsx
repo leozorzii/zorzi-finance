@@ -155,6 +155,19 @@ describe('FixedExpensesPage', () => {
     })
   })
 
+  it('edita a partir do mês que está na tela', async () => {
+    const calls = mockApi(routes(data([gym], { month: '2027-03' })))
+    const user = userEvent.setup()
+    renderApp(<FixedExpensesPage />)
+    const article = await card('Academia')
+
+    await user.click(within(article).getByRole('button', { name: /^Editar/ }))
+    await user.click(within(article).getByRole('button', { name: 'Salvar gasto fixo' }))
+
+    const put = calls.find((call) => call.method === 'PUT')
+    expect(JSON.parse(String(put?.body))).toMatchObject({ amount: '99.90', starts_on: '2027-03-01' })
+  })
+
   it('não oferece editar nem encerrar num mês que já passou', async () => {
     mockApi(routes(data([gym], { month: '2026-11', closed: true })))
     renderApp(<FixedExpensesPage />)

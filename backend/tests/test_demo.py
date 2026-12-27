@@ -133,8 +133,7 @@ def test_demo_has_goals_with_history_and_loads_them_once(session: Session):
     assert all(goal.current and goal.history for goal in goals)
 
 
-def test_demo_has_fixed_expenses_in_every_state_and_loads_them_once(session: Session):
-    load_demo(session, date(2026, 11, 10))
+def test_demo_has_fixed_expenses_in_every_state(session: Session):
     load_demo(session, TODAY)
 
     october = list_month(session, month=date(2026, 10, 1), today=TODAY).items
@@ -144,9 +143,18 @@ def test_demo_has_fixed_expenses_in_every_state_and_loads_them_once(session: Ses
     assert [i.status for i in october] == ["paid", "paid", "paid"]
     assert october[0].payment.transaction and october[1].payment.transaction
     academia, internet, phone = current
-    assert (internet.status, phone.status) == ("overdue", "expected")
+    assert [i.status for i in current] == ["paid", "overdue", "expected"]
     assert internet.suggestions[0].description.startswith("Provedor Nuvem Fibra")
-    assert academia.status == "overdue" or academia.payment.transaction
+    assert academia.payment.transaction
+
+
+def test_loading_the_demo_again_keeps_three_fixed_expenses(session: Session):
+    load_demo(session, date(2026, 11, 10))
+    load_demo(session, TODAY)
+
+    items = list_month(session, month=date(2026, 12, 1), today=TODAY).items
+
+    assert len(items) == 3
 
 
 def test_loading_later_only_completes_what_was_missing(session: Session):

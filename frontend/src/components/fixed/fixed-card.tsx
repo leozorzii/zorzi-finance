@@ -35,12 +35,14 @@ export interface FixedActions {
 
 export function FixedCard({
   item,
+  month,
   closed,
   categories,
   busy,
   actions,
 }: {
   item: FixedOccurrence
+  month: string
   /** Mês que já passou: a mudança valeria a partir de hoje, então não se edita por aqui. */
   closed: boolean
   categories: Category[]
@@ -118,6 +120,7 @@ export function FixedCard({
           title={`Editar ${item.name}`}
           categories={categories}
           initial={item}
+          initialMonth={month}
           busy={busy}
           onSubmit={(data) => run(actions.save(data))}
           onCancel={close}
