@@ -10,6 +10,10 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 - Investimentos: caixinhas atreladas ao CDI, com aportes e resgates ligados ao extrato e rendimento bruto e líquido
   de IOF e IR, como estimativa. Para isso o app busca a taxa do CDI no Banco Central (#13)
 
+### Corrigido
+
+- Metas: pagamento de fatura posto numa categoria de investimento não conta mais como aporte (#46)
+
 ## [0.1.0] - 2026-12-27
 
 Primeira versão marcada. Reúne o que foi feito desde o início do projeto.
