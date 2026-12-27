@@ -66,7 +66,7 @@ são inventados.
 | 🔎 | **Transações** com filtros por mês (pela data da compra ou de caixa), conta, categoria, texto e "fora dos relatórios", mais nota por lançamento | ✅ pronto |
 | 📊 | **Dashboard** por categoria, dia e mês, por data da compra ou de caixa, com tema por cartão (claro e escuro) | ✅ pronto |
 | 🧮 | **Relatório mensal** de gastos, com download em CSV para planilha | ✅ pronto |
-| 🎯 | **Metas**: limite por categoria (semana ou mês), limite total do mês e meta de aporte, com histórico | ✅ pronto |
+| 🎯 | **Metas**: limite por categoria (semana ou mês), limite total do mês e meta de aporte, com histórico. Dá para importar o plano do ano de uma planilha `.xlsx` | ✅ pronto |
 | 🗓️ | **Parcelas** futuras: o que ainda vai cair em cada fatura, a partir do que foi importado | ✅ pronto |
 | 🧾 | **Gastos fixos** fora da fatura, com vencimento, marcação de pago e lançamento sugerido | ✅ pronto |
 | ↩️ | **Reembolsos** marcados pelo banco abatem o gasto da categoria | ✅ pronto |
@@ -403,6 +403,8 @@ zorzi-finance/
 
 - **Banco Inter não tem importador.** Falta um CSV de exemplo; o cartão "Inter" do dashboard fica sem
   dados. Só há CSV do Nubank (fatura e extrato): nada de PDF, planilha ou Open Finance.
+- **O `.xlsx` do plano anual vira metas, nunca lançamentos**, e só um formato é aceito: a aba `ANUAL` descrita na
+  [spec 0063](docs/specs/0063-importar-plano-anual.md).
 - **Data das parcelas no cartão não confirmada.** Ainda não se sabe, com uma fatura real, se o Nubank
   data a parcela no mês da cobrança ou repete a data da compra. Se repetir, o `effective_date` das
   parcelas 2 em diante (e o dashboard por data de caixa) fica errado. O modo demo assume o mês da

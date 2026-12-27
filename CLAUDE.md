@@ -45,7 +45,7 @@ data/             # banco SQLite e CSVs reais (fora do git)
 
 ## Stack
 
-**Backend:** Python 3.12+, FastAPI, SQLAlchemy 2 (síncrono, estilo Mapped[]), Alembic, pandas, Pydantic v2 para os schemas da API, pytest, ruff. Config via `pydantic-settings` (`backend/.env`).
+**Backend:** Python 3.12+, FastAPI, SQLAlchemy 2 (síncrono, estilo Mapped[]), Alembic, pandas, openpyxl (só para ler o plano anual), Pydantic v2 para os schemas da API, pytest, ruff. Config via `pydantic-settings` (`backend/.env`).
 **Banco:** SQLite em desenvolvimento, Postgres em produção. Nunca use recursos exclusivos do SQLite.
 **Frontend:** Vite, React, TypeScript (strict), Tailwind, shadcn/ui, TanStack Query, Recharts, Vitest, Playwright (ponta a ponta).
 **Gerenciador Python:** uv (se o projeto já usar outro, siga o existente).
@@ -67,6 +67,7 @@ uv run pytest
 uv run ruff check . && uv run ruff format .
 uv run alembic upgrade head
 uv run alembic check                # os modelos e as migrações batem?
+uv run python -m app.plan_check CAMINHO.xlsx   # confere a planilha do plano anual, sem mostrar valores
 # os testes também precisam passar no Postgres: defina TEST_DATABASE_URL (nome do banco com "test") e rode o pytest
 
 # frontend
@@ -207,6 +208,20 @@ Hoje **não há detecção automática** de transferências entre contas (`trans
 - **Realizado** (`services/goals.py`) é calculado na leitura, nunca gravado. Limites usam o gasto líquido do dashboard pela data da compra. Aporte = aplicações menos resgates nas categorias `investment`; estados `pending`/`reached`.
 - Semana de segunda a domingo. Ao escolher um mês passado, a meta semanal mostra a última semana cuja segunda cai nele; no mês atual, a semana de hoje. Histórico: os 6 períodos anteriores.
 - Total do mês e aporte são só mensais.
+- **Encerrada** (`is_ended`) é a meta que não vale hoje **nem vai valer depois**. A última versão vazia não basta: o plano anual já nasce com o fim marcado.
+- Toda gravação numa meta existente passa por `lock_goal` (escreve antes de ler), para não cruzar com o desfazer de um plano. `new_goal` monta sem confirmar; quem chama confirma.
+- Mudar ou encerrar uma meta com versões futuras as apaga; a tela avisa antes.
+
+### Plano anual (`.xlsx`)
+
+Regras completas em `docs/specs/0063-importar-plano-anual.md`.
+
+- `importers/annual_plan.py` (puro, `openpyxl`) lê só a aba `ANUAL`, acha as linhas pelos rótulos e confere subtotais e total **antes** de arredondar. O app **não calcula fórmulas**: sem resultado guardado é erro 422 com a coordenada, nunca zero.
+- `services/plan_imports.py`: `allocate` faz a conta da prévia **e** da gravação. Uma meta mensal por destino, todas na mesma transação; o plano vale só para o ano dele e **nunca altera meta existente**, nem encerrada (409).
+- Toda linha com valor precisa de destino (categoria, `saving` ou `skip`); o que fica de fora aparece na prévia.
+- `plan_imports` guarda a cópia das versões criadas: desfazer apaga só as metas ainda iguais a ela.
+- `uv run python -m app.plan_check CAMINHO` confere a planilha real sem gravar: mostra só `OK` ou a coordenada, **nunca nome nem valor**.
+- Nenhum `.xlsx` entra no git: os testes geram o deles com `tests/plan_workbook.py`.
 
 ## Gastos fixos
 
