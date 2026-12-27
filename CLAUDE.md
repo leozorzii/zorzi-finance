@@ -220,6 +220,7 @@ Regras completas em `docs/specs/0063-importar-plano-anual.md`.
 
 - `importers/annual_plan.py` (puro, `openpyxl`) lê só a aba `ANUAL`, acha as linhas pelos rótulos e confere subtotais e total **antes** de arredondar. O app **não calcula fórmulas**: sem resultado guardado é erro 422 com a coordenada, nunca zero.
 - `services/plan_imports.py`: `allocate` faz a conta da prévia **e** da gravação. Uma meta mensal por destino, todas na mesma transação; o plano vale só para o ano dele e **nunca altera meta existente**, nem encerrada (409).
+- Arquivo malfeito não pode travar o app: corpo limitado antes de o formulário ser lido (`core/body_limit.py`), tetos de texto nos nomes e grupos, e o openpyxl só lê os resultados (quais células são fórmula sai da conferência do XML, sem expandir fórmulas).
 - Toda linha com valor precisa de destino (categoria, `saving` ou `skip`); o que fica de fora aparece na prévia.
 - `plan_import_goals.versions` guarda a cópia das versões criadas: desfazer apaga só as metas ainda iguais a ela.
 - `uv run python -m app.plan_check CAMINHO` confere a planilha real sem gravar: mostra só `OK` ou o erro (com a coordenada, quando houver), **nunca nome nem valor**.

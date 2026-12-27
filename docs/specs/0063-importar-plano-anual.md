@@ -99,7 +99,11 @@ no meio dos grupos.
 | Falha no meio da gravação | Nada é gravado |
 | Desfazer | Apaga as metas criadas. As que foram editadas depois ficam, e a resposta diz quantas |
 | Arquivo acima de 5 MB, ou acima de 50 MB descompactado | 413 |
-| Arquivo que não é `.xlsx`, ou está corrompido (inclusive célula repetida ou escrita dentro de outra linha) | 422 em pt-BR. Um `.xlsm` tem a mesma estrutura e é lido; macros não rodam |
+| Pedido acima de 6 MB (arquivo, escolhas e multipart) | 413 antes de ler o formulário, pelo tamanho declarado ou contando o que chega |
+| Nome ou grupo de despesa com mais de 200 caracteres | 422 com a coordenada. Um texto longo na coluna A fora do bloco é ignorado |
+| Nomes e grupos somando mais de 100.000 caracteres | 422: um texto repetido não pode inflar a prévia |
+| Fórmulas matriciais sobrepostas (o Excel não permite) | 422, como arquivo corrompido |
+| Arquivo que não é `.xlsx`, ou está corrompido (inclusive célula repetida, mesmo sem o endereço `r`, ou escrita dentro de outra linha) | 422 em pt-BR. Um `.xlsm` tem a mesma estrutura e é lido; macros não rodam |
 | `TOTAL DESEMBOLSOS` depois da linha 2000 | 422: o leitor não vai além, para um arquivo malfeito não travar o app |
 | Coluna P mesclada entre várias contas com valor | 422 com a linha: só a primeira célula de uma mesclagem tem o texto |
 
