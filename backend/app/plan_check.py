@@ -6,10 +6,12 @@ Imprime só `OK` ou onde está o problema (`F32`), nunca nomes, valores ou o cam
 para colar a saída numa issue pública. Não abre o banco e não grava nada.
 """
 
+import io
 import sys
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from app.importers.annual_plan import AnnualPlanError, read_annual_plan
+from app.importers.annual_plan import MAX_FILE_BYTES, AnnualPlanError, read_annual_plan
 
 
 def main(arguments: list[str]) -> int:
@@ -17,7 +19,12 @@ def main(arguments: list[str]) -> int:
         print("Use: uv run python -m app.plan_check CAMINHO (entre aspas, se tiver espaços)")
         return 1
     try:
-        read_annual_plan(Path(arguments[0]).read_bytes())
+        # Um byte além do limite basta para o leitor recusar, sem carregar um arquivo enorme.
+        with Path(arguments[0]).open("rb") as file:
+            content = file.read(MAX_FILE_BYTES + 1)
+        # O openpyxl escreve alguns avisos direto na tela, e eles podem citar o conteúdo.
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            read_annual_plan(content)
     except AnnualPlanError as error:
         print(error)
         return 1

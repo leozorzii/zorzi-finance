@@ -17,8 +17,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
+from itertools import chain, product
 
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter, range_boundaries
 
 from app.services.text import normalize_text
 
@@ -39,6 +41,9 @@ _LAST_LABEL = "TOTAL DESEMBOLSOS"
 _LABEL, _MONTHS, _GROUP = 0, slice(1, 13), 15  # colunas A, B a M e P
 # "3.1 MORADIA" é um grupo; "3.1.1 ALUGUEL" é uma conta.
 _SUBTOTAL_LABEL = re.compile(r"\d+\.\d+(?![.\d])")
+
+_BAD_HEADER = "As células B2:M2 deveriam ter os 12 meses de um ano, de janeiro em diante."
+_CORRUPTED = "O arquivo não é uma planilha .xlsx ou está corrompido."
 
 _ZERO = Decimal("0.00")
 _CENT = Decimal("0.01")
@@ -115,9 +120,9 @@ class _Cell:
         amount = Decimal(str(self.value))
         if not amount.is_finite() or abs(amount) >= _LIMIT:
             raise AnnualPlanError(f"O valor da célula {self.coordinate} é alto demais.")
-        if _cents(amount) < 0:
+        if amount < -_TOLERANCE:
             raise AnnualPlanError(f"O valor da célula {self.coordinate} é negativo.")
-        return amount
+        return max(amount, _ZERO)
 
 
 _Row = Sequence[_Cell]
@@ -125,6 +130,8 @@ _Row = Sequence[_Cell]
 
 def read_annual_plan(content: bytes) -> AnnualPlan:
     rows = _load(content)
+    if len(rows) < 2:
+        raise AnnualPlanError(_BAD_HEADER)
     year = _read_year(rows[1])
     if normalize_text(rows[1][_GROUP].text()) != "GRUPO":
         raise AnnualPlanError("A célula P2 deveria ter o título GRUPO.")
@@ -162,8 +169,7 @@ def read_annual_plan(content: bytes) -> AnnualPlan:
 
 
 def _cents(amount: Decimal) -> Decimal:
-    """Centavos, meio para cima. O `+ 0` troca -0.00 por 0.00."""
-    return amount.quantize(_CENT, ROUND_HALF_UP) + 0
+    return amount.quantize(_CENT, ROUND_HALF_UP)
 
 
 def _load(content: bytes) -> list[_Row]:
@@ -179,17 +185,39 @@ def _load(content: bytes) -> list[_Row]:
             raise AnnualPlanTooLargeError("A planilha descompactada passa de 50 MB.")
         formulas = _read_sheet(content, results=False)
         results = _read_sheet(content, results=True)
+        in_array = _array_cells(formulas)
     except AnnualPlanError:
         raise
     except Exception:
-        raise AnnualPlanError("O arquivo não é uma planilha .xlsx ou está corrompido.") from None
-    return [
-        [
-            _Cell(f"{chr(ord('A') + column)}{number}", formula.data_type == "f", _result(result))
-            for column, (formula, result) in enumerate(zip(*pair, strict=True))
-        ]
-        for number, pair in enumerate(zip(formulas, results, strict=True), start=1)
-    ]
+        raise AnnualPlanError(_CORRUPTED) from None
+
+    rows = []
+    for number, pair in enumerate(zip(formulas, results, strict=True), start=1):
+        row = []
+        for column, (formula, result) in enumerate(zip(*pair, strict=True), start=1):
+            # A célula guarda a própria coordenada. O openpyxl a aceita mesmo dentro de outra linha
+            # do XML, e aí o dinheiro mudaria de conta sem mudar total nenhum.
+            if getattr(result, "row", number) != number:
+                raise AnnualPlanError(_CORRUPTED)
+            is_formula = formula.data_type == "f" or (number, column) in in_array
+            row.append(_Cell(f"{get_column_letter(column)}{number}", is_formula, _result(result)))
+        rows.append(row)
+    return rows
+
+
+def _array_cells(formulas: Sequence[tuple]) -> set[tuple[int, int]]:
+    """As células preenchidas por uma fórmula matricial: só a primeira traz a fórmula no arquivo."""
+    cells = set()
+    for cell in chain.from_iterable(formulas):
+        if ref := getattr(cell.value, "ref", None):
+            first_column, first_row, last_column, last_row = range_boundaries(ref)
+            cells.update(
+                product(
+                    range(first_row, min(last_row, MAX_ROWS) + 1),
+                    range(first_column, min(last_column, _GROUP + 1) + 1),
+                )
+            )
+    return cells
 
 
 def _result(cell) -> object:
@@ -217,9 +245,7 @@ def _read_year(header: _Row) -> int:
         months.append((cell.value.year, cell.value.month) if isinstance(cell.value, date) else None)
     year = months[0][0] if months[0] else 0
     if not FIRST_YEAR <= year <= LAST_YEAR or months != [(year, month) for month in range(1, 13)]:
-        raise AnnualPlanError(
-            "As células B2:M2 deveriam ter os 12 meses de um ano, de janeiro em diante."
-        )
+        raise AnnualPlanError(_BAD_HEADER)
     return year
 
 
@@ -228,10 +254,14 @@ def _find_expenses(rows: Sequence[_Row]) -> tuple[int, int]:
 
     def find(label: str, start: int) -> int:
         for index in range(start, len(rows)):
-            # Direto no valor: um rótulo sem resultado fora do bloco não interessa.
             if normalize_text(str(rows[index][_LABEL].value or "")) == label:
                 return index
-        raise AnnualPlanError(f"A coluna A não tem a linha “{label}”.")
+        # O rótulo procurado pode ser uma fórmula que ninguém calculou.
+        for row in rows[start:]:
+            row[_LABEL].check_result()
+        raise AnnualPlanError(
+            f"A coluna A não tem a linha “{label}” (até a linha {MAX_ROWS} da aba {SHEET})."
+        )
 
     first = find(_FIRST_LABEL, 0)
     return first, find(_LAST_LABEL, first + 1)

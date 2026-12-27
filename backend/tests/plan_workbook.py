@@ -12,7 +12,7 @@ Os testes de ponta a ponta usam o mesmo gerador:
 import io
 import sys
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -97,8 +97,17 @@ class PlanSheet:
             self.cells[f"{column}{row}"] = amount
         self.cells[f"P{row}"] = group
 
-    def to_bytes(self, *, calculated: bool = True, title: str = "ANUAL") -> bytes:
-        """`calculated=False` é o arquivo salvo por um programa que não calcula fórmulas."""
+    def to_bytes(
+        self,
+        *,
+        calculated: bool = True,
+        title: str = "ANUAL",
+        patch: Callable[[str], str] = lambda xml: xml,
+    ) -> bytes:
+        """`calculated=False` é o arquivo salvo por um programa que não calcula fórmulas.
+
+        `patch` muda o XML da aba, para imitar o que o openpyxl não sabe escrever.
+        """
         workbook = Workbook()
         sheet = workbook.active
         sheet.title = title
@@ -110,9 +119,9 @@ class PlanSheet:
                 sheet[coordinate].number_format = "mmm-yy"
         buffer = io.BytesIO()
         workbook.save(buffer)
-        return self._with_results(buffer.getvalue()) if calculated else buffer.getvalue()
+        return self._with_results(buffer.getvalue(), patch) if calculated else buffer.getvalue()
 
-    def _with_results(self, content: bytes) -> bytes:
+    def _with_results(self, content: bytes, patch: Callable[[str], str]) -> bytes:
         ElementTree.register_namespace("", _NS)
         output = io.BytesIO()
         with (
@@ -122,7 +131,7 @@ class PlanSheet:
             for name in source.namelist():
                 data = source.read(name)
                 if name == "xl/worksheets/sheet1.xml":
-                    data = self._fill_results(data)
+                    data = patch(self._fill_results(data).decode()).encode()
                 target.writestr(name, data)
         return output.getvalue()
 

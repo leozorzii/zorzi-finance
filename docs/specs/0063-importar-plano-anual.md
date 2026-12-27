@@ -77,7 +77,7 @@ no meio dos grupos.
 
 | Situação | Resultado esperado |
 |---|---|
-| Fórmula sem resultado guardado (arquivo salvo por um programa que não calcula) | 422, pedindo para abrir no Excel ou LibreOffice e salvar. Nunca vira zero |
+| Fórmula sem resultado guardado, mesmo numa parte de fórmula matricial (arquivo salvo por um programa que não calcula) | 422, pedindo para abrir no Excel ou LibreOffice e salvar. Nunca vira zero |
 | Célula de mês com texto (mesmo vazio, vindo de fórmula), data, `VERDADEIRO`, erro (`#REF!`) ou valor negativo | 422 com a coordenada (`F32`), sem mostrar o valor |
 | Linha com valor e sem grupo, fora dos subtotais | 422 com o número da linha |
 | Subtotal diferente da soma das suas linhas | 422 com a coordenada |
@@ -98,7 +98,9 @@ no meio dos grupos.
 | Falha no meio da gravação | Nada é gravado |
 | Desfazer | Apaga as metas criadas. As que foram editadas depois ficam, e a resposta diz quantas |
 | Arquivo acima de 5 MB, ou acima de 50 MB descompactado | 413 |
-| Arquivo que não é `.xlsx`, ou está corrompido | 422 em pt-BR |
+| Arquivo que não é `.xlsx`, ou está corrompido (inclusive célula escrita dentro de outra linha) | 422 em pt-BR. Um `.xlsm` tem a mesma estrutura e é lido; macros não rodam |
+| `TOTAL DESEMBOLSOS` depois da linha 2000 | 422: o leitor não vai além, para um arquivo malfeito não travar o app |
+| Coluna P mesclada entre várias contas | 422 com a linha: só a primeira célula de uma mesclagem tem o texto |
 
 ### Três armadilhas no código atual
 

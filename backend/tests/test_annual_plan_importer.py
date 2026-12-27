@@ -1,6 +1,8 @@
 """Leitura do plano anual: cada centavo da planilha, ou um erro com a coordenada."""
 
 import io
+import re
+import sys
 import zipfile
 from dataclasses import replace
 from datetime import datetime
@@ -57,8 +59,11 @@ def test_lines_keep_row_name_group_and_exact_amounts():
     plan = read_annual_plan(sheet.to_bytes())
 
     lines = {line.name: line for line in plan.lines}
+    # O número da linha é a chave das escolhas: trocar duas contas não mudaria total nenhum.
+    accounts = {account.label for _, group in GROUPS for account in group}
+    assert {line.name: line.row for line in plan.lines} == {x: sheet.rows[x] for x in accounts}
     market = lines["3.2.1 SUPERMERCADO"]
-    assert (market.row, market.group) == (sheet.rows["3.2.1 SUPERMERCADO"], "ALIMENTAÇÃO")
+    assert market.group == "ALIMENTAÇÃO"
     assert market.amounts[:3] == (D("800.00"), D("850.50"), D("900.00"))
     # Fórmula: vale o resultado guardado.
     assert lines["3.4.1 STREAMING"].amounts == (D("30.30"),) * 12
@@ -201,7 +206,7 @@ def test_total_that_does_not_match_names_the_month():
     assert "março" in message and "2531" not in message
 
 
-@pytest.mark.parametrize("difference", [0.002, -0.002, 0.01, 1000])
+@pytest.mark.parametrize("difference", [0.0005, -0.0005, 0.01, 1000])
 def test_the_expenses_row_is_checked_too(difference):
     """`3. DESPESAS…` e `TOTAL DESEMBOLSOS` são dois totais: os dois precisam bater."""
     sheet = plan_sheet()
@@ -209,6 +214,118 @@ def test_the_expenses_row_is_checked_too(difference):
     sheet.cells[f"B{row}"] = Formula("=X", 2430.85 + difference)
 
     assert f"B{row}" in error_of(sheet)
+
+
+def test_float_noise_is_tolerated():
+    sheet = plan_sheet()
+    sheet.cells[f"B{sheet.rows['TOTAL']}"] = Formula("=X", 2430.8500000000004)
+    sheet.cells[f"B{sheet.rows['3.1.3 IPTU']}"] = Formula("=0.3-0.2-0.1", -2.7e-17)
+
+    assert read_annual_plan(sheet.to_bytes()).totals[0] == D("2430.85")
+
+
+def test_a_small_negative_is_still_negative():
+    sheet = plan_sheet()
+    coordinate = f"B{sheet.rows['3.1.3 IPTU']}"
+    sheet.cells[coordinate] = -0.004
+
+    message = error_of(sheet)
+
+    assert coordinate in message and "negativo" in message
+
+
+@pytest.mark.parametrize("group", ["MORADIA", "RESERVA"])  # o primeiro e o último
+def test_every_subtotal_is_checked(group):
+    sheet = plan_sheet()
+    coordinate = f"M{sheet.rows[group]}"
+    sheet.cells[coordinate] = Formula("=X", sheet.cells[coordinate].result + 1)
+
+    assert coordinate in error_of(sheet)
+
+
+def test_array_formula_with_a_missing_result():
+    """`{=...}` em B:C guarda a fórmula só em B; C sem resultado pareceria uma célula vazia."""
+    sheet = plan_sheet()
+    row = sheet.rows["3.1.3 IPTU"]
+    sheet.cells[f"B{row}"] = Formula("={0,40}", 0)
+
+    message = error_of(
+        sheet,
+        patch=lambda xml: xml.replace("<f>{0,40}</f>", f'<f t="array" ref="B{row}:C{row}">x</f>'),
+    )
+
+    assert f"C{row}" in message and "Excel" in message
+
+
+def test_cell_written_inside_another_row_is_refused():
+    """XML corrompido: a célula diz ser de uma linha e está dentro de outra."""
+    sheet = plan_sheet()
+    rent, power = sheet.rows["3.1.1 ALUGUEL"], sheet.rows["3.1.2 ENERGIA"]
+
+    def swap(xml: str) -> str:
+        return (
+            xml.replace(f'r="B{rent}"', 'r="@"')
+            .replace(f'r="B{power}"', f'r="B{rent}"')
+            .replace('r="@"', f'r="B{power}"')
+        )
+
+    assert "corrompido" in error_of(sheet, patch=swap)
+
+
+def test_blank_rows_and_a_wrong_declared_size():
+    """O Excel não escreve linhas vazias no XML, e outros programas declaram o tamanho errado."""
+    sheet = plan_sheet()
+    row = sheet.rows["3.1.3 IPTU"]
+    sheet.cells = {cell: v for cell, v in sheet.cells.items() if cell[1:] != str(row)}
+
+    plan = read_annual_plan(
+        sheet.to_bytes(
+            patch=lambda xml: re.sub(r'<dimension ref="[^"]+"', '<dimension ref="A1"', xml)
+        )
+    )
+
+    assert plan.totals[0] == D("2430.85")
+    assert {line.name: line.row for line in plan.lines}["3.5.1 APORTES"] == sheet.rows[
+        "3.5.1 APORTES"
+    ]
+
+
+def test_shared_formulas():
+    """O Excel grava a fórmula arrastada uma vez só, e as outras células apontam para ela."""
+    sheet = plan_sheet()
+    row = sheet.rows["3.4.1 STREAMING"]
+    text = "<f>20.05+10.25</f>"
+
+    def share(xml: str) -> str:
+        xml = xml.replace(text, f'<f t="shared" ref="B{row}:M{row}" si="0">20.05+10.25</f>', 1)
+        return xml.replace(text, '<f t="shared" si="0" />')
+
+    assert read_annual_plan(sheet.to_bytes(patch=share)).totals[0] == D("2430.85")
+    sheet.cells[f"F{row}"] = replace(sheet.cells[f"F{row}"], result=None)
+    assert f"F{row}" in error_of(sheet, patch=share)
+
+
+@pytest.mark.parametrize("last_row", [0, 1])
+def test_sheet_that_ends_before_the_header(last_row):
+    sheet = plan_sheet()
+    sheet.cells = {cell: v for cell, v in sheet.cells.items() if int(cell[1:]) <= last_row}
+
+    assert "B2:M2" in error_of(sheet)
+
+
+@pytest.mark.parametrize("where", ["TOTAL", "START"])
+def test_landmark_formula_without_result(where):
+    sheet = plan_sheet()
+    row = sheet.rows["TOTAL"] if where == "TOTAL" else sheet.rows["MORADIA"] - 1
+    sheet.cells[f"A{row}"] = Formula('="TOTAL"', None)
+
+    message = error_of(sheet)
+
+    assert f"A{row}" in message and "Excel" in message
+
+
+def test_sheet_too_long():
+    assert "2000" in error_of(plan_sheet(income_rows=1990))
 
 
 def test_empty_text_from_a_formula_does_not_ask_to_save_again():
@@ -234,6 +351,12 @@ def test_amount_too_big_for_the_database(amount):
     groups = [("MORADIA", [Account("3.1.1 A", same(amount)), Account("3.1.2 B", same(1))])]
 
     assert "alto demais" in error_of(plan_sheet(groups))
+
+
+def test_total_that_only_overflows_after_rounding():
+    accounts = [Account("3.1.1 A", same(9_999_999_999.985)), Account("3.1.2 B", same(0.005))]
+
+    assert "alto demais" in error_of(plan_sheet([("MORADIA", accounts)]))
 
 
 @pytest.mark.parametrize("amount", [None, 0, 0.004])
@@ -334,6 +457,28 @@ def test_check_prints_the_coordinate_and_nothing_else(tmp_path, capsys):
 
     assert code == 1 and coordinate in output
     assert not any(secret in output for secret in ("987", "ALUGUEL", "secreto"))
+
+
+def test_check_hides_what_the_library_prints(tmp_path, capsys, monkeypatch):
+    def noisy(_content):
+        print("SEGREDO")
+        print("SEGREDO", file=sys.stderr)
+
+    monkeypatch.setattr(plan_check, "read_annual_plan", noisy)
+
+    assert run_check(tmp_path, capsys, b"x") == (0, "OK")
+
+
+def test_check_does_not_load_a_huge_file(tmp_path, capsys, monkeypatch):
+    sizes = []
+
+    def measure(content):
+        sizes.append(len(content))
+
+    monkeypatch.setattr(plan_check, "read_annual_plan", measure)
+    run_check(tmp_path, capsys, b"0" * (annual_plan.MAX_FILE_BYTES * 2))
+
+    assert sizes == [annual_plan.MAX_FILE_BYTES + 1]
 
 
 def test_check_never_shows_an_unexpected_error(tmp_path, capsys, monkeypatch):
