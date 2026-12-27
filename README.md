@@ -253,6 +253,14 @@ O arquivo `data/seed.json` fica **fora do git** e guarda o que é só seu, como 
 
 ### Testes e qualidade
 
+Tudo de uma vez, em paralelo (PowerShell, na raiz; `-E2E` inclui os testes de ponta a ponta):
+
+```powershell
+.\scripts\check.ps1
+```
+
+Ou por partes:
+
 ```bash
 # backend
 cd backend
