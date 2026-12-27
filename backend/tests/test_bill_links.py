@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Account, Category, Transaction
 from app.seed import seed_defaults
+from app.services import importing
 from app.services.bill_links import PaymentSide, match_candidates, nearest_due_date
 from app.services.importing import confirm_import
 
@@ -220,3 +221,45 @@ def test_undoing_either_side_clears_the_pair(
     session.expire_all()
     assert not any(t.transfer_pair_id for t in session.scalars(select(Transaction)))
     assert client.get("/bill-payments").json()["links"] == []
+
+
+@pytest.mark.parametrize("gone", [0, 1], ids=["sem a fatura", "sem o extrato"])
+def test_link_confirmed_during_an_undo_does_not_hide_the_other_side(
+    client: TestClient, session: Session, accounts, monkeypatch: pytest.MonkeyPatch, gone: int
+) -> None:
+    imports = seed_two_partials(session, accounts)
+    unlink = importing.unlink_pairs_of_import
+
+    def unlink_then_link(undo_session: Session, import_id: uuid.UUID) -> None:
+        unlink(undo_session, import_id)
+        link_first(client)  # a confirmação chega antes de o lote ser apagado
+
+    monkeypatch.setattr(importing, "unlink_pairs_of_import", unlink_then_link)
+    assert client.delete(f"/imports/{imports[gone]}").status_code == 200
+
+    data = client.get("/bill-payments").json()
+
+    assert data["links"] == []
+    if gone == 0:  # sobraram os dois pagamentos da conta
+        assert sorted(p["amount"] for p in data["unmatched"]) == ["100.00", "200.00"]
+    else:  # reimportado o extrato, os dois recebimentos do cartão têm par de novo
+        load(session, accounts[0], statement(("08/01/2026", "100.00"), ("10/01/2026", "200.00")))
+        assert len(client.get("/bill-payments").json()["suggestions"]) == 2
+
+
+def test_orphan_link_is_suggested_and_can_be_linked_again(
+    client: TestClient, session: Session, accounts
+) -> None:
+    seed_two_partials(session, accounts)
+    body = link_first(client)
+    receipt = session.get(Transaction, uuid.UUID(body["receipt_id"]))
+    receipt.transfer_pair_id = None  # sobra só a ponta da conta, com o id do par
+    session.commit()
+
+    suggested = [
+        s["payment"]["transaction_id"] for s in client.get("/bill-payments").json()["suggestions"]
+    ]
+
+    assert body["payment_id"] in suggested
+    assert client.post("/bill-payments/links", json=body).status_code == 201
+    assert len(client.get("/bill-payments").json()["links"]) == 1

@@ -7,6 +7,9 @@ linhas. Nada é ligado sozinho: o app sugere e o usuário confirma.
 A ligação é entre os dois pagamentos, e não entre o pagamento e o total da fatura: por isso um
 pagamento parcial é só mais um par. Ela não muda os relatórios (pagamento de fatura já fica
 sempre de fora).
+
+Um par com uma ponta só (confirmação feita enquanto a importação do outro lado era desfeita) vale
+como não ligado: o lançamento volta a ser sugerido, e a próxima ligação grava por cima.
 """
 
 import uuid
@@ -16,7 +19,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.models import Account, Transaction
@@ -104,6 +107,7 @@ class BillPayments:
     links: list[Link]
     unmatched: list[PaymentSide]  # pagamentos da conta sem a ponta do cartão
     account_names: dict[uuid.UUID, str]
+    orphan_pair_ids: set[uuid.UUID]  # ids que sobraram numa ponta só
 
 
 def _load_sides(session: Session) -> list[tuple[Account, Transaction]]:
@@ -152,11 +156,18 @@ def load_bill_payments(session: Session) -> BillPayments:
     payments: list[PaymentSide] = []
     receipts: list[PaymentSide] = []
     paired: dict[uuid.UUID, dict[str, PaymentSide]] = {}
-    for account, transaction in _load_sides(session):
+    loaded = _load_sides(session)
+    sides_per_pair = Counter(
+        transaction.transfer_pair_id
+        for _, transaction in loaded
+        if transaction.transfer_pair_id is not None
+    )
+    orphans = {pair_id for pair_id, count in sides_per_pair.items() if count == 1}
+    for account, transaction in loaded:
         accounts[account.id] = account
         side = _side(account, transaction)
         kind = "payment" if account.type == "checking" else "receipt"
-        if transaction.transfer_pair_id is not None:
+        if transaction.transfer_pair_id is not None and transaction.transfer_pair_id not in orphans:
             paired.setdefault(transaction.transfer_pair_id, {})[kind] = side
         else:
             (payments if kind == "payment" else receipts).append(side)
@@ -180,14 +191,16 @@ def load_bill_payments(session: Session) -> BillPayments:
         ],
         unmatched=[p for p in payments if p.transaction_id not in suggested],
         account_names={account_id: account.name for account_id, account in accounts.items()},
+        orphan_pair_ids=orphans,
     )
 
 
 def link_payment(session: Session, payment_id: uuid.UUID, receipt_id: uuid.UUID) -> uuid.UUID:
     """Confirma um par. Só aceita o que o app sugeriria agora (inclusive um caso ambíguo)."""
+    current = load_bill_payments(session)
     candidates = {
         (s.match.payment.transaction_id, s.match.receipt.transaction_id)
-        for s in load_bill_payments(session).suggestions
+        for s in current.suggestions
     }
     if (payment_id, receipt_id) not in candidates:
         raise BillLinkError("Este par não está mais disponível. Atualize a página.")
@@ -196,7 +209,14 @@ def link_payment(session: Session, payment_id: uuid.UUID, receipt_id: uuid.UUID)
     # A condição no próprio UPDATE impede que duas confirmações ao mesmo tempo usem a mesma ponta.
     updated = session.execute(
         update(Transaction)
-        .where(Transaction.id.in_([payment_id, receipt_id]), Transaction.transfer_pair_id.is_(None))
+        .where(
+            Transaction.id.in_([payment_id, receipt_id]),
+            # Só os órfãos vistos nesta leitura: um par gravado depois dela não é sobrescrito.
+            or_(
+                Transaction.transfer_pair_id.is_(None),
+                Transaction.transfer_pair_id.in_(current.orphan_pair_ids),
+            ),
+        )
         .values(transfer_pair_id=pair_id)
     ).rowcount
     if updated != 2:
