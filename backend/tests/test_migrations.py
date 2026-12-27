@@ -298,3 +298,46 @@ def test_fixed_expenses_migration_goes_down_and_up_with_data(
     assert "fixed_expenses" not in inspect(empty_db).get_table_names()
     command.upgrade(config, "head")
     assert "fixed_expense_payments" in inspect(empty_db).get_table_names()
+
+
+def test_auth_migration_goes_down_and_up_with_data(empty_db: Engine, config: Config) -> None:
+    command.upgrade(config, "head")
+    user_id = uuid.uuid4().hex
+    with empty_db.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO users (id, name, password_hash, singleton, created_at) "
+                "VALUES (:id, 'dona', 'x', 1, '2026-12-01 10:00:00')"
+            ),
+            {"id": user_id},
+        )
+        c.execute(
+            text(
+                "INSERT INTO sessions (id, user_id, token_hash, created_at, last_used_at) "
+                "VALUES (:id, :user, 'h', '2026-12-01 10:00:00', '2026-12-01 10:00:00')"
+            ),
+            {"id": uuid.uuid4().hex, "user": user_id},
+        )
+        c.execute(
+            text(
+                "INSERT INTO login_attempts (id, ip, attempted_at) "
+                "VALUES (:id, '127.0.0.1', '2026-12-01 10:00:00')"
+            ),
+            {"id": uuid.uuid4().hex},
+        )
+
+    for singleton in (1, 2):  # o banco recusa um segundo usuário, com qualquer valor
+        with pytest.raises(IntegrityError), empty_db.begin() as c:
+            c.execute(
+                text(
+                    "INSERT INTO users (id, name, password_hash, singleton, created_at) "
+                    "VALUES (:id, 'outra', 'x', :singleton, '2026-12-01 10:00:00')"
+                ),
+                {"id": uuid.uuid4().hex, "singleton": singleton},
+            )
+
+    command.downgrade(config, "0010")
+    tables = set(inspect(empty_db).get_table_names())
+    assert not tables & {"users", "sessions", "login_attempts"}
+    command.upgrade(config, "head")
+    assert {"users", "sessions", "login_attempts"} <= set(inspect(empty_db).get_table_names())

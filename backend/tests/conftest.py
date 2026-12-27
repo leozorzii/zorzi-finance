@@ -20,9 +20,16 @@ from sqlalchemy.pool import StaticPool
 import app.models  # noqa: F401  (registra as tabelas em Base.metadata)
 from app.core.database import Base, enable_sqlite_foreign_keys, get_session, make_engine
 from app.main import app
-from app.services import cdi_rates
+from app.services import cdi_rates, passwords
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
+PRODUCTION_SCRYPT_N = passwords.SCRYPT_N  # guardado antes de qualquer teste baratear o custo
+
+
+@pytest.fixture(autouse=True)
+def cheap_scrypt(monkeypatch: pytest.MonkeyPatch) -> None:
+    """O custo real (128 MiB por senha) deixaria a suíte lenta."""
+    monkeypatch.setattr(passwords, "SCRYPT_N", 2**4)
 
 
 @pytest.fixture(autouse=True)

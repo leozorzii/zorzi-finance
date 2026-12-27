@@ -8,8 +8,10 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
 from app.core.database import SessionLocal
+from app.core.no_store import NoStoreMiddleware
 from app.routers import (
     accounts,
+    auth,
     bill_links,
     categories,
     dashboard,
@@ -54,7 +56,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.add_middleware(NoStoreMiddleware, prefix="/auth/")
+
 app.include_router(health.router)
+app.include_router(auth.router)
 app.include_router(accounts.router)
 app.include_router(categories.router)
 app.include_router(transactions.router)

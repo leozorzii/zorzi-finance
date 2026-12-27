@@ -304,6 +304,16 @@ npm run dev
 Crie sua conta em http://localhost:5173/contas, depois envie um CSV em http://localhost:5173/importar e confira a prévia. No desenvolvimento o Vite
 repassa `/api` para o backend, então não há CORS para configurar.
 
+### Usuário e senha
+
+O login está sendo construído ([spec](docs/specs/0015-login.md)): a API já tem `/auth/*`, mas **as outras
+rotas ainda não o exigem**. O usuário é criado no terminal, dentro de `backend/`:
+
+```powershell
+uv run python -m app.auth create-user       # pede o nome e a senha (15 a 128 caracteres)
+uv run python -m app.auth reset-password    # troca a senha e encerra as sessões
+```
+
 ### Com Docker (Postgres)
 
 ```powershell

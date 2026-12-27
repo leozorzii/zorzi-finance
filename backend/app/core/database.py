@@ -25,7 +25,8 @@ def enable_sqlite_foreign_keys(engine: Engine) -> None:
 def make_engine(url: str) -> Engine:
     if url.startswith("sqlite") and url.endswith(DEFAULT_DB_PATH.as_posix()):
         DEFAULT_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    engine = create_engine(url)
+    # Sem os parâmetros nas mensagens de erro: eles iriam para o log (hashes, descrições, valores).
+    engine = create_engine(url, hide_parameters=True)
     if engine.dialect.name == "sqlite":
         enable_sqlite_foreign_keys(engine)
     return engine
