@@ -339,8 +339,8 @@ Os dados ficam no volume `postgres-data`, que sobrevive a `docker compose down` 
 banco separado do SQLite: os dados não passam de um para o outro, e o `data/seed.json` não é lido dentro do
 contêiner.
 
-- `GET /health`: o processo está de pé.
-- `GET /ready`: o banco responde e está na última migração (senão, 503 com o motivo).
+- `GET /health` (pelo Compose, `/api/health`): o processo está de pé.
+- `GET /ready` (`/api/ready`): o banco responde e está na última migração (senão, 503 com o motivo).
 
 ### Dados pessoais (opcional)
 

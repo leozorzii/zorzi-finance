@@ -78,7 +78,7 @@ export function PasswordPage() {
           </p>
         )}
         <button type="submit" className={primaryButtonClass} disabled={pending}>
-          Trocar senha
+          {pending ? 'Trocando…' : 'Trocar senha'}
         </button>
       </form>
     </div>

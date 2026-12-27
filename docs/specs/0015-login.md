@@ -73,13 +73,13 @@ Dev, demo, e2e e Compose definem `APP_ORIGINS`. O smoke test do CI passa a esper
 
 ## Critérios de aceite
 
-- [ ] Dada qualquer rota não pública, sem cookie, a resposta é 401 (teste que percorre `app.openapi()["paths"]`, com quantidade mínima, mais um upload malformado)
-- [ ] Logout, troca de senha e expiração invalidam o cookie antigo
-- [ ] A sexta tentativa errada em 15 min recebe 429, também quando são simultâneas
-- [ ] Pedido que grava com `Origin` de fora é recusado
+- [x] Dada qualquer rota não pública, sem cookie, a resposta é 401 (teste que percorre `app.openapi()["paths"]`, com quantidade mínima, mais um upload malformado)
+- [x] Logout, troca de senha e expiração invalidam o cookie antigo
+- [x] A sexta tentativa errada em 15 min recebe 429, também quando são simultâneas
+- [x] Pedido que grava com `Origin` de fora é recusado
 - [ ] Backup seguido de restauração devolve os mesmos lançamentos, em SQLite e Postgres
-- [ ] A demo e o e2e funcionam com o login ligado
-- [ ] Um 401 em qualquer tela limpa os dados em cache e mostra o login
+- [x] A demo e o e2e funcionam com o login ligado
+- [x] Um 401 em qualquer tela limpa os dados em cache e mostra o login
 
 ## Entrega
 
