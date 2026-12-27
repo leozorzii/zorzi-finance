@@ -32,7 +32,8 @@ num domínio próprio. Os dados financeiros ficam no seu banco local (SQLite) e 
 | 📊 | **Dashboard** por categoria, dia e mês, por data da compra ou de caixa, com tema por cartão (claro e escuro) | ✅ pronto |
 | 🧮 | **Relatório mensal** de gastos, com download em CSV para planilha | ✅ pronto |
 | 🎯 | **Metas**: limites por categoria e metas de poupança | ⏳ planejado |
-| 🧾 | **Gastos fixos** e **parcelas** futuras nas próximas faturas | ⏳ planejado |
+| 🗓️ | **Parcelas** futuras: o que ainda vai cair em cada fatura, a partir do que foi importado | ✅ pronto |
+| 🧾 | **Gastos fixos** fora da fatura | ⏳ planejado |
 | 🏦 | Importar **Banco Inter** (conta e cartão) | ⏳ aguarda CSV de exemplo |
 | 📈 | **Investimentos**: Caixinhas do Nubank atreladas ao CDI, rendimento bruto e líquido de IR | ⏳ planejado |
 | 🔗 | **Open Finance** via Pluggy (Meu Pluggy) | 📝 [planejado](docs/OPEN_FINANCE.md) |
@@ -191,13 +192,13 @@ zorzi-finance/
 │   │   ├── models/        # Account, Transaction, Category, Rule, ImportLog, RuleRun
 │   │   ├── schemas/       # Pydantic: entrada e saída da API
 │   │   ├── importers/     # um parser por formato de CSV (+ detecção)
-│   │   ├── services/      # categorização, ciclo do cartão, importação, dashboard, regras
+│   │   ├── services/      # categorização, ciclo do cartão, importação, dashboard, parcelas, regras
 │   │   ├── routers/       # endpoints FastAPI
 │   │   └── seed.py        # categorias e regras iniciais
 │   ├── alembic/           # migrações
 │   └── tests/fixtures/    # CSVs de exemplo anonimizados
 ├── frontend/src/
-│   ├── pages/             # Dashboard, Transações, Importar, Regras, Contas
+│   ├── pages/             # Dashboard, Transações, Parcelas, Importar, Regras, Contas
 │   ├── components/        # inclusive components/ui
 │   ├── lib/               # cliente da API, formatação
 │   └── theme/             # tema por cartão e testes de contraste

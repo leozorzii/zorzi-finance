@@ -8,6 +8,7 @@ export const queryKeys = {
   accounts: ['accounts'] as const,
   categories: ['categories'] as const,
   imports: ['imports'] as const,
+  installments: ['installments'] as const,
   rules: ['rules'] as const,
   ruleRuns: ['rule-runs'] as const,
   ruleRunPreview: ['rule-runs', 'preview'] as const,
@@ -26,6 +27,7 @@ export function invalidateTransactionData(client: QueryClient): void {
     queryKeys.transactionsAll,
     queryKeys.dashboardAll,
     queryKeys.imports,
+    queryKeys.installments,
     queryKeys.accounts, // quantidade de lançamentos por conta
     queryKeys.ruleRuns,
   ]) {

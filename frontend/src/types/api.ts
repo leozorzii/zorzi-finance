@@ -180,3 +180,32 @@ export interface RuleRun {
   created_at: string
   changed: number
 }
+
+/* ---------- Parcelas futuras (GET /installments) ---------- */
+
+export interface UpcomingInstallment {
+  account_id: string
+  account_name: string
+  description: string
+  category_name: string | null
+  category_color: string | null
+  installment_number: number
+  total_installments: number
+  amount: string
+  due_date: string
+  /** As datas importadas não deixam certo em que fatura cai. */
+  ambiguous: boolean
+}
+
+export interface UpcomingMonth {
+  /** "AAAA-MM" do vencimento */
+  month: string
+  total: string
+  items: UpcomingInstallment[]
+}
+
+export interface Installments {
+  total: string
+  past_due_count: number
+  months: UpcomingMonth[]
+}

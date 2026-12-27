@@ -14,6 +14,7 @@ from app.routers import (
     dashboard,
     health,
     imports,
+    installments,
     reports,
     rule_runs,
     rules,
@@ -50,6 +51,7 @@ app.include_router(accounts.router)
 app.include_router(categories.router)
 app.include_router(transactions.router)
 app.include_router(imports.router)
+app.include_router(installments.router)
 app.include_router(dashboard.router)
 app.include_router(reports.router)
 app.include_router(rules.router)

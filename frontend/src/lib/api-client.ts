@@ -8,6 +8,7 @@ import type {
   ImportConfirm,
   ImportLog,
   ImportPreview,
+  Installments,
   Rule,
   RuleChangeChoice,
   RuleCondition,
@@ -25,6 +26,8 @@ export const fetchAccounts = () => request<Account[]>('/accounts')
 export const fetchCategories = () => request<Category[]>('/categories')
 
 export const fetchImports = () => request<ImportLog[]>('/imports')
+
+export const fetchInstallments = () => request<Installments>('/installments')
 
 function importForm(accountId: string, file: File, overrides?: Record<string, string>) {
   const form = new FormData()
