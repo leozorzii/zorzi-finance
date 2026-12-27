@@ -232,7 +232,7 @@ Hoje **não há detecção** de transferências entre contas (`transfer_pair_id`
 ## Testes
 
 - `pytest` com banco **SQLite em memória** criado por fixture no `conftest.py`; cada teste começa com banco limpo.
-- **Ponta a ponta** (`frontend/e2e/`, Playwright com Chromium): API real na porta 8012 e front na 5182 com SQLite temporário e `SEED_FILE` inexistente (`data/` não é usado), um worker, sem repetição, meses fixos (não depende de hoje). Job próprio no CI.
+- **Ponta a ponta** (`frontend/e2e/`, Playwright com Chromium): API real na porta 8012 e front na 5182 com SQLite temporário e `SEED_FILE` inexistente (`data/` não é usado), um worker, sem repetição, meses fixos (não depende de hoje). Job próprio no CI. O banco é um só para todos os arquivos: cada jornada apaga o que criou.
 - A mesma suíte roda no Postgres com `TEST_DATABASE_URL`; o CI roda nos dois bancos, e o front no Node 22 e 24 (o ICU muda a formatação de números).
 - Prefira lógica em funções puras (parsers, motor de regras, ciclo do cartão, CDI e IR) e teste-as sem banco.
 - Fixtures de CSV em `tests/fixtures/`, sempre anonimizadas.
@@ -298,9 +298,24 @@ O projeto open source **Securo** (AGPL-3.0) está em `C:\refs\securo-main`, fora
 - Quando tomar uma decisão de arquitetura nova, atualize este arquivo.
 - Em dúvida sobre formato de banco, regra financeira ou layout: pergunte em vez de supor.
 
+## Git, PRs e versões
+
+O fluxo completo está no `CONTRIBUTING.md`. O que mais importa:
+
+- **Nada direto na `main`:** branch `tipo/descricao-curta` → PR com o modelo preenchido → `CI Success` verde → merge commit. Sem force push.
+- **Spec antes do código** (`docs/specs/`) quando a mudança mexe em banco, regra de dinheiro, API ou formato de arquivo.
+- **Título do PR** em Conventional Commits: ele vira a mensagem do merge.
+- **Sem atribuição a ferramentas de IA** em descrição de PR ou mensagem de commit (nada de "Generated with" nem `Co-Authored-By` de assistente).
+- **`CHANGELOG.md`**, seção `[Não lançado]`: uma linha quando quem usa o app percebe a mudança. Publicar versão: `docs/RELEASE.md`.
+- **Defeito fora do escopo** achado no caminho vira issue, não entra no PR atual.
+- **Antes de abrir o PR:** `.\scripts\check.ps1` (com `-E2E` se mexeu em importação, regras, painel ou navegação).
+- **CI:** job novo no `ci.yml` entra no `needs` do `ci-success`, e toda action é fixada por SHA (`scripts/tests/test_workflows.py` confere).
+
 ## Documentação do projeto
 
 Este arquivo guarda só regras e especificações. O resto fica em `docs/`:
 
 - `docs/ROADMAP.md`: fases, tarefas e o que já foi feito. Consulte antes de começar uma tarefa e marque o que concluir.
 - `docs/REFERENCIAS.md`: ideias inspiradas no Securo e onde foram aplicadas.
+- `docs/specs/`: specs das mudanças maiores e o modelo.
+- `docs/RELEASE.md`: como publicar uma versão.
