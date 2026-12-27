@@ -9,6 +9,7 @@ from datetime import datetime
 from decimal import Decimal
 
 import pytest
+from openpyxl.formula.translate import Translator
 
 from app import plan_check
 from app.importers import annual_plan
@@ -290,6 +291,94 @@ def test_cell_written_twice_is_refused(zero):
     assert "corrompido" in error_of(sheet, patch=duplicate)
 
 
+@pytest.mark.parametrize("position", ["before", "after"])
+def test_cell_without_address_on_top_of_another_is_refused(position):
+    """Sem `r`, o openpyxl conta a coluna a partir da célula anterior, e a última vence."""
+    sheet = plan_sheet()
+    rent, power = sheet.rows["3.1.1 ALUGUEL"], sheet.rows["3.1.2 ENERGIA"]
+
+    def duplicate(xml: str) -> str:
+        row = re.search(rf'<row r="{rent}".*?</row>', xml)[0]
+        label = re.search(rf'<c r="A{rent}".*?</c>', row)[0]
+        value = re.search(rf'<c r="B{rent}".*?</c>', row)[0]
+        hidden = re.search(rf'<c r="B{power}".*?</c>', xml)[0].replace(f' r="B{power}"', "")
+        if position == "before":  # a escondida cai em B, e a B de verdade vem depois
+            changed = row.replace(label, label + hidden)
+        else:  # B, depois A, e a escondida volta a cair em B
+            changed = row.replace(value, "").replace(label, value + label + hidden)
+        return xml.replace(row, changed)
+
+    assert "corrompido" in error_of(sheet, patch=duplicate)
+
+
+def test_cells_without_address_in_sequence_are_still_read():
+    """O `r` é opcional: sem ele, a célula é a vizinha da anterior."""
+    sheet = plan_sheet()
+    removed = 0
+
+    def strip_row(found: re.Match) -> str:
+        previous = 0
+
+        def strip(cell: re.Match) -> str:
+            nonlocal previous, removed
+            column = ord(cell[1]) - ord("A") + 1
+            follows, previous = column == previous + 1, column
+            removed += follows
+            return "<c" if follows else cell[0]
+
+        return re.sub(r'<c r="([A-Z])[0-9]+"', strip, found[0])
+
+    content = sheet.to_bytes(patch=lambda xml: re.sub(r"<row .*?</row>", strip_row, xml))
+
+    assert read_annual_plan(content) == read_annual_plan(sheet.to_bytes())
+    assert removed > 100
+
+
+@pytest.mark.parametrize(("column", "label"), [("A", "3.1.9 "), ("P", "")])
+def test_name_and_group_have_a_maximum_length(column, label):
+    limit = 200
+    long = (label + "S" * limit)[:limit]
+
+    def sheet_with(text: str) -> PlanSheet:
+        sheet = plan_sheet()
+        sheet.cells[f"{column}{sheet.rows['3.1.3 IPTU']}"] = text
+        return sheet
+
+    read_annual_plan(sheet_with(long).to_bytes())
+
+    sheet = sheet_with(long + " ")  # o tamanho conta antes de aparar os espaços
+    message = error_of(sheet)
+    assert f"{column}{sheet.rows['3.1.3 IPTU']}" in message and "SSS" not in message
+
+
+def test_a_long_note_outside_the_expenses_is_ignored():
+    sheet = plan_sheet()
+    sheet.cells["A1"] = "nota " * 1000
+
+    assert read_annual_plan(sheet.to_bytes()).totals[0] == D("2430.85")
+
+
+def test_total_text_of_the_lines_has_a_maximum():
+    """Um texto compartilhado repetido em milhares de linhas não pode inflar a resposta."""
+    accounts = [Account(f"3.1.{n} {'S' * 190}", same(1)) for n in range(600)]
+
+    assert "texto demais" in error_of(plan_sheet([("MORADIA", accounts)]))
+
+
+def test_overlapping_array_formulas_are_refused():
+    """O Excel não permite, e somar o mesmo intervalo milhares de vezes travaria o app."""
+    sheet = plan_sheet()
+    row = sheet.rows["3.4.1 STREAMING"]
+    text = "<f>20.05+10.25</f>"
+
+    def overlap(xml: str) -> str:
+        for ref in (f"B{row}:C{row}", f"C{row}:D{row}"):
+            xml = xml.replace(text, f'<f t="array" ref="{ref}">20.05+10.25</f>', 1)
+        return xml
+
+    assert "corrompido" in error_of(sheet, patch=overlap)
+
+
 def test_nothing_after_the_last_row_matters(monkeypatch):
     sheet = plan_sheet()
     monkeypatch.setattr(annual_plan, "MAX_ROWS", sheet.rows["TOTAL"])
@@ -327,6 +416,24 @@ def test_blank_rows_and_a_wrong_declared_size():
     assert {line.name: line.row for line in plan.lines}["3.5.1 APORTES"] == sheet.rows[
         "3.5.1 APORTES"
     ]
+
+
+def test_shared_formulas_are_never_expanded(monkeypatch):
+    """Traduzir uma fórmula longa para cada célula que a repete custaria horas de CPU."""
+
+    def refuse(*_args):
+        raise AssertionError("a fórmula foi traduzida")
+
+    monkeypatch.setattr(Translator, "translate_formula", refuse)
+    sheet = plan_sheet()
+    row = sheet.rows["3.4.1 STREAMING"]
+    text = "<f>20.05+10.25</f>"
+
+    def share(xml: str) -> str:
+        xml = xml.replace(text, f'<f t="shared" ref="B{row}:M{row}" si="0">20.05+10.25</f>', 1)
+        return xml.replace(text, '<f t="shared" si="0" />')
+
+    assert read_annual_plan(sheet.to_bytes(patch=share)).totals[0] == D("2430.85")
 
 
 def test_shared_formulas():

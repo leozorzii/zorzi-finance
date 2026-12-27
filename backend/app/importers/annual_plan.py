@@ -17,11 +17,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
-from itertools import chain, product
+from itertools import product
 
 from openpyxl import load_workbook
 from openpyxl.utils import coordinate_to_tuple, get_column_letter, range_boundaries
 from openpyxl.worksheet._read_only import ReadOnlyWorksheet
+from openpyxl.worksheet._reader import FORMULA_TAG, ROW_TAG
 from openpyxl.xml.functions import iterparse
 
 from app.services.text import normalize_text
@@ -30,6 +31,10 @@ MAX_FILE_BYTES = 5 * 1024 * 1024
 # Um .xlsx é um zip: poucos KB podem virar gigabytes na memória.
 MAX_UNZIPPED_BYTES = 50 * 1024 * 1024
 MAX_ROWS = 2000
+# Um texto compartilhado é guardado uma vez no arquivo, mas pode aparecer em todas as linhas: sem
+# estes tetos, a prévia de poucos KB devolveria gigabytes.
+MAX_TEXT = 200  # nome da conta e do grupo
+MAX_TOTAL_TEXT = 100_000  # soma dos nomes e grupos de todas as linhas
 # A tela Metas consulta até 2099, e o fim do plano fica em janeiro do ano seguinte.
 FIRST_YEAR, LAST_YEAR = 2000, 2098
 
@@ -109,8 +114,15 @@ class _Cell:
                 "Abra a planilha no Excel ou LibreOffice, salve e envie de novo."
             )
 
+    @property
+    def too_long(self) -> bool:
+        return isinstance(self.value, str) and len(self.value) > MAX_TEXT
+
     def text(self) -> str:
         self.check_result()
+        # Antes de qualquer cópia ou normalização do texto.
+        if self.too_long:
+            raise AnnualPlanError(f"O texto da célula {self.coordinate} é longo demais.")
         return "" if self.value is None else str(self.value).strip()
 
     def amount(self) -> Decimal:
@@ -145,6 +157,7 @@ def read_annual_plan(content: bytes) -> AnnualPlan:
     month_sums = [_ZERO] * 12
     subtotal: _Row | None = None  # o grupo que está sendo somado
     group_sums = [_ZERO] * 12
+    text_size = 0
     for number, row in enumerate(rows[first + 1 : last], start=first + 2):
         group = row[_GROUP].text()
         if not group and _SUBTOTAL_LABEL.match(row[_LABEL].text()):
@@ -158,7 +171,11 @@ def read_annual_plan(content: bytes) -> AnnualPlan:
             continue
         group_sums = [a + b for a, b in zip(group_sums, amounts, strict=True)]
         month_sums = [a + b for a, b in zip(month_sums, amounts, strict=True)]
-        lines.append(PlanLine(number, row[_LABEL].text(), group, tuple(map(_cents, amounts))))
+        name = row[_LABEL].text()
+        text_size += len(name) + len(group)
+        if text_size > MAX_TOTAL_TEXT:
+            raise AnnualPlanError("Os nomes e grupos das despesas têm texto demais.")
+        lines.append(PlanLine(number, name, group, tuple(map(_cents, amounts))))
     _check_sums(subtotal, group_sums)
     _check_sums(rows[first], month_sums)
     _check_sums(rows[last], month_sums)
@@ -187,37 +204,20 @@ def _load(content: bytes) -> list[_Row]:
             unzipped = sum(item.file_size for item in archive.infolist())
         if unzipped > MAX_UNZIPPED_BYTES:
             raise AnnualPlanTooLargeError("A planilha descompactada passa de 50 MB.")
-        formulas = _read_sheet(content, results=False)
-        results = _read_sheet(content, results=True)
-        in_array = _array_cells(formulas)
+        results, formulas = _read_sheet(content)
     except AnnualPlanError:
         raise
     except Exception:
         raise AnnualPlanError(_CORRUPTED) from None
 
     rows = []
-    for number, pair in enumerate(zip(formulas, results, strict=True), start=1):
+    for number, result_row in enumerate(results, start=1):
         row = []
-        for column, (formula, result) in enumerate(zip(*pair, strict=True), start=1):
-            is_formula = formula.data_type == "f" or (number, column) in in_array
-            row.append(_Cell(f"{get_column_letter(column)}{number}", is_formula, _result(result)))
+        for column, result in enumerate(result_row, start=1):
+            coordinate = f"{get_column_letter(column)}{number}"
+            row.append(_Cell(coordinate, (number, column) in formulas, _result(result)))
         rows.append(row)
     return rows
-
-
-def _array_cells(formulas: Sequence[tuple]) -> set[tuple[int, int]]:
-    """As células preenchidas por uma fórmula matricial: só a primeira traz a fórmula no arquivo."""
-    cells = set()
-    for cell in chain.from_iterable(formulas):
-        if ref := getattr(cell.value, "ref", None):
-            first_column, first_row, last_column, last_row = range_boundaries(ref)
-            cells.update(
-                product(
-                    range(first_row, min(last_row, MAX_ROWS) + 1),
-                    range(first_column, min(last_column, _GROUP + 1) + 1),
-                )
-            )
-    return cells
 
 
 def _result(cell) -> object:
@@ -225,41 +225,83 @@ def _result(cell) -> object:
     return "" if cell.value is None and cell.data_type == "str" else cell.value
 
 
-def _read_sheet(content: bytes, *, results: bool) -> list[tuple]:
+def _read_sheet(content: bytes) -> tuple[list[tuple], set[tuple[int, int]]]:
+    """Os resultados guardados e quais células vêm de uma fórmula."""
     # `read_only` lê em fluxo, só a aba pedida, sem montar a planilha inteira na memória.
-    workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=results)
+    # `data_only` entrega o resultado sem interpretar a fórmula: traduzir uma fórmula compartilhada
+    # longa para cada célula que a repete custaria horas num arquivo malfeito.
+    workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
     try:
         if SHEET not in workbook.sheetnames:
             raise AnnualPlanError(f"A planilha não tem a aba {SHEET}.")
+        sheet = workbook[SHEET]
         # A aba pode declarar um tamanho errado; sem isto, o openpyxl confiaria nele.
-        workbook[SHEET].reset_dimensions()
-        if results:
-            _check_coordinates(workbook[SHEET])
-        return list(workbook[SHEET].iter_rows(min_row=1, max_row=MAX_ROWS, max_col=_GROUP + 1))
+        sheet.reset_dimensions()
+        formulas = _scan_sheet(sheet)
+        return list(sheet.iter_rows(min_row=1, max_row=MAX_ROWS, max_col=_GROUP + 1)), formulas
     finally:
         workbook.close()
 
 
-def _check_coordinates(sheet: ReadOnlyWorksheet) -> None:
-    """Cada linha uma vez, em ordem, e cada célula uma vez, dentro da linha dela.
+def _scan_sheet(sheet: ReadOnlyWorksheet) -> set[tuple[int, int]]:
+    """Confere o XML da aba e devolve as células com fórmula.
 
-    Num XML corrompido, o openpyxl aceita uma célula repetida (fica a última) ou escrita dentro de
-    outra linha: o dinheiro mudaria de conta sem mudar total nenhum.
+    Cada linha aparece uma vez, em ordem, e cada célula uma vez, dentro da linha dela. Num XML
+    corrompido, o openpyxl aceita uma célula repetida (fica a última) ou escrita dentro de outra
+    linha: o dinheiro mudaria de conta sem mudar total nenhum.
+
+    O endereço (`r`) é opcional: sem ele, o openpyxl põe a célula ao lado da anterior. A contagem
+    aqui precisa ser a mesma que a dele.
     """
+    formulas: set[tuple[int, int]] = set()
+    in_array: set[tuple[int, int]] = set()
     previous = 0
     with sheet._get_source() as source:
         for _, element in iterparse(source):
-            if not element.tag.endswith("}row"):
+            if element.tag != ROW_TAG:
                 continue
             number = int(element.get("r", previous + 1))
             if number > MAX_ROWS:
                 break
-            cells = [coordinate_to_tuple(cell.get("r")) for cell in element if cell.get("r")]
-            in_place = all(row == number for row, _ in cells)
-            if number <= previous or len(set(cells)) != len(cells) or not in_place:
+            cells = set()
+            column = 0
+            for cell in element:  # o openpyxl trata como célula tudo o que está na linha
+                if address := cell.get("r"):
+                    row, column = coordinate_to_tuple(address)
+                else:
+                    row, column = number, column + 1
+                if row != number or (row, column) in cells:
+                    raise AnnualPlanError(_CORRUPTED)
+                cells.add((row, column))
+                formula = cell.find(FORMULA_TAG)
+                if formula is None or column > _GROUP + 1:
+                    continue
+                formulas.add((row, column))
+                # Matriz e tabela de dados preenchem um intervalo, mas só a primeira célula dele
+                # traz a fórmula no arquivo.
+                if formula.get("t") in ("array", "dataTable") and formula.get("ref"):
+                    _cover(in_array, formula.get("ref"))
+            if number <= previous:
                 raise AnnualPlanError(_CORRUPTED)
             previous = number
             element.clear()  # já conferida: não acumula a aba inteira na memória
+    return formulas | in_array
+
+
+def _cover(cells: set[tuple[int, int]], ref: str) -> None:
+    """Junta a `cells` as células do intervalo que o app lê.
+
+    O Excel não permite matrizes sobrepostas. Recusar na primeira célula repetida também limita o
+    trabalho ao tamanho da aba, por mais fórmulas que o arquivo tenha.
+    """
+    first_column, first_row, last_column, last_row = range_boundaries(ref)
+    for cell in product(
+        range(first_row, min(last_row, MAX_ROWS) + 1),
+        range(first_column, min(last_column, _GROUP + 1) + 1),
+    ):
+        if cell in cells:
+            raise AnnualPlanError(_CORRUPTED)
+        cells.add(cell)
 
 
 def _read_year(header: _Row) -> int:
@@ -278,7 +320,9 @@ def _find_expenses(rows: Sequence[_Row]) -> tuple[int, int]:
 
     def find(label: str, start: int) -> int:
         for index in range(start, len(rows)):
-            if normalize_text(str(rows[index][_LABEL].value or "")) == label:
+            cell = rows[index][_LABEL]
+            # Um texto enorme não é o rótulo (pode ser uma nota), e normalizá-lo custaria caro.
+            if not cell.too_long and normalize_text(str(cell.value or "")) == label:
                 return index
         # O rótulo procurado pode ser uma fórmula que ninguém calculou.
         for row in rows[start:]:
