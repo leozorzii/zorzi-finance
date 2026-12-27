@@ -1,4 +1,4 @@
-import { CalendarClock, ChartPie, Ellipsis, FileUp, ListChecks, ReceiptText, Repeat, Target, WalletCards } from 'lucide-react'
+import { CalendarClock, ChartPie, Ellipsis, FileUp, ListChecks, PiggyBank, ReceiptText, Repeat, Target, WalletCards } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router'
@@ -20,6 +20,7 @@ const MAIN: NavItem[] = [
 
 const MORE: NavItem[] = [
   { to: '/gastos-fixos', label: 'Gastos fixos', short: 'Fixos', icon: Repeat },
+  { to: '/investimentos', label: 'Investimentos', short: 'Investir', icon: PiggyBank },
   { to: '/parcelas', label: 'Parcelas', short: 'Parcelas', icon: CalendarClock },
   { to: '/regras', label: 'Regras', short: 'Regras', icon: ListChecks },
   { to: '/contas', label: 'Contas', short: 'Contas', icon: WalletCards },

@@ -59,6 +59,8 @@ def _point_app_to(path: Path) -> None:
     os.environ["DATABASE_URL"] = f"sqlite:///{path.as_posix()}"
     # Um arquivo que não existe: os nomes pessoais de data/seed.json não entram na demo.
     os.environ["SEED_FILE"] = str(path.with_name("demo-sem-seed-pessoal.json"))
+    # As taxas da demo são inventadas e já vêm no banco: nada de consultar o Banco Central.
+    os.environ["CDI_FETCH_ENABLED"] = "false"
 
 
 def main(argv: list[str] | None = None) -> int:
