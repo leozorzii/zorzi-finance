@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from alembic.config import Config
 from sqlalchemy import Engine, inspect, make_url, text
+from sqlalchemy.exc import IntegrityError
 
 from alembic import command
 from app.core.config import settings
@@ -125,3 +126,65 @@ def test_downgrade_goes_all_the_way_back_with_data(empty_db: Engine, config: Con
 
     command.downgrade(config, "base")
     assert set(inspect(empty_db).get_table_names()) <= {"alembic_version"}
+
+
+def assert_constraints_and_indexes_survived(engine: Engine) -> None:
+    """Mudar o tipo de uma coluna no SQLite recria a tabela: nada pode se perder no caminho."""
+    inspector = inspect(engine)
+    checks = {c["name"] for c in inspector.get_check_constraints("transactions")}
+    indexes = {i["name"] for i in inspector.get_indexes("transactions")}
+    uniques = {u["name"] for u in inspector.get_unique_constraints("transactions")}
+    assert checks >= {"ck_transactions_type", "ck_transactions_source", "ck_transactions_sign"}
+    assert indexes >= {
+        "ix_transactions_account_date",
+        "ix_transactions_date_created",
+        "ix_transactions_import_id",
+        "ix_transactions_effective_date",
+        "ix_transactions_transfer_pair_id",
+    }
+    assert "uq_transactions_account_dedup" in uniques
+    assert len(inspector.get_foreign_keys("transactions")) == 3
+    with pytest.raises(IntegrityError), engine.begin() as c:
+        c.execute(text("UPDATE transactions SET amount = 10"))  # saída com valor positivo
+
+
+def column_lengths(engine: Engine) -> dict[str, int | None]:
+    columns = inspect(engine).get_columns("transactions")
+    return {
+        c["name"]: getattr(c["type"], "length", None)
+        for c in columns
+        if c["name"] in ("description", "bank_type", "external_id")
+    }
+
+
+def test_bank_text_columns_are_widened_and_narrowed_back(empty_db: Engine, config: Config) -> None:
+    command.upgrade(config, "0003")
+    insert_old_data(empty_db)
+
+    command.upgrade(config, "head")
+
+    assert column_lengths(empty_db) == {"description": None, "bank_type": None, "external_id": None}
+    assert_constraints_and_indexes_survived(empty_db)
+
+    command.downgrade(config, "0006")
+
+    assert column_lengths(empty_db) == {"description": 500, "bank_type": 100, "external_id": 100}
+    assert_constraints_and_indexes_survived(empty_db)
+    with empty_db.connect() as c:
+        assert c.scalar(text("SELECT description FROM transactions")) == "Farmácia  São João"
+
+
+def test_downgrade_refuses_to_cut_long_bank_texts(empty_db: Engine, config: Config) -> None:
+    command.upgrade(config, "0003")
+    insert_old_data(empty_db)
+    command.upgrade(config, "head")
+    long_text = "x" * 501
+    with empty_db.begin() as c:
+        c.execute(text("UPDATE transactions SET description = :text"), {"text": long_text})
+
+    with pytest.raises(RuntimeError, match="description"):
+        command.downgrade(config, "0006")
+
+    with empty_db.connect() as c:
+        assert c.scalar(text("SELECT description FROM transactions")) == long_text
+        assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0007"

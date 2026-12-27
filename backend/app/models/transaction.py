@@ -47,7 +47,8 @@ class Transaction(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id"))
     category_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("categories.id"), default=None)
-    description: Mapped[str] = mapped_column(String(500))
+    # Texto do banco é guardado inteiro (`Text`, sem limite): truncar alteraria o dado original.
+    description: Mapped[str] = mapped_column(Text)
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     # `date` = data do lançamento/compra; `effective_date` = data de caixa
     # (conta corrente: igual a `date`; cartão: vencimento da fatura). O serviço preenche as duas.
@@ -57,9 +58,9 @@ class Transaction(Base):
     source: Mapped[str] = mapped_column(String(10))
     raw_data: Mapped[dict | None] = mapped_column(JSON, default=None)  # linha original do arquivo
     # Tipo do lançamento como o banco informa (ex.: "Compra no débito"). Nunca é editado.
-    bank_type: Mapped[str | None] = mapped_column(String(100), default=None)
+    bank_type: Mapped[str | None] = mapped_column(Text, default=None)
     # Identificador único dado pelo banco, quando o arquivo traz (base do dedup_hash).
-    external_id: Mapped[str | None] = mapped_column(String(100), default=None)
+    external_id: Mapped[str | None] = mapped_column(Text, default=None)
     # Anotação do usuário. É separada de `description`, que guarda o texto original do banco.
     note: Mapped[str | None] = mapped_column(Text, default=None)
     import_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("import_logs.id"), default=None)

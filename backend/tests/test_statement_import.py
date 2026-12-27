@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import Text, func, select
 from sqlalchemy.orm import Session
 
 from app.importers.base import ImportFileError
@@ -437,3 +437,32 @@ def test_health_rule_covers_gym_and_lab_names(
     pattern = rule.conditions[0]["value"]
 
     assert bool(re.search(pattern, normalize_text(description))) is expected
+
+
+def test_long_bank_texts_are_kept_whole(client: TestClient, session: Session) -> None:
+    """O dado do banco é intocável: nada de truncar nem de recusar (o Postgres recusaria)."""
+    seed_defaults(session)
+    account = client.post(
+        "/accounts", json={"name": "Conta", "type": "checking", "institution": "nubank"}
+    ).json()
+    detail, only_type, external_id = "LOJA " * 150, "TIPO " * 40, "id-" * 50
+    csv_text = (
+        "Data,Valor,Identificador,Descrição\n"
+        f"02/11/2026,-9.00,{external_id},Compra no débito - {detail}\n"
+        f"03/11/2026,-8.00,outro,{only_type}\n"
+    )
+
+    response = client.post(
+        "/imports",
+        data={"account_id": account["id"]},
+        files={"file": ("extrato.csv", csv_text.encode(), "text/csv")},
+    )
+
+    assert response.status_code == 201, response.text
+    saved = {t.amount: t for t in session.scalars(select(Transaction))}
+    assert saved[Decimal("-9.00")].description == detail
+    assert saved[Decimal("-9.00")].external_id == external_id
+    assert saved[Decimal("-8.00")].bank_type == only_type.strip()
+    for column in ("description", "bank_type", "external_id"):
+        # O SQLite não confere o tamanho: sem esta linha, o teste passaria mesmo com VARCHAR.
+        assert isinstance(Transaction.__table__.c[column].type, Text), column
