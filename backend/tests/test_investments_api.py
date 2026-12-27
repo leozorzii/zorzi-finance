@@ -120,6 +120,15 @@ def test_without_rates_the_value_is_flagged_instead_of_looking_real(client: Test
     assert (item["gross"], item["missing_rates"]) == ("1000.00", True)
 
 
+def test_rates_ending_before_the_contribution_are_flagged(client: TestClient, session: Session):
+    store_rates(session, date(2025, 9, 1))
+    box = create(client)
+    move(client, box, kind="contribution", date="2025-12-01", amount="1000.00")
+
+    [item] = overview(client)["items"]
+    assert (item["gross"], item["missing_rates"]) == ("1000.00", True)
+
+
 def test_imported_rdb_waits_for_confirmation_and_is_linked_once(
     client: TestClient, session: Session
 ):

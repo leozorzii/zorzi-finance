@@ -104,9 +104,11 @@ def test_partial_redemption_takes_a_proportional_share_of_the_principal():
     assert result.remaining == [Lot("old", date(2024, 1, 2), D("500.00"))]
 
 
-def test_redemption_above_the_estimate_empties_the_lots_and_reports_the_difference():
+@pytest.mark.parametrize("full", [False, True])
+def test_redemption_above_the_estimate_empties_the_lots_and_reports_the_difference(full: bool):
     lots = [Lot("a", date(2026, 3, 2), D("100.00"))]
-    result = yields.replay(lots, [Redemption("r", date(2026, 3, 3), D("100.05"))], [], D(100))
+    redemption = Redemption("r", date(2026, 3, 3), D("100.05"), full=full)
+    result = yields.replay(lots, [redemption], [], D(100))
     assert result.remaining == []
     assert result.shortfalls == {"r": D("0.05")}
 

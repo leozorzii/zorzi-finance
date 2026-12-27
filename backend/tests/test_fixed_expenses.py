@@ -219,6 +219,21 @@ def test_a_paid_month_reopens_even_after_the_expense_ended(api, session):
     assert month(api, "2027-01")["items"] == []
 
 
+def test_prepaid_month_reopens_after_ending_with_an_unpaid_gap(api, session):
+    expense = create(api, session)
+    payment = f"/fixed-expenses/{expense}/months/2027-01/payment"
+    assert api.put(payment, json={"amount": "95.00"}).status_code == 204
+    assert api.delete(f"/fixed-expenses/{expense}").status_code == 204
+    assert only(api, "2027-01")["status"] == "paid"
+
+    assert api.delete(payment).status_code == 204
+
+    assert month(api)["items"] == []
+    january = only(api, "2027-01")
+    assert (january["status"], january["expected"], january["ended"]) == ("expected", "99.90", True)
+    assert month(api, "2027-02")["items"] == []
+
+
 def test_renaming_keeps_a_scheduled_change(api, session):
     expense = create(api, session)
     body = {
@@ -344,6 +359,17 @@ def test_link_uses_the_transaction_and_cannot_pay_twice(api, session, accounts):
     # Pagar um gasto fixo não mexe no gasto realizado.
     assert api.get("/dashboard", params={"month": "2026-12"}).json() == before
     assert session.scalar(select(func.count()).select_from(Transaction)) == 2
+
+
+def test_future_debit_cannot_be_linked_or_suggested(api, session, accounts):
+    gym = create(api, session)
+    tx = add_tx(session, accounts["checking"], "Academia", "-99.90", date(2026, 12, 17))
+    url = f"/fixed-expenses/{gym}/months/2026-12/link"
+
+    assert api.put(url, json={"transaction_id": tx}).status_code == 409
+    item = only(api)
+    assert item["payment"] is None
+    assert item["suggestions"] == []
 
 
 def test_a_manual_payment_can_still_be_linked_later(api, session, accounts):
