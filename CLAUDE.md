@@ -228,7 +228,7 @@ Hoje **não há detecção automática** de transferências entre contas (`trans
   - 361 a 720 dias: 17,5%
   - acima de 720 dias: 15%
 - **Caixinhas** (`Investment`) e seus aportes e resgates (`InvestmentMovement`): os lançamentos RDB não dizem a caixinha nem o aporte, então o app só os lista como pendentes e o usuário confirma o vínculo (também dá para registrar à mão). Desfazer a importação apaga o movimento ligado.
-- **Resgate**: o valor é o que caiu na conta (líquido) e consome os aportes mais antigos primeiro (FIFO); no parcial sai a mesma fração do principal. O consumo não é gravado, é recalculado na leitura. Se passar do saldo estimado, zera os aportes e mostra a diferença; "Zerou a caixinha" consome tudo.
+- **Resgate**: o valor é o que caiu na conta (líquido) e consome os aportes mais antigos primeiro (FIFO); no parcial sai a mesma fração do principal. O consumo não é gravado, é recalculado na leitura. Se passar do saldo estimado, zera os aportes e mostra a diferença; "Zerou a caixinha" consome tudo, menos o aporte do mesmo dia registrado depois do resgate, quando há outro anterior para consumir (lançamentos não têm hora; desempata a ordem de registro).
 - Mudar o percentual do CDI recalcula a caixinha desde o primeiro aporte.
 - Mostre sempre bruto **e** líquido, e deixe claro que é uma estimativa.
 

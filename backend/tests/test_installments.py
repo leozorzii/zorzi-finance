@@ -300,3 +300,12 @@ def test_projection_never_becomes_spending(client: TestClient, card: Account) ->
     assert client.get("/dashboard", params=params).json()["month_spending"]["total"] == "0.00"
     report = client.get("/reports/monthly.csv", params=params)
     assert report.status_code == 200 and "Loja" not in report.content.decode("utf-8-sig")
+
+
+def test_refund_numbered_like_an_installment_does_not_hide_the_forecast() -> None:
+    projection = project(
+        row("2025-12-10", 1, 3),
+        row("2026-01-10", 2, 2, "50.00", "Outra loja"),  # estorno: valor positivo
+    )
+
+    assert [item.installment_number for item in projection.items] == [2, 3]
