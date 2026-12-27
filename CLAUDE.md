@@ -45,7 +45,7 @@ data/             # banco SQLite e CSVs reais (fora do git)
 
 ## Stack
 
-**Backend:** Python 3.12+, FastAPI, SQLAlchemy 2 (síncrono, estilo Mapped[]), Alembic, pandas, Pydantic v2 para os schemas da API, pytest, ruff. Config via `pydantic-settings` (`backend/.env`).
+**Backend:** Python 3.14 (instalado do python.org no Windows; o do uv deixa o login lento), FastAPI, SQLAlchemy 2 (síncrono, estilo Mapped[]), Alembic, pandas, Pydantic v2 para os schemas da API, pytest, ruff. Config via `pydantic-settings` (`backend/.env`).
 **Banco:** SQLite em desenvolvimento, Postgres em produção. Nunca use recursos exclusivos do SQLite.
 **Frontend:** Vite, React, TypeScript (strict), Tailwind, shadcn/ui, TanStack Query, Recharts, Vitest, Playwright (ponta a ponta).
 **Gerenciador Python:** uv (se o projeto já usar outro, siga o existente).
@@ -157,7 +157,7 @@ Hoje **não há detecção automática** de transferências entre contas (`trans
 - A fatura de cada linha é a do **arquivo importado** (mês de fechamento da maioria das compras à vista). Arquivo que junta várias faturas usa a data de cada linha.
 - Mesma compra = cartão + nome + total de parcelas + mês da 1ª, com até 1 centavo de diferença por parcela.
 - Projeta só depois da maior parcela importada; data que não permite saber a fatura marca a previsão como `ambiguous` (avisar em vez de adivinhar).
-- **Em aberto:** não se sabe se o Nubank data a parcela no mês da cobrança ou repete a data da compra. Se repetir, o `effective_date` gravado para parcelas 2+ está errado. Confirme com uma fatura real antes de mudar.
+- **Data da parcela:** o app supõe que o Nubank data cada parcela no mês da cobrança. O dono acredita que é assim, mas nenhuma fatura real confirmou. Se o arquivo repetir a data da compra, o `effective_date` das parcelas 2+ está errado.
 
 ## Modo demo
 
