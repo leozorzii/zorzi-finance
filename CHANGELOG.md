@@ -20,6 +20,7 @@ Primeira versão marcada. Reúne o que foi feito desde o início do projeto.
 - Reembolsos marcados pelo banco abatem o gasto da categoria (#23)
 - Projeção das parcelas que ainda vão cair (#18)
 - Metas: limite por categoria ou do mês e meta de aporte, com histórico (#25)
+- Gastos fixos fora da fatura, com vencimento e marcação de pago (#35)
 - Ligação entre o pagamento da fatura no extrato e o recebimento no cartão (#24)
 - Modo demo com dados fictícios em banco separado (#19)
 - Docker Compose com Postgres (#4)
