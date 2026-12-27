@@ -15,6 +15,16 @@ O dashboard, as telas de contas e regras e o "reaplicar regras ao histórico" (b
 
 Diferenças deliberadas em relação ao Securo: um usuário só (sem workspace/user_id), SQLAlchemy síncrono, `effective_date` sem hook automático, `CheckConstraint` de sinal×tipo e de dias do cartão.
 
+## Processo de desenvolvimento
+
+O fluxo de contribuição e o CI partem de práticas que o autor conheceu num projeto privado de equipe. Só as ideias vieram: arquivos e scripts foram escritos do zero para este repositório.
+
+| Ideia | Onde aplicamos | O que mudou aqui |
+|---|---|---|
+| Um check único que resume o CI | `.github/workflows/ci.yml` (`CI Success`) | Reprova também job pulado ou cancelado |
+| Modelo de PR com checklist | `.github/PULL_REQUEST_TEMPLATE.md` | Itens de dinheiro, dois bancos e dados reais |
+| Título de PR em Conventional Commits | `CONTRIBUTING.md` | Vira a mensagem do merge commit |
+
 ## Componentes de terceiros
 
 | Componente | Origem | Onde está | Alterações |
