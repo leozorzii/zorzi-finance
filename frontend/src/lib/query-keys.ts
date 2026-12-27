@@ -7,6 +7,8 @@ import type { DateBasis } from '@/types/dashboard'
 export const queryKeys = {
   accounts: ['accounts'] as const,
   categories: ['categories'] as const,
+  goalsAll: ['goals'] as const,
+  goals: (month: string | null) => ['goals', month] as const,
   imports: ['imports'] as const,
   installments: ['installments'] as const,
   rules: ['rules'] as const,
@@ -26,6 +28,7 @@ export function invalidateTransactionData(client: QueryClient): void {
   for (const queryKey of [
     queryKeys.transactionsAll,
     queryKeys.dashboardAll,
+    queryKeys.goalsAll,
     queryKeys.imports,
     queryKeys.installments,
     queryKeys.accounts, // quantidade de lançamentos por conta

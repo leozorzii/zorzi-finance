@@ -6,14 +6,26 @@ conteúdo atual não bate mais com ela, a edição é do usuário e fica como es
 cor das categorias e para o conteúdo das regras padrão (reconhecidas por `Rule.seed_key`, então
 renomear, reordenar, desativar ou excluir uma delas também é respeitado).
 
-Dados pessoais (pessoas conhecidas) não ficam no código: vêm de `data/seed.json`, fora do git:
-    {"known_people": ["NOME DA PESSOA", ...]}
+Dados pessoais (pessoas conhecidas e metas iniciais) não ficam no código: vêm de `data/seed.json`,
+fora do git. As duas chaves são opcionais:
+    {
+      "known_people": ["NOME DA PESSOA", ...],
+      "goals": [
+        {"kind": "category", "category": "NOME DA CATEGORIA", "period": "week", "amount": "0.00"},
+        {"kind": "total", "amount": "0.00"},
+        {"kind": "saving", "amount": "0.00"}
+      ]
+    }
+Cada meta é criada uma vez só, valendo a partir do período atual; depois quem manda é a tela.
 """
 
 import hashlib
 import json
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +33,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Category, Rule
+from app.services.clock import today_in_sao_paulo
+from app.services.goals import create_goal, find_goal
 from app.services.text import normalize_text
 
 FALLBACK_CATEGORY = "Outros"
@@ -166,7 +180,59 @@ def load_known_people(path: Path) -> list[str]:
     return [name.strip() for name in people if name.strip()]
 
 
-def seed_defaults(session: Session, known_people: Sequence[str] = ()) -> None:
+@dataclass(frozen=True)
+class SeedGoal:
+    kind: str
+    period: str
+    category: str | None  # nome da categoria, só na meta por categoria
+    amount: Decimal
+
+
+def load_goals(path: Path) -> list[SeedGoal]:
+    """Lê `goals` do arquivo pessoal. Arquivo ou chave ausente = nenhuma meta.
+
+    A mensagem de erro não repete o conteúdo: são valores pessoais e vão para o log.
+    """
+    if not path.exists():
+        return []
+    try:
+        data: Any = json.loads(path.read_text(encoding="utf-8"))
+        return [_seed_goal(item) for item in _list(data.get("goals", []))]
+    except (ValueError, OSError, AttributeError, TypeError, KeyError, ArithmeticError):
+        raise ValueError(
+            f'{path.name} inválido em "goals": cada meta precisa de "kind" (category, total ou '
+            'saving), "amount" em texto (ex.: "100.00") e, na de categoria, "category".'
+        ) from None
+
+
+def _list(value: Any) -> list[Any]:
+    if not isinstance(value, list):
+        raise ValueError
+    return value
+
+
+def _seed_goal(item: dict[str, Any]) -> SeedGoal:
+    kind, period, amount = item["kind"], item.get("period", "month"), item["amount"]
+    category = item["category"] if kind == "category" else None
+    if (
+        kind not in ("category", "total", "saving")
+        or period not in (("week", "month") if kind == "category" else ("month",))
+        or not isinstance(amount, str)  # número no JSON viraria float
+        or not (kind != "category" or isinstance(category, str))
+    ):
+        raise ValueError
+    value = Decimal(amount)
+    if not 0 < value < Decimal("10000000000") or value != value.quantize(Decimal("0.01")):
+        raise ValueError
+    return SeedGoal(kind, period, category, value)
+
+
+def seed_defaults(
+    session: Session,
+    known_people: Sequence[str] = (),
+    goals: Sequence[SeedGoal] = (),
+    today: date | None = None,
+) -> None:
     categories = {c.name: c for c in session.scalars(select(Category))}
     for name, kind, color in DEFAULT_CATEGORIES:
         if name not in categories:
@@ -189,6 +255,32 @@ def seed_defaults(session: Session, known_people: Sequence[str] = ()) -> None:
 
     _sync_known_people_rule(session, existing, categories, known_people)
     session.commit()
+    _add_missing_goals(session, categories, goals, today or today_in_sao_paulo())
+
+
+def _add_missing_goals(
+    session: Session,
+    categories: dict[str, Category],
+    goals: Sequence[SeedGoal],
+    today: date,
+) -> None:
+    """Meta que já existiu (mesmo encerrada) é do usuário: o seed não mexe nela."""
+    for goal in goals:
+        category_id = None
+        if goal.category is not None:
+            category = categories.get(goal.category)
+            if category is None or category.kind != "expense":
+                raise ValueError('seed.json: "goals" cita uma categoria de gasto que não existe.')
+            category_id = category.id
+        if find_goal(session, goal.kind, goal.period, category_id) is None:
+            create_goal(
+                session,
+                kind=goal.kind,
+                period=goal.period,
+                category_id=category_id,
+                amount=goal.amount,
+                starts_on=today,
+            )
 
 
 def _category_is_untouched(category: Category, default_kind: str, default_color: str) -> bool:

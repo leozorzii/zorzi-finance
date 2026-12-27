@@ -21,6 +21,7 @@ from app.demo_load import load_demo
 from app.importers.detect import parse_file
 from app.models import Category, ImportLog, Transaction
 from app.seed import KNOWN_PEOPLE_RULE
+from app.services.goals import list_goals
 
 BACKEND = Path(__file__).resolve().parents[1]
 TODAY = date(2026, 12, 27)
@@ -119,6 +120,16 @@ def test_loading_twice_adds_nothing(session: Session):
     assert second == 0
     assert snapshot(session) == before
     assert session.scalar(select(func.count()).select_from(ImportLog)) == logs
+
+
+def test_demo_has_goals_with_history_and_loads_them_once(session: Session):
+    load_demo(session, date(2026, 11, 10))
+    load_demo(session, TODAY)
+
+    goals = list_goals(session, year=TODAY.year, month=TODAY.month, today=TODAY).goals
+
+    assert len(goals) == 5
+    assert all(goal.current and goal.history for goal in goals)
 
 
 def test_loading_later_only_completes_what_was_missing(session: Session):

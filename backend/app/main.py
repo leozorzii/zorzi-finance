@@ -12,6 +12,7 @@ from app.routers import (
     accounts,
     categories,
     dashboard,
+    goals,
     health,
     imports,
     installments,
@@ -20,7 +21,7 @@ from app.routers import (
     rules,
     transactions,
 )
-from app.seed import load_known_people, seed_defaults
+from app.seed import load_goals, load_known_people, seed_defaults
 
 logger = logging.getLogger("zorzi")
 
@@ -30,7 +31,11 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     """Garante categorias e regras iniciais (idempotente)."""
     try:
         with SessionLocal() as session:
-            seed_defaults(session, known_people=load_known_people(settings.seed_file))
+            seed_defaults(
+                session,
+                known_people=load_known_people(settings.seed_file),
+                goals=load_goals(settings.seed_file),
+            )
     except SQLAlchemyError:
         logger.warning("Banco sem tabelas? Rode `uv run alembic upgrade head` e reinicie a API.")
     yield
@@ -53,6 +58,7 @@ app.include_router(transactions.router)
 app.include_router(imports.router)
 app.include_router(installments.router)
 app.include_router(dashboard.router)
+app.include_router(goals.router)
 app.include_router(reports.router)
 app.include_router(rules.router)
 app.include_router(rule_runs.router)
