@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
@@ -57,6 +57,8 @@ async function fillLogin(user: ReturnType<typeof userEvent.setup>) {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  // O evento `offline` de um teste deixaria as consultas dos seguintes em pausa.
+  onlineManager.setOnline(true)
 })
 
 describe('AuthGate', () => {
@@ -139,7 +141,7 @@ describe('AuthGate', () => {
 
   it('servidor fora do ar não é tratado como sessão encerrada', async () => {
     let down = true
-    mockApi({
+    const calls = mockApi({
       'GET /auth/me': () => (down ? new Response('', { status: 500 }) : me()),
       'GET /secret': () => ({ text: 'saldo' }),
     })
@@ -148,6 +150,8 @@ describe('AuthGate', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('O servidor falhou')
     expect(screen.queryByLabelText('Senha')).not.toBeInTheDocument()
+    // Antes da primeira confirmação, o app nem é montado.
+    expect(calls.map((call) => call.url)).toEqual(['/api/auth/me'])
     down = false
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
 
@@ -220,26 +224,85 @@ describe('a sessão acaba fora desta aba', () => {
     expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument()
     vi.useRealTimers()
   })
+})
 
-  it('se não der para conferir a sessão, os dados saem da tela', async () => {
-    let offline = false
-    mockApi({
-      'GET /auth/me': () => (offline ? Promise.reject(new TypeError('offline')) : me()),
-      ...data,
+describe('quando não dá para conferir a sessão', () => {
+  const failures = {
+    'sem rede': () => Promise.reject(new TypeError('offline')),
+    'erro 500': () => new Response('', { status: 500 }),
+  }
+
+  /** Abre o app e devolve um jeito de fazer a conferência falhar e voltar. */
+  async function openWithSwitch(failure: () => unknown = failures['sem rede']) {
+    const session = { broken: false, expired: false }
+    const calls = mockApi({
+      'GET /auth/me': () => (session.expired ? unauthorized() : session.broken ? failure() : me()),
+      'GET /secret': () => ({ text: 'saldo' }),
     })
     const user = userEvent.setup()
     const client = renderGate()
     await screen.findByText('saldo')
+    const recheck = () => act(() => void window.dispatchEvent(new Event('focus')))
+    return { session, calls, user, client, recheck }
+  }
 
-    offline = true
-    act(() => void window.dispatchEvent(new Event('focus')))
+  it.each(Object.entries(failures))(
+    'com %s, esconde os dados sem perder o formulário pela metade',
+    async (_name, failure) => {
+      const { session, user, recheck } = await openWithSwitch(failure)
+      await user.type(screen.getByLabelText('Senha atual'), 'pela metade')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível falar com o servidor')
+      session.broken = true
+      recheck()
+
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      // Escondidos da vista, do teclado e do leitor de tela.
+      expect(screen.getByText('saldo')).not.toBeVisible()
+      expect(screen.getByText('saldo').closest('[inert]')).not.toBeNull()
+      expect(screen.queryByRole('button', { name: 'Atualizar' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Tentar de novo' })).toHaveFocus()
+
+      session.broken = false
+      await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+
+      await waitFor(() => expect(screen.getByText('saldo')).toBeVisible())
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Senha atual')).toHaveValue('pela metade')
+    },
+  )
+
+  it('devolve o foco ao campo quando a tela volta', async () => {
+    const { session, user, recheck } = await openWithSwitch()
+    await user.click(screen.getByLabelText('Senha nova'))
+
+    session.broken = true
+    recheck()
+    await screen.findByRole('alert')
+    session.broken = false
+    recheck()
+
+    await waitFor(() => expect(screen.getByLabelText('Senha nova')).toHaveFocus())
+  })
+
+  it.each([
+    ['um 401', (session: { expired: boolean }) => {
+      session.expired = true
+      act(() => void window.dispatchEvent(new Event('focus')))
+    }],
+    ['sair em outra aba', () => {
+      act(() => void window.dispatchEvent(new StorageEvent('storage', { key: 'zf-logout', newValue: '1' })))
+    }],
+  ])('com a tela escondida, %s ainda limpa tudo', async (_name, end) => {
+    const { session, client, recheck } = await openWithSwitch()
+    session.broken = true
+    recheck()
+    await screen.findByRole('alert')
+
+    end(session)
+
+    expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument()
     expect(screen.queryByText('saldo')).not.toBeInTheDocument()
     expect(client.getQueryCache().getAll()).toEqual([])
-    offline = false
-    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
-    expect(await screen.findByText('saldo')).toBeInTheDocument()
   })
 })
 
@@ -366,5 +429,50 @@ describe('trocar a senha', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Senha atual incorreta.')
     expect(screen.getByText('saldo')).toBeInTheDocument()
+  })
+
+  it('ficar offline no meio da troca esconde na hora, e a tela volta quando a troca termina', async () => {
+    let answer: (response: Response) => void = () => {}
+    const calls = mockApi({
+      'GET /auth/me': me,
+      'GET /secret': () => ({ text: 'saldo' }),
+      'POST /auth/password': () => new Promise<Response>((resolve) => (answer = resolve)),
+    })
+    const user = userEvent.setup()
+    renderGate()
+    await fill(user, 'outra frase comprida', 'outra frase comprida')
+    const checks = () => calls.filter((call) => call.url === '/api/auth/me').length
+    const before = checks()
+
+    act(() => void window.dispatchEvent(new Event('offline')))
+
+    expect(screen.getByText('saldo')).not.toBeVisible()
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeDisabled()
+    expect(checks()).toBe(before)
+
+    await act(async () => answer(new Response(JSON.stringify(me()), { status: 200 })))
+
+    await waitFor(() => expect(screen.getByText('saldo')).toBeVisible())
+    expect(screen.getByText(/Senha trocada/)).toBeInTheDocument()
+  })
+
+  it('se a troca falhar sem rede, a tela continua escondida', async () => {
+    let offline = false
+    mockApi({
+      'GET /auth/me': () => (offline ? Promise.reject(new TypeError('offline')) : me()),
+      'GET /secret': () => ({ text: 'saldo' }),
+      'POST /auth/password': () => {
+        offline = true
+        return Promise.reject(new TypeError('offline'))
+      },
+    })
+    const user = userEvent.setup()
+    renderGate()
+
+    await fill(user, 'outra frase comprida', 'outra frase comprida')
+
+    expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+    expect(screen.getByText('saldo')).not.toBeVisible()
+    expect(screen.getByLabelText('Senha nova')).toHaveValue('outra frase comprida')
   })
 })

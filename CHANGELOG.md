@@ -23,6 +23,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Corrigido
 
+- Login: uma falha de rede ou do servidor ao conferir a sessão esconde a tela sem perder o formulário pela metade, também
+  durante a troca de senha (#66)
 - Metas: criar a mesma meta duas vezes ao mesmo tempo mostra aviso em vez de erro (#59)
 - Relatório: o CSV soma o mesmo total do painel quando o arquivo traz mais de duas casas decimais (#57)
 - Gastos fixos: desmarcar um mês pago adiantado volta a abri-lo, e débito com data futura não conta como pagamento (#55)
