@@ -119,8 +119,9 @@ def database_path() -> Path:
 
 def copy_database(source: Path, target: Path) -> None:
     """Cópia consistente pela API de backup do SQLite, mesmo com o banco em uso."""
-    # Somente leitura: um caminho errado não pode criar um banco vazio.
-    with closing(sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True)) as origin:
+    # `rw` não cria arquivo (um caminho errado não vira um banco vazio), mas deixa o SQLite
+    # desfazer o que uma queda deixou no `-journal`, o que `ro` não consegue.
+    with closing(sqlite3.connect(f"{source.as_uri()}?mode=rw", uri=True)) as origin:
         with closing(sqlite3.connect(target)) as destination:
             origin.backup(destination)
 
@@ -177,7 +178,7 @@ def forget_logins(path: Path) -> None:
 
 def is_healthy(path: Path) -> bool:
     try:
-        with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as connection:
+        with closing(sqlite3.connect(f"{path.as_uri()}?mode=rw", uri=True)) as connection:
             return connection.execute("PRAGMA quick_check").fetchone() == ("ok",)
     except sqlite3.OperationalError as error:
         if "locked" in str(error):

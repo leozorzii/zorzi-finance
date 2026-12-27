@@ -363,6 +363,9 @@ cd ../frontend
 npm install
 ```
 
+Vindo de uma versão sem login, crie o usuário depois de migrar: `uv run python -m app.auth create-user`
+(no Docker, `docker compose exec api python -m app.auth create-user`).
+
 No Docker, `up --build` já migra o banco, então o backup vem antes dele:
 
 ```powershell
