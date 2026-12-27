@@ -265,3 +265,38 @@ def test_bill_without_recurring_installments_does_not_hide_the_next_one() -> Non
     projection = project(row("2025-12-10", 1, 3), row("2026-01-10"), today=date(2026, 1, 11))
 
     assert [n for _, n, _ in numbers(projection)] == [2, 3]
+
+
+def test_one_date_per_bill_is_not_ambiguous() -> None:
+    projection = project(row("2025-12-10", 1, 4), row("2026-01-10", 2, 4), today=date(2026, 1, 11))
+
+    assert [item.ambiguous for item in projection.items] == [False, False]
+
+
+@pytest.mark.parametrize("bills", [("dez", "jan"), ("jan", "jan")])
+def test_repeated_date_across_installments_is_flagged(bills: tuple[str, str]) -> None:
+    # 2/4 e 3/4 com a mesma data: data da compra repetida (ou antecipação). Não dá para saber.
+    projection = project(
+        row("2025-12-10", 2, 4, bill=bills[0]), row("2025-12-10", 3, 4, bill=bills[1])
+    )
+
+    assert projection.items and all(item.ambiguous for item in projection.items)
+
+
+def test_date_that_does_not_match_the_file_is_flagged() -> None:
+    projection = project(row("2025-10-10", 3, 5, bill="jan"), row("2025-12-15", bill="jan"))
+
+    assert projection.items and all(item.ambiguous for item in projection.items)
+
+
+def test_projection_never_becomes_spending(client: TestClient, card: Account) -> None:
+    upload(client, card, '2025-12-10,Loja - Parcela 1/3,"33,34"')
+    before = client.get("/transactions").json()["total"]
+
+    assert client.get("/installments").json()["months"]
+
+    assert client.get("/transactions").json()["total"] == before
+    params = {"month": "2026-02", "basis": "effective_date"}
+    assert client.get("/dashboard", params=params).json()["month_spending"]["total"] == "0.00"
+    report = client.get("/reports/monthly.csv", params=params)
+    assert report.status_code == 200 and "Loja" not in report.content.decode("utf-8-sig")

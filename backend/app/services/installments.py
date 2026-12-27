@@ -17,12 +17,15 @@ Três ideias sustentam a conta:
    cartão já cobrou parcelas seguintes (2ª em diante) e não trouxe esta não a receberá mais, então
    não entra na projeção. Só compras à vista ou 1ªs parcelas não bastam: a fatura pode estar aberta.
 
+Quando as datas não deixam claro em que fatura a parcela está (mesma data em números diferentes,
+ou data que não bate com a fatura do arquivo), a previsão sai marcada como `ambiguous`.
+
 `bill` é o número do mês em que a fatura fecha (ano * 12 + mês), para somar meses sem calendário.
 """
 
 import uuid
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -72,6 +75,7 @@ class UpcomingInstallment:
     total_installments: int
     amount: Decimal  # positivo: é quanto vai ser cobrado
     due_date: date
+    ambiguous: bool  # as datas não deixam certo em que fatura cai
 
 
 @dataclass(frozen=True)
@@ -131,9 +135,10 @@ def project_installments(rows: Sequence[CardRow], cards: Iterable[Card], today: 
             )
             same_name[key].append((bill_of(row), row))
 
+    unclear = _unclear_names(rows, by_id, bill_of)
     items: list[UpcomingInstallment] = []
     past_due = 0
-    for (card_id, _name, total, _first), found in same_name.items():
+    for (card_id, name, total, _first), found in same_name.items():
         card = by_id[card_id]
         for bill, latest in _latest_of_each_purchase(found, total):
             for number in range(latest.installment_number + 1, total + 1):
@@ -155,6 +160,7 @@ def project_installments(rows: Sequence[CardRow], cards: Iterable[Card], today: 
                         total_installments=total,
                         amount=-latest.amount,
                         due_date=due,
+                        ambiguous=(card_id, name, total) in unclear,
                     )
                 )
     items.sort(
@@ -211,6 +217,24 @@ def _files_joining_bills(rows: Sequence[CardRow], cards: dict[uuid.UUID, Card]) 
         if seen.setdefault(key, bill) != bill:
             joined.add(row.import_id)
     return joined
+
+
+def _unclear_names(
+    rows: Sequence[CardRow], cards: dict[uuid.UUID, Card], bill_of: Callable[[CardRow], int]
+) -> set[tuple]:
+    """(cartão, nome, total) em que as datas não batem com a ideia de uma parcela por fatura."""
+    numbers_on_date: dict[tuple, int] = {}
+    unclear = set()
+    for row in rows:
+        if not row.total_installments or not row.installment_number or row.amount >= 0:
+            continue
+        key = (row.card_id, normalize_text(row.description), row.total_installments)
+        number = row.installment_number
+        repeated = numbers_on_date.setdefault((*key, row.date), number) != number
+        moved = number >= 2 and _closing_bill(row, cards[row.card_id]) != bill_of(row)
+        if repeated or moved:
+            unclear.add(key)
+    return unclear
 
 
 def _latest_of_each_purchase(

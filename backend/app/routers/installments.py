@@ -36,6 +36,7 @@ def get_installments(
                 total_installments=item.total_installments,
                 amount=item.amount,
                 due_date=item.due_date,
+                ambiguous=item.ambiguous,
             )
             for item in group
         ]

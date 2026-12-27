@@ -193,6 +193,8 @@ export interface UpcomingInstallment {
   total_installments: number
   amount: string
   due_date: string
+  /** As datas importadas não deixam certo em que fatura cai. */
+  ambiguous: boolean
 }
 
 export interface UpcomingMonth {

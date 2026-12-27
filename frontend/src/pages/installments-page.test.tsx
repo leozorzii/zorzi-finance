@@ -26,6 +26,7 @@ const data: Installments = {
           total_installments: 4,
           amount: '1200.00',
           due_date: '2027-01-10',
+          ambiguous: false,
         },
       ],
     },
@@ -55,6 +56,15 @@ describe('InstallmentsPage', () => {
     expect(text(january)).toContain('Parcela 3 de 4 · Cartão Teste · vence em 10/01/2027')
     expect(screen.getByRole('region', { name: /fevereiro de 2027/i })).toBeInTheDocument()
     expect(text(document.body)).toContain('R$ 1.233,33')
+  })
+
+  it('sinaliza a parcela cuja fatura é incerta', async () => {
+    const [january] = data.months
+    const unsure = { ...january, items: [{ ...january.items[0], ambiguous: true }] }
+    mockApi({ 'GET /installments': () => ({ ...data, months: [unsure] }) })
+    renderApp(<InstallmentsPage />)
+    expect(await screen.findByText('Fatura incerta')).toBeInTheDocument()
+    expect(screen.getByText(/Confira no app do banco/)).toBeInTheDocument()
   })
 
   it('explica quando não há nada a vencer', async () => {

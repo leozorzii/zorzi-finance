@@ -18,6 +18,7 @@ class UpcomingInstallmentRead(BaseModel):
     total_installments: int
     amount: Money
     due_date: date
+    ambiguous: bool
 
 
 class UpcomingMonthRead(BaseModel):

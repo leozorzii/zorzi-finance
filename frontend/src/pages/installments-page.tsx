@@ -52,12 +52,18 @@ export function InstallmentsPage() {
               para atualizar a previsão.
             </StateMessage>
           )}
+          {installments.data.months.some((month) => month.items.some((item) => item.ambiguous)) && (
+            <StateMessage>
+              Algumas parcelas estão marcadas como “fatura incerta”: as datas importadas não deixam claro em que fatura
+              elas caem, e o mês ou o total podem estar errados. Confira no app do banco.
+            </StateMessage>
+          )}
           {installments.data.months.length === 0 ? (
             <StateMessage>Nenhuma parcela a vencer nas faturas importadas.</StateMessage>
           ) : (
             <>
               <p className="rounded-[28px] border border-border bg-card p-5">
-                <span className="block text-sm text-muted-foreground">Total em parcelas a vencer</span>
+                <span className="block text-sm text-muted-foreground">Estimativa em parcelas a vencer</span>
                 <span className="text-3xl font-semibold tabular-nums tracking-[-0.03em]">
                   {money(installments.data.total)}
                 </span>
@@ -93,6 +99,7 @@ function MonthSection({ month }: { month: UpcomingMonth }) {
                 Parcela {item.installment_number} de {item.total_installments} · {item.account_name} · vence em{' '}
                 {formatDate(item.due_date)}
               </span>
+              {item.ambiguous && <span className="text-xs font-medium text-negative">Fatura incerta</span>}
               {item.category_name && <CategoryBadge name={item.category_name} color={item.category_color} />}
             </div>
             <span className="shrink-0 text-sm font-medium tabular-nums">{money(item.amount)}</span>
