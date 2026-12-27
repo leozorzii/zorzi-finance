@@ -188,7 +188,7 @@ def restore(name: Path, yes: bool) -> str:
             try:
                 _fill(new, inside)
                 _check_api_stopped()  # pode ter sido ligada enquanto o banco novo era preparado
-                print(f"Se isto for interrompido, o banco anterior fica no Postgres com o nome {old}.")
+                print(f"Se for interrompido, o banco anterior fica no Postgres com o nome {old}.")
                 _swap(new, old)
                 safety = _save_replaced(new, old)
             except BaseException:
