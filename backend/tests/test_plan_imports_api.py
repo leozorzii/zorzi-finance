@@ -1,5 +1,6 @@
 """Plano anual -> metas: prévia, confirmação (tudo ou nada) e desfazer."""
 
+import asyncio
 import json
 import threading
 import uuid
@@ -469,6 +470,66 @@ def test_losing_the_race_to_a_plan_that_is_undone_right_away(client, session, id
     body = {"kind": "saving", "amount": "10.00"}
     assert client.post("/goals", json=body).status_code == 409
     assert count(session, Goal) == 4
+
+
+def post_in_chunks(client, path: str, chunks: int, headers=()) -> tuple[int, int]:
+    """Chama o app como ASGI (o TestClient junta o corpo antes). Devolve status e pedaços lidos."""
+    read, sent = 0, []
+    head = b'--x\r\nContent-Disposition: form-data; name="file"; filename="p.xlsx"\r\n\r\n'
+
+    async def receive():
+        nonlocal read
+        read += 1
+        body = head if read == 1 else b"0" * 1024 * 1024
+        return {"type": "http.request", "body": body, "more_body": read <= chunks}
+
+    async def send_message(message) -> None:
+        sent.append(message)
+
+    token = client.cookies.get(settings.session_cookie_name)
+    cookie = f"{settings.session_cookie_name}={token}".encode()
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "scheme": "https",
+        "method": "POST",
+        "path": path,
+        "raw_path": path.encode(),
+        "root_path": "",
+        "query_string": b"",
+        "headers": [
+            (b"host", b"localhost"),
+            (b"content-type", b"multipart/form-data; boundary=x"),
+            (b"cookie", cookie),
+            *headers,
+        ],
+        "client": ("127.0.0.1", 1),
+        "server": ("localhost", 443),
+    }
+    asyncio.run(app(scope, receive, send_message))
+    return sent[0]["status"], read
+
+
+@pytest.mark.parametrize("path", ["/plan-imports", "/plan-imports/preview"])
+def test_a_body_declared_too_big_is_refused_without_reading_it(client, path):
+    headers = [(b"content-length", str(500 * 1024 * 1024).encode())]
+
+    assert post_in_chunks(client, path, 500, headers) == (413, 0)
+
+
+@pytest.mark.parametrize("path", ["/plan-imports", "/plan-imports/preview"])
+def test_a_body_without_declared_size_is_cut_when_it_passes_the_limit(client, path):
+    status, read = post_in_chunks(client, path, 500)
+
+    assert status == 413
+    assert read <= 8
+
+
+def test_a_file_of_exactly_the_limit_is_not_refused_by_its_size(client, choices):
+    content = b"x" * annual_plan.MAX_FILE_BYTES
+
+    assert send(client, "/plan-imports/preview", choices, content).status_code == 422
 
 
 @pytest.mark.parametrize("path", ["/plan-imports", "/plan-imports/preview"])

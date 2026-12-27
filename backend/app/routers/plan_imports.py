@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
+from app.core.body_limit import limited_body_route
 from app.core.database import get_session
 from app.core.no_echo import NoEchoRoute
 from app.importers.annual_plan import (
@@ -26,7 +27,14 @@ from app.schemas.plan_import import (
 )
 from app.services import plan_imports as service
 
-router = APIRouter(prefix="/plan-imports", tags=["plan-imports"], route_class=NoEchoRoute)
+# A planilha, as escolhas e a moldura do multipart. É o mesmo teto do nginx (`6m`).
+MAX_BODY_BYTES = MAX_FILE_BYTES + 1024 * 1024
+
+router = APIRouter(
+    prefix="/plan-imports",
+    tags=["plan-imports"],
+    route_class=limited_body_route(NoEchoRoute, MAX_BODY_BYTES, "Arquivo maior que 5 MB."),
+)
 
 _ROW = re.compile(r"[1-9][0-9]{0,6}")
 
