@@ -27,6 +27,7 @@ Primeira versão marcada. Reúne o que foi feito desde o início do projeto.
 ### Corrigido
 
 - Texto de comparação do painel em mês já encerrado (#16)
+- Legenda do acumulado não fica mais por cima da curva no painel (#29)
 
 ### Limites conhecidos
 
