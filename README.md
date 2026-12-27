@@ -222,8 +222,7 @@ IOF regressivo e IR por aporte, e o resgate consome os aportes mais antigos prim
 
 As taxas vêm da API SGS do Banco Central e ficam em cache. A consulta acontece quando você usa a
 tela Investimentos e envia só o número da série e o intervalo de datas. Para o app não acessar a
-rede, use `CDI_FETCH_ENABLED=false` no `backend/.env` (execução sem Docker: o `docker-compose.yml`
-atual não repassa essa variável ao contêiner).
+rede, use `CDI_FETCH_ENABLED=false`: no `backend/.env` ou, com Docker, no `.env` da raiz.
 
 ### O que não é gasto
 
