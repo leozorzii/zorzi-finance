@@ -1,7 +1,14 @@
 # Dados financeiros reais: nunca versionar
 data/
 *.db
+*.sqlite
 *.sqlite3
+# Arquivos que o SQLite deixa ao lado do banco: também têm dados
+*-journal
+*-wal
+*-shm
+# Backups do Postgres (python -m app.backup)
+*.dump
 .env
 data/seed.json
 

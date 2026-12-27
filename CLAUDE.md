@@ -45,7 +45,7 @@ data/             # banco SQLite e CSVs reais (fora do git)
 
 ## Stack
 
-**Backend:** Python 3.12+, FastAPI, SQLAlchemy 2 (síncrono, estilo Mapped[]), Alembic, pandas, openpyxl (só para ler o plano anual), Pydantic v2 para os schemas da API, pytest, ruff. Config via `pydantic-settings` (`backend/.env`).
+**Backend:** Python 3.14 (instalado do python.org no Windows; o do uv deixa o login lento), FastAPI, SQLAlchemy 2 (síncrono, estilo Mapped[]), Alembic, pandas, openpyxl (só para ler o plano anual), Pydantic v2 para os schemas da API, pytest, ruff. Config via `pydantic-settings` (`backend/.env`).
 **Banco:** SQLite em desenvolvimento, Postgres em produção. Nunca use recursos exclusivos do SQLite.
 **Frontend:** Vite, React, TypeScript (strict), Tailwind, shadcn/ui, TanStack Query, Recharts, Vitest, Playwright (ponta a ponta).
 **Gerenciador Python:** uv (se o projeto já usar outro, siga o existente).
@@ -269,6 +269,19 @@ Regras completas em `docs/specs/0015-login.md`.
 - Senha atual errada em `POST /auth/password` é **403**: 401 significa "sem sessão".
 - Toda resposta da API leva `no-store`, e o 422 de `/auth` e de `/plan-imports` não devolve o que foi enviado (`core/no_echo.py`): teria a senha ou os valores do plano.
 - O custo do scrypt só muda nos testes (fixture `cheap_scrypt`); não o leia de variável de ambiente.
+
+## Backup
+
+- `app/backup.py` (SQLite, API de backup do `sqlite3`) e `app/backup_docker.py` (`--docker`: `pg_dump`/`pg_restore`
+  dentro do contêiner `db`). Importe só `app.core.config`: nada de modelos nem da conexão do app.
+- `create` copia o banco sem olhar o esquema, para funcionar **antes** de um upgrade.
+- `restore` monta um banco à parte, roda `alembic upgrade head`, apaga `sessions` e `login_attempts` e só então
+  troca o atual. Não restaure por cima do banco atual: tabelas que o backup antigo não tem sobrariam.
+- Uma restauração por vez (`LOCK_FILE`); o atual fica travado na troca e a API é conferida de novo antes dela.
+- A cópia de segurança sai do banco já fora de uso: no SQLite, com o lock; no Postgres, depois de renomeado.
+- Só grava por cima de um banco que abre e reconhece; estragado ou estranho, o usuário move à mão. A saída do
+  Docker nunca é repassada ao terminal (pode citar linhas com dados).
+- Só as extensões `.db` e `.dump` (e os auxiliares do SQLite), que o `.gitignore` e o `check_private_files.py` cobrem.
 
 ## Testes
 

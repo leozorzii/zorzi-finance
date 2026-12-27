@@ -14,6 +14,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Adicionado
 
+- Backup e restauração do banco: `uv run python -m app.backup create` e `restore` (no Docker, com `--docker`). Faça o
+  backup antes de atualizar (#15)
 - Tela de login, sair e trocar a senha; a sessão expira sozinha e os dados somem da tela (#15)
 - Investimentos: caixinhas atreladas ao CDI, com aportes e resgates ligados ao extrato e rendimento bruto e líquido
   de IOF e IR, como estimativa. Para isso o app busca a taxa do CDI no Banco Central (#13)

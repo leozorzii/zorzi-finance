@@ -78,7 +78,7 @@ Planejamento em `docs/OPEN_FINANCE.md`. Uso pessoal: até 5 conexões, atualiza�
 - [x] Docker Compose com Postgres, API, front, healthchecks e `/ready`
 - [x] CI no GitHub Actions: testes nos dois bancos, lint, tipos, build, migrações e Compose
 - [x] Check único `CI Success`, título e branch do PR, barreira contra dados reais, CodeQL, Dependabot e release por tag (PRs #26, #30, #31)
-- [ ] Backup e restauração do banco
+- [x] Backup e restauração do banco (`python -m app.backup`, spec 0015)
 - [ ] Autenticação, HTTPS e domínio
   - [x] Login, parte 1: usuário, sessões, limite de tentativas e `/auth/*` (spec 0015)
   - [x] Login, parte 2: bloquear as outras rotas, `Origin`/`Host`/CORS, tela, demo, e2e, Compose e nginx

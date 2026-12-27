@@ -4,7 +4,7 @@
 
 **Finanças pessoais que rodam no seu computador: importe os extratos do banco, categorize e veja para onde o dinheiro vai.**
 
-![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0-D71F00?logo=sqlalchemy&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
@@ -235,7 +235,7 @@ campos próprios, e a linha original fica guardada em `raw_data`).
 
 | Camada | Tecnologias |
 |---|---|
-| **Backend** | Python 3.12+, FastAPI, SQLAlchemy 2 (síncrono), Alembic, Pydantic v2 e pydantic-settings |
+| **Backend** | Python 3.14, FastAPI, SQLAlchemy 2 (síncrono), Alembic, Pydantic v2 e pydantic-settings |
 | **Banco** | SQLite em desenvolvimento, Postgres 16 no Docker (os mesmos testes rodam nos dois) |
 | **Frontend** | Vite, React 19, TypeScript (strict), Tailwind 4, TanStack Query, React Router, componentes no estilo shadcn/ui |
 | **Testes e qualidade** | pytest (SQLite em memória e Postgres), Vitest + Testing Library, Playwright, ruff, oxlint, `tsc` |
@@ -287,7 +287,7 @@ primeiro terminal mostrou (`demo`). A API da demo usa a porta
 
 ## Como rodar
 
-Pré-requisitos: [uv](https://docs.astral.sh/uv/), Node.js 22.12 ou mais novo (o recomendado está em `.nvmrc`) e Git. O projeto foi desenvolvido no Windows com PowerShell.
+Pré-requisitos: [uv](https://docs.astral.sh/uv/), Node.js 22.12 ou mais novo (o recomendado está em `.nvmrc`) e Git. O projeto foi desenvolvido no Windows com PowerShell. No Windows, instale antes o Python 3.14 do [python.org](https://www.python.org/downloads/): sem ele o `uv` baixa um, e o login fica bem mais lento.
 
 ```bash
 # Backend (API em http://localhost:8000)
@@ -322,6 +322,64 @@ Dá para trocar a senha e sair pelo botão da conta, no topo. A sessão dura 12 
   `Secure` fora do HTTPS), ponha `SESSION_COOKIE_SECURE=false` em `backend/.env`.
 - Abriu o front em outra porta ou endereço? Inclua-o em `APP_ORIGINS` (lista JSON, em `backend/.env`), senão o
   login é recusado.
+
+### Backup, restauração e atualização
+
+Dentro de `backend/`:
+
+```powershell
+uv run python -m app.backup create               # grava em data/backups/
+uv run python -m app.backup create D:\copia.db   # ou no arquivo que você escolher
+uv run python -m app.backup restore D:\copia.db  # com a API parada; pede confirmação
+```
+
+Com o Docker Compose, acrescente `--docker` (o arquivo termina em `.dump`, e o comando roda no seu computador,
+não dentro do contêiner):
+
+```powershell
+uv run python -m app.backup create --docker
+docker compose stop api                       # só para restaurar
+uv run python -m app.backup restore --docker ..\data\backups\NOME.dump
+docker compose up -d --build
+```
+
+A restauração prepara o banco à parte, aplica as migrações, encerra todas as sessões e só então troca o atual,
+guardando antes uma cópia dele em `data/backups/`. A senha volta a ser a do backup (se ele for anterior ao login,
+rode `create-user`). Restaure só arquivos que você mesmo gerou. No SQLite, o comando confere se a API está parada
+pela porta 8000 (mude com `--port`). Se o banco atual estiver estragado, o `restore` não grava por cima: mova o arquivo
+(e os terminados em `-journal` e `-wal`) para outra pasta e rode de novo.
+
+No Postgres, o banco atual é renomeado antes da troca e a cópia de segurança sai dele. Se a restauração for
+interrompida no meio (queda de energia, janela fechada), ele continua lá, com um nome `zorzi_old_…` que o comando
+mostra na tela: não o apague. Quando há `-journal` ou `-wal` no SQLite, são guardadas duas cópias de segurança.
+
+O backup tem os seus dados reais, sem criptografia. Guarde uma cópia fora deste computador, em lugar seu, e nunca
+no git. Nada é feito sozinho: rode o `create` de tempos em tempos.
+
+**Para atualizar o app**, faça o backup antes de migrar o banco. Pare a API e, na raiz do repositório:
+
+```powershell
+git pull
+cd backend
+uv sync
+uv run python -m app.backup create      # funciona no banco ainda sem as migrações novas
+uv run alembic upgrade head
+cd ../frontend
+npm install
+```
+
+Vindo de uma versão sem login, crie o usuário depois de migrar: `uv run python -m app.auth create-user`
+(no Docker, `docker compose exec api python -m app.auth create-user`).
+
+No Docker, `up --build` já migra o banco, então o backup vem antes dele:
+
+```powershell
+git pull
+cd backend
+uv sync
+uv run python -m app.backup create --docker
+docker compose up -d --build
+```
 
 ### Com Docker (Postgres)
 
@@ -422,7 +480,7 @@ zorzi-finance/
   parcelas 2 em diante (e o dashboard por data de caixa) fica errado. O modo demo assume o mês da
   cobrança, então não serve de prova.
 - **A projeção de parcelas é uma estimativa:** não sabe de antecipações nem cancelamentos futuros.
-- **Ainda não publique na internet.** Há login com senha, mas falta HTTPS, segundo fator e backup
+- **Ainda não publique na internet.** Há login com senha, mas faltam HTTPS e segundo fator
   ([#15](https://github.com/leozorzii/zorzi-finance/issues/15)).
 - **Transferências entre as suas contas não são detectadas** (fora os casos listados em
   [O que não é gasto](#o-que-não-é-gasto)). Um Pix para você mesmo pode aparecer como gasto, e o
@@ -436,12 +494,12 @@ zorzi-finance/
 - **As metas usam a data da compra**, mesmo com o painel em data de caixa.
 - **O app acessa o Banco Central** para buscar a taxa do CDI ([como desligar](#investimentos)).
 - Deduplicação no cartão tem os limites descritos em [Deduplicação](#deduplicação).
-- Sem backup automático.
+- O [backup](#backup-restauração-e-atualização) é manual, sem agendamento nem criptografia.
 
 ## Privacidade e segurança
 
 São dados financeiros reais, então: `data/`, `*.csv` (exceto as fixtures), `*.db` e `.env` ficam fora
-do git; as fixtures de teste são anonimizadas; descrições e valores não vão para logs. Antes de
+do git, assim como os backups (`*.db` e `*.dump`); as fixtures de teste são anonimizadas; descrições e valores não vão para logs. Antes de
 publicar na internet serão necessários autenticação, HTTPS, CORS restrito e backup do banco.
 
 ## Documentação
