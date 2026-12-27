@@ -30,7 +30,7 @@ describe('AppNav', () => {
     renderApp(<AppNav />)
 
     await user.click(more())
-    await user.click(screen.getByRole('link', { name: 'Contas' }))
+    await user.click(screen.getByRole('link', { name: 'Gastos fixos' }))
     expect(more()).toHaveAttribute('aria-expanded', 'false')
 
     await user.click(more())

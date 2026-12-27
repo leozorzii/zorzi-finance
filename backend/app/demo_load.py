@@ -8,8 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.demo_data import CLOSING_DAY, DUE_DAY, demo_files, first_day_of_window
-from app.models import Account, Category
+from app.models import Account, Category, FixedExpense
 from app.seed import seed_defaults
+from app.services import fixed_expenses as fixed_service
 from app.services import goals as goals_service
 from app.services.importing import confirm_import
 
@@ -64,6 +65,45 @@ def _load_goals(session: Session, today: date) -> None:
         session.commit()
 
 
+# (nome, categoria, valor previsto, dia de vencimento, como os meses foram pagos)
+_DEMO_FIXED = [
+    ("Academia", "Saúde", "99.90", 10, "linked"),  # o extrato da demo tem o débito
+    ("Internet", "Outros", "109.90", 12, "suggested"),  # o mês atual fica para confirmar
+    ("Plano de celular", "Outros", "49.90", 31, "manual"),  # sem lançamento no extrato
+]
+
+
+def _load_fixed_expenses(session: Session, today: date) -> None:
+    """Gastos fixos fictícios, pagos nos meses passados. Só mexe no que acabou de criar."""
+    categories = {c.name: c.id for c in session.scalars(select(Category))}
+    existing = set(session.scalars(select(FixedExpense.name)))
+    start = first_day_of_window(today)
+    for name, category, amount, due_day, paid_how in _DEMO_FIXED:
+        if name in existing:
+            continue
+        expense = fixed_service.create(
+            session,
+            name=name,
+            category_id=categories[category],
+            amount=Decimal(amount),
+            due_day=due_day,
+            starts_on=start,
+        )
+        month = start
+        while month <= today:
+            current = (month.year, month.month) == (today.year, today.month)
+            if paid_how == "manual" and not current:
+                fixed_service.mark_paid(
+                    session, expense, month, paid_on=None, amount=None, today=today
+                )
+            elif paid_how == "linked" or (paid_how == "suggested" and not current):
+                items = fixed_service.list_month(session, month=month, today=today).items
+                found = next(i for i in items if i.expense_id == expense.id).suggestions
+                if found:  # no começo do mês o débito pode ainda não ter acontecido
+                    fixed_service.link(session, expense, month, found[0].id, today=today)
+            month = date(month.year + month.month // 12, month.month % 12 + 1, 1)
+
+
 def load_demo(session: Session, today: date) -> int:
     """Cria o que falta e devolve quantos lançamentos novos entraram. Idempotente."""
     seed_defaults(session)  # categorias e regras padrão, sem dados pessoais
@@ -84,4 +124,5 @@ def load_demo(session: Session, today: date) -> int:
         )
         imported += result.imported
     _load_goals(session, today)
+    _load_fixed_expenses(session, today)
     return imported
