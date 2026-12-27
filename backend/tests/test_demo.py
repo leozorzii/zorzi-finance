@@ -1,9 +1,12 @@
 """Modo demo: dados inventados, carga idempotente e a trava que protege o banco real."""
 
 import os
+import socket
 import sqlite3
 import subprocess
 import sys
+import time
+import urllib.request
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -224,3 +227,91 @@ def test_the_api_started_by_the_demo_cannot_see_personal_settings(
 
     assert os.environ["DATABASE_URL"].endswith("/demo.db")
     assert not Path(os.environ["SEED_FILE"]).exists()
+
+
+# Espião instalado em todo processo Python do teste (o comando e o Alembic que ele chama): anota e
+# barra qualquer acesso à pasta data/, onde ficam o banco e o seed padrão.
+SPY = """
+import os, sys
+
+DATA = os.path.normcase(os.environ["SPY_DATA_DIR"])
+
+def log(line):
+    with real_open(os.environ["SPY_LOG"], "a", encoding="utf-8") as file:
+        file.write(line + "\\n")
+
+def touches_data(value):
+    if not isinstance(value, (str, os.PathLike)):
+        return False
+    return DATA in os.path.normcase(os.path.abspath(os.fsdecode(value)))
+
+def audit(event, args):
+    if event in ("open", "os.mkdir", "sqlite3.connect") and args and touches_data(args[0]):
+        log(f"TOCOU {event} {args[0]}")
+        raise PermissionError("o teste proíbe tocar em data/")
+
+def stat(path, *args, **kwargs):  # `Path.exists()` não gera evento de auditoria
+    # Só o que está DENTRO da pasta: a trava precisa olhar a própria data/ para recusá-la.
+    if touches_data(path) and os.path.normcase(os.path.abspath(path)) != DATA:
+        log(f"TOCOU stat {path}")
+    return real_stat(path, *args, **kwargs)
+
+real_open, real_stat = open, os.stat
+os.stat = stat
+log("espiao ligado")
+sys.addaudithook(audit)
+"""
+
+
+def free_port() -> int:
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        return server.getsockname()[1]
+
+
+def wait_until_ready(process: subprocess.Popen, port: int) -> None:
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline and process.poll() is None:
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/ready", timeout=2).close()
+            return
+        except OSError:
+            time.sleep(0.2)
+    pytest.fail("a API da demo não respondeu")
+
+
+def test_the_command_and_its_api_never_reach_the_default_database_or_seed(tmp_path: Path):
+    (tmp_path / "sitecustomize.py").write_text(SPY, encoding="utf-8")
+    log = tmp_path / "spy.log"
+    # Sem DATABASE_URL e SEED_FILE: valem os padrões do app, que apontam para data/.
+    env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "SEED_FILE")}
+    env |= {
+        "PYTHONPATH": str(tmp_path),
+        "SPY_LOG": str(log),
+        "SPY_DATA_DIR": str(REPO_ROOT / "data"),
+    }
+    port = free_port()
+    command = [sys.executable, "-m", "app.demo", "--db", str(tmp_path / "demo.db")]
+
+    with (tmp_path / "out.txt").open("w") as output:
+        process = subprocess.Popen(
+            [*command, "--serve", "--port", str(port)],
+            cwd=BACKEND,
+            env=env,
+            stdout=output,
+            stderr=output,
+        )
+        try:
+            wait_until_ready(process, port)
+        except BaseException:
+            print(
+                log.read_text(encoding="utf-8"), (tmp_path / "out.txt").read_text(errors="replace")
+            )
+            raise
+        finally:
+            process.terminate()
+            process.wait(timeout=30)
+
+    lines = log.read_text(encoding="utf-8").splitlines()
+    assert lines.count("espiao ligado") >= 2  # o comando e o Alembic
+    assert [line for line in lines if line.startswith("TOCOU")] == []

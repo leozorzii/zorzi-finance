@@ -90,19 +90,24 @@ cd backend
 uv sync
 uv run python -m app.demo --serve
 
-# terminal 2: interface em http://localhost:5173
+# terminal 2 (um terminal novo, PowerShell): interface apontada para a API da demo
 cd frontend
 npm install
+$env:API_PROXY_TARGET = "http://localhost:8010"   # no bash: export API_PROXY_TARGET=...
 npm run dev
 ```
+
+Abra o endereço que o Vite mostrar (normalmente http://localhost:5173). A API da demo usa a porta
+**8010**, e não a 8000 do app normal, para a interface nunca misturar os dois. A variável
+`API_PROXY_TARGET` vale até o terminal ser fechado.
 
 - **Seus dados não são tocados:** o comando se recusa a usar a pasta `data/` ou um banco que já
   exista com outras contas, e não lê o `data/seed.json`.
 - **Pode rodar quantas vezes quiser:** nada é duplicado; em outro dia, só entram os lançamentos que
   faltavam. Para começar do zero, pare a API e apague `backend/demo.db`.
 - Se você criar ou excluir contas dentro da demo, o comando passa a recusar aquele arquivo: apague-o.
-- Sem `--serve`, o comando só carrega os dados. A porta 8000 já está em uso? Use `--port 8001` e,
-  no terminal do frontend, `$env:API_PROXY_TARGET = "http://localhost:8001"` antes do `npm run dev`.
+- Sem `--serve`, o comando só carrega os dados. A porta 8010 já está em uso? Use `--port` e ajuste
+  o `API_PROXY_TARGET` para a mesma porta.
 - Os lançamentos passam pela importação de verdade (parser, deduplicação e regras), a partir de CSVs
   gerados em memória (`app/demo_data.py`). Pessoas, valores e compras são inventados; algumas marcas
   conhecidas (Uber, Spotify…) aparecem só para acionar as regras padrão.

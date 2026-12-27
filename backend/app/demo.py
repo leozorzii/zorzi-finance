@@ -16,6 +16,8 @@ from pathlib import Path
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = BACKEND_DIR.parent
 DEFAULT_DEMO_DB = BACKEND_DIR / "demo.db"  # fora de data/, e o .gitignore já ignora *.db
+# Diferente da 8000 da API normal: assim o front da demo nunca conversa com os seus dados reais.
+DEFAULT_PORT = 8010
 
 
 class DemoRefusedError(Exception):
@@ -65,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--db", type=Path, default=DEFAULT_DEMO_DB, help="arquivo do banco da demo")
     parser.add_argument("--serve", action="store_true", help="sobe a API com o banco da demo")
-    parser.add_argument("--port", type=int, default=8000, help="porta da API (com --serve)")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="porta da API (com --serve)")
     args = parser.parse_args(argv)
 
     path = args.db.resolve()
@@ -97,7 +99,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.serve:
         import uvicorn
 
-        print(f"API com os dados fictícios em http://localhost:{args.port}", flush=True)
+        url = f"http://localhost:{args.port}"
+        print(f"API com os dados fictícios em {url}")
+        print("Em outro terminal, na pasta frontend (PowerShell):")
+        print(f'  $env:API_PROXY_TARGET = "{url}"; npm run dev', flush=True)
         uvicorn.run("app.main:app", host="127.0.0.1", port=args.port)
     engine.dispose()
     return 0
