@@ -18,6 +18,7 @@ from app.routers import (
     health,
     imports,
     installments,
+    investments,
     reports,
     rule_runs,
     rules,
@@ -63,6 +64,7 @@ app.include_router(bill_links.router)
 app.include_router(dashboard.router)
 app.include_router(goals.router)
 app.include_router(fixed_expenses.router)
+app.include_router(investments.router)
 app.include_router(reports.router)
 app.include_router(rules.router)
 app.include_router(rule_runs.router)
