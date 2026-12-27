@@ -17,7 +17,7 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 from decimal import ROUND_DOWN, Decimal
 
-from sqlalchemy import BigInteger, cast, func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import Category, Goal, GoalVersion, Transaction
@@ -28,6 +28,7 @@ from app.schemas.goal import (
     GoalsRead,
 )
 from app.services.dashboard import load_net_spending, selected_banks
+from app.services.reports_scope import is_bill_payment
 
 HISTORY_PERIODS = 6
 ZERO = Decimal("0.00")
@@ -147,16 +148,19 @@ def _invested(session: Session, today: date) -> list[Movement]:
     """Aplicações contam a favor e resgates contra.
 
     Esses lançamentos ficam fora dos relatórios, por isso não dá para usar a consulta de gastos.
-    A soma é em centavos inteiros, como no dashboard.
+    Pagamento de fatura não é aporte, mesmo que o usuário o ponha numa categoria de investimento.
+    A soma é feita aqui, em `Decimal`: o SQLite somaria `NUMERIC` como float.
     """
-    cents = func.sum(cast(func.round(-Transaction.amount * 100), BigInteger))
     query = (
-        select(Transaction.date, cents)
+        select(Transaction.date, Transaction.amount, Transaction.description, Transaction.bank_type)
         .join(Category, Category.id == Transaction.category_id)
         .where(Category.kind == "investment", Transaction.date <= today)
-        .group_by(Transaction.date)
     )
-    return [(day, "", Decimal(int(total)).scaleb(-2)) for day, total in session.execute(query)]
+    return [
+        (day, "", -amount)
+        for day, amount, description, bank_type in session.execute(query)
+        if not is_bill_payment(description, bank_type)
+    ]
 
 
 def list_goals(session: Session, *, year: int, month: int, today: date) -> GoalsRead:

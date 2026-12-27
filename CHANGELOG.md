@@ -12,6 +12,7 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Corrigido
 
+- Metas: pagamento de fatura posto numa categoria de investimento não conta mais como aporte (#46)
 - Parcelas: um estorno numerado como parcela não apaga mais a previsão da parcela de outra compra (#44)
 
 ## [0.1.0] - 2026-12-27

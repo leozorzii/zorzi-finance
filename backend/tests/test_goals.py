@@ -359,3 +359,14 @@ def test_seed_goal_with_unknown_category_fails(session, tmp_path):
 
     with pytest.raises(ValueError, match="categoria"):
         seed_defaults(session, goals=load_goals(path), today=TODAY)
+
+
+def test_bill_payment_recategorized_as_investment_is_not_a_saving(client, add):
+    add(date(2026, 12, 6), "-300.00", "Investimento", "Aplicação RDB")
+    add(date(2026, 12, 7), "100.00", "Investimento", "Resgate RDB")
+    add(date(2026, 12, 8), "-900.00", "Investimento", "Pagamento de fatura")
+    create(client, kind="saving", period="month", amount="500.00")
+
+    [goal] = listing(client)
+
+    assert goal["current"]["actual"] == "200.00"
