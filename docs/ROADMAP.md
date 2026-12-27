@@ -18,8 +18,9 @@
 - [x] Frontend: testar o fluxo com a API real e as duas fixtures
 - [x] Importador do extrato da conta Nubank em CSV (Pix, débito, entradas), com fixture anonimizada, `external_id` na deduplicação, `Category.kind`, `bank_type` e `note` (branch `feat/account-statement-importer`)
 - [ ] UI: fila "A confirmar" com ações Renda / Repasse / Reembolso, e a lista de pessoas conhecidas editável (hoje só em `data/seed.json`)
-- [ ] Abater reembolsos (Pix reembolsado) do gasto da categoria no endpoint do dashboard
-- [ ] Pagamento de fatura no extrato (hoje já é transferência interna fora dos relatórios) ligado ao cartão por `transfer_pair_id`, e o boleto ao Banco Inter ligado ao cartão Inter quando o importer do Inter existir
+- [x] Abater do gasto da categoria os reembolsos marcados pelo banco (PR #23)
+- [x] Pagamento de fatura do extrato ligado ao cartão por `transfer_pair_id`, com confirmação (`services/bill_links.py`, tela `/faturas`, PR #24)
+- [ ] Ligar o boleto ao Banco Inter ao cartão Inter, quando o importer do Inter existir
 
 Regras no histórico, contas, relatório CSV e correções de regras e busca entraram pela PR #4.
 
@@ -32,20 +33,25 @@ Regras no histórico, contas, relatório CSV e correções de regras e busca ent
 - [x] Modo demo com dados fictícios em banco separado (`app/demo.py`, issue #5)
 - [x] Texto de comparação correto em mês encerrado (issue #9)
 - [x] Testes de ponta a ponta com Playwright, também no CI (`frontend/e2e/`, issue #10)
-- [x] Primeira versão do README de portfólio, com capturas e diagramas (issue #11 segue aberta)
+- [x] README de portfólio, com capturas do modo demo e diagramas de arquitetura e de dados (issue #11)
 - [ ] Desenhar no dashboard o que ainda vai cair (parcelas futuras; ver Fase 3)
-- [ ] Metas com progresso
+- [x] Metas com progresso e histórico: limite por categoria ou do mês e meta de aporte (`services/goals.py`, tela `/metas`, PR #25)
 
 ## Fase 3: importers do Inter, gastos fixos, parcelas futuras, transferências internas
 
 - [x] Parcelas futuras: `GET /installments` e tela `/parcelas` (`services/installments.py`, issue #6)
 - [ ] Confirmar com uma fatura real qual data o Nubank põe nas parcelas 2+ (afeta o `effective_date`)
 - [ ] Importer do Banco Inter, conta e cartão (issue #14, aguarda CSV de exemplo)
-- [ ] Gastos fixos (issue #12)
+- [x] Gastos fixos fora da fatura: tela `/gastos-fixos`, marcação de pago e lançamento sugerido (issue #12, PR #35)
 - [ ] Importação de planilhas .xlsx (pandas + openpyxl), com mapeamento de colunas na prévia
 - [ ] Regras de categorização por nome do destinatário do Pix
 
 ## Fase 4: investimentos com CDI, IR e projeção de reserva
+
+- [x] Caixinhas atreladas ao CDI, com aportes e resgates ligados ao extrato e rendimento bruto e líquido de IOF e IR (`services/yields.py`, tela `/investimentos`, issue #13, PR #41)
+- [ ] Conferir com um resgate real se "Resgate RDB" é o valor líquido, e comparar o saldo estimado com o de uma caixinha real
+- [ ] Projeção de reserva
+
 ## Fase 5: Open Finance (Pluggy / Meu Pluggy)
 
 Planejamento em `docs/OPEN_FINANCE.md`. Uso pessoal: até 5 conexões, atualização a cada 24 h, sem atualização manual, autorização de 1 ano.
@@ -67,5 +73,6 @@ Planejamento em `docs/OPEN_FINANCE.md`. Uso pessoal: até 5 conexões, atualiza�
 
 - [x] Docker Compose com Postgres, API, front, healthchecks e `/ready`
 - [x] CI no GitHub Actions: testes nos dois bancos, lint, tipos, build, migrações e Compose
+- [x] Check único `CI Success`, título e branch do PR, barreira contra dados reais, CodeQL, Dependabot e release por tag (PRs #26, #30, #31)
 - [ ] Backup e restauração do banco
 - [ ] Autenticação, HTTPS e domínio
