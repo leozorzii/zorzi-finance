@@ -151,6 +151,6 @@ def replay(
             if used < lot.principal:
                 left.append(replace(lot, principal=lot.principal - used))
         remaining = left
-        if need > 0 and not redemption.full:
+        if need > 0:
             shortfalls[redemption.key] = need
     return Replay(remaining, shortfalls)

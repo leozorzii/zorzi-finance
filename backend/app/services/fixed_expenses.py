@@ -205,7 +205,8 @@ def list_month(session: Session, *, month: date, today: date) -> FixedExpensesRe
     found.sort(key=lambda row: (row[4], row[0].name))
 
     margin = timedelta(days=MAX_DAYS_APART)
-    free = _free_candidates(session, month - margin, due_date(month, 31) + margin) if found else []
+    end_date = min(today, due_date(month, 31) + margin)
+    free = _free_candidates(session, month - margin, end_date) if found else []
     linked = _linked(
         session, [p.transaction_id for _, _, p, _, _ in found if p and p.transaction_id]
     )
@@ -316,6 +317,10 @@ def update(
     session.commit()
 
 
+def _next_month(month: date) -> date:
+    return date(month.year + month.month // 12, month.month % 12 + 1, 1)
+
+
 def end(session: Session, expense: FixedExpense, today: date) -> None:
     """Encerra a partir do mês atual, ou do primeiro depois dele que ainda não foi pago.
 
@@ -325,8 +330,18 @@ def end(session: Session, expense: FixedExpense, today: date) -> None:
     month = _default_month(expense, today)
     paid = {payment.month for payment in expense.payments}
     while month in paid:
-        month = date(month.year + month.month // 12, month.month % 12 + 1, 1)
+        month = _next_month(month)
+    # Preserve o previsto dos meses pagos depois de uma lacuna antes de cortar as versões.
+    prepaid = []
+    for paid_month in sorted(p for p in paid if p > month):
+        version, expected = _occurrence(expense, paid_month)
+        prepaid.append((paid_month, expected, version.due_day))
     _set_version(expense, month, None, expense.versions[-1].due_day)
+    for paid_month, expected, due_day in prepaid:
+        _set_version(expense, paid_month, expected, due_day)
+        following = _next_month(paid_month)
+        if following not in paid:
+            _set_version(expense, following, None, due_day)
     # Nunca chegou a valer e não tem pagamento: não há histórico para guardar.
     if not expense.payments and all(v.amount is None for v in expense.versions):
         session.delete(expense)

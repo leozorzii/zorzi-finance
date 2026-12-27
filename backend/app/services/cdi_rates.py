@@ -60,8 +60,12 @@ def fetch_sgs(series: int, start: date, end: date) -> list[tuple[date, Decimal]]
     except HTTPError as error:
         # Só este 404 quer dizer "sem valores no período". Outro (proxy, manutenção) marcaria o
         # trecho como coberto sem ter taxa nenhuma.
-        if error.code == 404 and b"Value(s) not found" in error.read():
-            return []
+        if error.code == 404:
+            try:
+                if b"Value(s) not found" in error.read():
+                    return []
+            except (OSError, HTTPException) as read_error:
+                raise RatesUnavailable(type(read_error).__name__) from read_error
         raise RatesUnavailable(f"HTTP {error.code}") from error
     except (OSError, HTTPException, ValueError, KeyError, TypeError, InvalidOperation) as error:
         raise RatesUnavailable(type(error).__name__) from error
