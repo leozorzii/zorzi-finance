@@ -61,7 +61,7 @@ def _create_user(session: Session, username: str | None, from_stdin: bool) -> st
     return f"Usuário {username} criado."
 
 
-def _reset_password(session: Session, from_stdin: bool) -> str:
+def _reset_access(session: Session, from_stdin: bool) -> str:
     user = session.scalars(select(User)).first()
     if user is None:
         raise CommandError("Ainda não há usuário. Use create-user.")
@@ -90,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.command == "create-user":
                 message = _create_user(session, args.username, args.password_stdin)
             else:
-                message = _reset_password(session, args.password_stdin)
+                message = _reset_access(session, args.password_stdin)
     except CommandError as error:
         print(error, file=sys.stderr)
         return 1
