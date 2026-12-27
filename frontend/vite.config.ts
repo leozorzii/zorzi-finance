@@ -10,6 +10,9 @@ export default defineConfig({
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
   server: {
+    // Acesso pelos seus aparelhos com `tailscale serve`: só nomes da sua rede Tailscale. Vale também
+    // para o `vite preview`.
+    allowedHosts: ['.ts.net'],
     // No dev, o front chama /api/... e o Vite repassa para o FastAPI (sem CORS).
     proxy: {
       '/api': {
@@ -25,5 +28,8 @@ export default defineConfig({
     // com o comentário `// @vitest-environment jsdom` no topo do arquivo.
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['src/test/setup.ts'],
+    // Ver src/test/setup.ts.
+    testTimeout: 20_000,
   },
 })

@@ -14,6 +14,7 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Adicionado
 
+- Dá para usar o app no celular e em outros aparelhos seus pelo Tailscale, com HTTPS e sem publicar na internet
 - Backup e restauração do banco: `uv run python -m app.backup create` e `restore` (no Docker, com `--docker`). Faça o
   backup antes de atualizar (#15)
 - Tela de login, sair e trocar a senha; a sessão expira sozinha e os dados somem da tela (#15)
@@ -26,6 +27,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 ### Corrigido
 
 - Metas: uma meta que termina no futuro continua ativa até lá, em vez de aparecer como encerrada (#63)
+- Login: uma falha de rede ou do servidor ao conferir a sessão esconde a tela sem perder o formulário pela metade, também
+  durante a troca de senha (#66)
 - Metas: criar a mesma meta duas vezes ao mesmo tempo mostra aviso em vez de erro (#59)
 - Relatório: o CSV soma o mesmo total do painel quando o arquivo traz mais de duas casas decimais (#57)
 - Gastos fixos: desmarcar um mês pago adiantado volta a abri-lo, e débito com data futura não conta como pagamento (#55)
