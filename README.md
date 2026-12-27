@@ -141,6 +141,10 @@ npm run test
 npm run lint
 npm run typecheck
 npm run build
+
+# ponta a ponta (Playwright, só Chromium): sobe a API e o front nas portas 8012 e 5182
+npx playwright install chromium   # só na primeira vez
+npm run e2e
 ```
 
 ## Estrutura
