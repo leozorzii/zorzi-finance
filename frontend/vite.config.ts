@@ -25,5 +25,8 @@ export default defineConfig({
     // com o comentário `// @vitest-environment jsdom` no topo do arquivo.
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['src/test/setup.ts'],
+    // Ver src/test/setup.ts.
+    testTimeout: 20_000,
   },
 })
