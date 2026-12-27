@@ -303,3 +303,34 @@ describe('prévia de outra conta ou de outro arquivo', () => {
     expect(screen.queryByRole('button', { name: 'Confirmar importação' })).not.toBeInTheDocument()
   })
 })
+
+describe('leitura do arquivo', () => {
+  it('não deixa o botão travado se a conta mudar antes de o cabeçalho ser lido', async () => {
+    let finishReading = () => {}
+    vi.stubGlobal(
+      'FileReader',
+      class {
+        result = 'date,title,amount\n'
+        onload: (() => void) | null = null
+        readAsText() {
+          finishReading = () => this.onload?.()
+        }
+      },
+    )
+    mockApi({
+      'GET /accounts': () => [card, { ...card, id: 'acc-2', name: 'Cartão Reserva' }],
+      'GET /categories': () => categories,
+      'GET /imports': () => [],
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('option', { name: /Nubank Cartão/ })
+    await user.upload(screen.getByLabelText('Arquivo CSV'), new File(['x'], 'f.csv', { type: 'text/csv' }))
+
+    await user.selectOptions(screen.getByLabelText('Conta'), 'acc-2')
+    await act(async () => finishReading())
+
+    expect(screen.getByRole('button', { name: 'Gerar prévia' })).toBeEnabled()
+    expect(screen.getByTestId('file-kind')).toBeInTheDocument()
+  })
+})

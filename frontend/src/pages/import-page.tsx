@@ -39,6 +39,8 @@ export function ImportPage() {
   // Sobe toda vez que a prévia deixa de valer (outra conta, outro arquivo, cancelar, confirmar).
   // Uma resposta que chega depois, de um pedido anterior, é ignorada.
   const generation = useRef(0)
+  // Separado da geração: trocar a conta não pode descartar a leitura do arquivo escolhido.
+  const latestFile = useRef<File | null>(null)
   const preview = shown?.data ?? null
 
   // O tipo do CSV (fatura do cartão ou extrato) decide a conta sugerida; escolher à mão vence.
@@ -95,6 +97,7 @@ export function ImportPage() {
   }
 
   function onFileChange(next: File | null) {
+    latestFile.current = next
     invalidatePreview()
     setResult(null)
     setReadingFile(false)
@@ -109,13 +112,12 @@ export function ImportPage() {
     setFileKind(null)
     if (!next) return
     setReadingFile(true)
-    const asked = generation.current
     void readHead(next)
       .then((head) => {
-        if (asked === generation.current) setFileKind(accountKindForCsv(head))
+        if (latestFile.current === next) setFileKind(accountKindForCsv(head))
       })
       .finally(() => {
-        if (asked === generation.current) setReadingFile(false)
+        if (latestFile.current === next) setReadingFile(false)
       })
   }
 
