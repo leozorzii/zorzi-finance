@@ -16,6 +16,7 @@
  * Nenhum cálculo financeiro acontece aqui: o componente só formata e desenha o que recebe.
  */
 import * as React from 'react'
+import { smoothPath } from '@/lib/chart-paths'
 import { deltaSemantics, makeFormatters, type Formatters } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -145,23 +146,6 @@ function useSize() {
     return () => observer.disconnect()
   }, [])
   return [ref, size] as const
-}
-
-/** Curva suave por pontos (Catmull-Rom convertida em béziers cúbicos). */
-function smooth(points: [number, number][]) {
-  const n = points.length
-  if (n < 2) return ''
-  const at = (i: number) => points[Math.max(0, Math.min(n - 1, i))]
-  let d = `M${points[0][0]},${points[0][1]}`
-  for (let i = 0; i < n - 1; i++) {
-    const p0 = at(i - 1)
-    const p1 = at(i)
-    const p2 = at(i + 1)
-    const p3 = at(i + 2)
-    const k = 0.18
-    d += `C${p1[0] + (p2[0] - p0[0]) * k},${p1[1] + (p2[1] - p0[1]) * k} ${p2[0] - (p3[0] - p1[0]) * k},${p2[1] - (p3[1] - p1[1]) * k} ${p2[0]},${p2[1]}`
-  }
-  return d
 }
 
 function CountUp({
@@ -448,7 +432,7 @@ function TrendChart({
   const ticks: number[] = []
   if (!empty) for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(v)
   const P = vals.map((v, i) => [14 + (i / Math.max(1, vals.length - 1)) * (W - 66), Y(v)] as [number, number])
-  const d = W && !empty ? smooth(P) : ''
+  const d = W && !empty ? smoothPath(P) : ''
   const last = P[P.length - 1]
 
   const move = (e: React.PointerEvent) => {
@@ -608,7 +592,7 @@ function WavesChart({
         const pts = s.values.map(
           (v, i) => [X(i), mid + s.dir * (3 + (v / max) * amp * grow * breathe)] as [number, number],
         )
-        paths.current[j]?.setAttribute('d', smooth(pts))
+        paths.current[j]?.setAttribute('d', smoothPath(pts))
       })
       if (!reduced) raf = requestAnimationFrame(frame)
     }
