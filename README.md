@@ -104,7 +104,8 @@ npm run dev
 - Sem `--serve`, o comando só carrega os dados. A porta 8000 já está em uso? Use `--port 8001` e,
   no terminal do frontend, `$env:API_PROXY_TARGET = "http://localhost:8001"` antes do `npm run dev`.
 - Os lançamentos passam pela importação de verdade (parser, deduplicação e regras), a partir de CSVs
-  gerados em memória (`app/demo_data.py`). Todos os nomes e valores são fictícios.
+  gerados em memória (`app/demo_data.py`). Pessoas, valores e compras são inventados; algumas marcas
+  conhecidas (Uber, Spotify…) aparecem só para acionar as regras padrão.
 
 ## Como rodar
 

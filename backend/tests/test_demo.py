@@ -12,11 +12,12 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.demo import REPO_ROOT, DemoRefusedError, check_target
+from app.demo import REPO_ROOT, DemoRefusedError, _point_app_to, check_target
 from app.demo_data import demo_files, first_day_of_window
 from app.demo_load import load_demo
 from app.importers.detect import parse_file
 from app.models import Category, ImportLog, Transaction
+from app.seed import KNOWN_PEOPLE_RULE
 
 BACKEND = Path(__file__).resolve().parents[1]
 TODAY = date(2026, 12, 27)
@@ -197,3 +198,29 @@ def test_command_is_idempotent_and_ignores_the_configured_database(tmp_path: Pat
     assert refused.returncode == 1
     assert "Recusado" in refused.stderr
     assert real.read_bytes() == before
+
+
+def test_command_ignores_the_personal_seed_file(tmp_path: Path):
+    personal = tmp_path / "seed.json"
+    personal.write_text('{"known_people": ["PESSOA DE TESTE"]}', encoding="utf-8")
+    target = tmp_path / "demo.db"
+
+    result = run_demo("--db", str(target), env=os.environ | {"SEED_FILE": str(personal)})
+
+    assert result.returncode == 0, result.stderr
+    connection = sqlite3.connect(target)
+    names = {row[0] for row in connection.execute("SELECT name FROM rules")}
+    connection.close()
+    assert KNOWN_PEOPLE_RULE not in names
+
+
+def test_the_api_started_by_the_demo_cannot_see_personal_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///outro.db")  # o monkeypatch restaura no fim
+    monkeypatch.setenv("SEED_FILE", "seed.json")
+
+    _point_app_to(tmp_path / "demo.db")
+
+    assert os.environ["DATABASE_URL"].endswith("/demo.db")
+    assert not Path(os.environ["SEED_FILE"]).exists()

@@ -1,6 +1,7 @@
 """Dados fictícios do modo demo, no formato dos CSVs do Nubank. Funções puras, sem banco.
 
-Tudo aqui é inventado (pessoas, lojas e valores). Os dados são **determinísticos**: cada mês é
+Pessoas, valores e compras são inventados; algumas marcas conhecidas (Uber, 99, Spotify, Netflix,
+Amazon) aparecem só para acionar as regras padrão. Os dados são **determinísticos**: cada mês é
 sorteado com uma semente que depende só do ano e do mês, e o mês é gerado inteiro antes de cortar
 o que ainda está no futuro. Assim, rodar de novo amanhã só acrescenta linhas; as antigas saem
 idênticas, e a deduplicação da importação as reconhece.

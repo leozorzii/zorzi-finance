@@ -27,13 +27,14 @@ def check_target(path: Path) -> None:
 
     Não grava nada: um arquivo existente é aberto somente para leitura. Na dúvida, recusa.
     """
-    from app.demo_load import DEMO_ACCOUNTS
-
     path = path.resolve()
     if path.is_relative_to((REPO_ROOT / "data").resolve()):
         raise DemoRefusedError("a pasta data/ é dos seus dados reais; escolha outro arquivo.")
     if not path.exists():
         return
+
+    # Só aqui: este import cria a conexão, e antes das recusas ele poderia criar a pasta data/.
+    from app.demo_load import DEMO_ACCOUNTS
 
     demo_ids = {account["id"].hex for account in DEMO_ACCOUNTS.values()}
     try:
