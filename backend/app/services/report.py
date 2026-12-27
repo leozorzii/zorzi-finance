@@ -1,14 +1,17 @@
 """Relatório mensal de gastos em CSV, para abrir numa planilha.
 
-Usa o mesmo filtro do dashboard (`spending_conditions`), então a soma da coluna "Gasto" é o total
-do mês que aparece na tela.
+Usa os mesmos filtros do dashboard (`spending_conditions`, `refund_conditions`) e a mesma regra de
+abatimento, então a soma da coluna "Gasto" é o total líquido do mês que aparece na tela. Reembolso
+vira uma linha negativa, só com a parte que abateu gasto ("0,00" se não sobrou o que abater).
 """
 
 import csv
 import io
+from collections import defaultdict
 from datetime import date
+from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Account, Category, Transaction
@@ -17,6 +20,9 @@ from app.services.dashboard import (
     UNCATEGORIZED,
     considered_span,
     day_column,
+    load_net_spending,
+    refund_conditions,
+    refund_key,
     selected_banks,
     spending_conditions,
 )
@@ -47,12 +53,18 @@ def monthly_csv(
 ) -> bytes:
     span = considered_span(year, month, today, basis)
     day = day_column(basis)
+    banks = selected_banks(session, bank)
+    # Quanto o painel abateu em cada (instituição, categoria, mês): as linhas de reembolso repartem
+    # exatamente isso entre si, na ordem das datas.
+    available: dict[tuple, Decimal] = defaultdict(Decimal)
+    for row in load_net_spending(session, basis=basis, banks=banks, until=span.end):
+        available[refund_key(row.bank, row.category_id, row.day)] += row.refunded
     query = (
-        select(Transaction, Account.name, Category.name)
+        select(Transaction, Account.name, Account.institution, Category.name)
         .join(Account, Account.id == Transaction.account_id)
         .outerjoin(Category, Category.id == Transaction.category_id)
         .where(
-            *spending_conditions(selected_banks(session, bank)),
+            or_(and_(*spending_conditions(banks)), and_(*refund_conditions(banks))),
             day.between(span.start, span.end),
         )
         .order_by(day, Transaction.created_at, Transaction.id)
@@ -62,7 +74,14 @@ def monthly_csv(
     # ";" e vírgula decimal: é o que o Excel em português espera.
     writer = csv.writer(out, delimiter=";")
     writer.writerow(HEADER)
-    for transaction, account_name, category_name in session.execute(query):
+    for transaction, account_name, institution, category_name in session.execute(query):
+        value = -transaction.amount
+        if transaction.amount > 0:  # reembolso
+            own_day = transaction.date if basis == "date" else transaction.effective_date
+            key = refund_key(institution, str(transaction.category_id), own_day)
+            used = min(transaction.amount, available[key])
+            available[key] -= used
+            value = -used if used else Decimal("0.00")
         writer.writerow(
             [
                 transaction.date.strftime("%d/%m/%Y"),
@@ -70,7 +89,7 @@ def monthly_csv(
                 spreadsheet_text(account_name),
                 spreadsheet_text(transaction.description or transaction.bank_type or ""),
                 spreadsheet_text(category_name or UNCATEGORIZED.name),
-                f"{-transaction.amount:.2f}".replace(".", ","),  # Decimal, sem passar por float
+                f"{value:.2f}".replace(".", ","),  # Decimal, sem passar por float
             ]
         )
     return out.getvalue().encode("utf-8-sig")

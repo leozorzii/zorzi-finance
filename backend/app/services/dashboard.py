@@ -5,13 +5,16 @@ resposta a partir dessas linhas, sem acessar o banco, e por isso é fácil de te
 
 O que é gasto: saída (`amount < 0`) que não está fora dos relatórios e cuja categoria é de gasto ou
 não existe. Aqui todo valor já aparece positivo ("gastei 10"), e não com o sinal do banco.
+
+Reembolso (entrada que o banco marca como tal, em categoria de gasto) abate o gasto da mesma
+instituição, categoria e mês (`apply_refunds`). Depois disso, `amount` é o gasto líquido.
 """
 
 import calendar
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from operator import attrgetter
@@ -55,8 +58,13 @@ class DailySpending:
     day: date
     category_id: str
     bank: str
-    amount: Decimal
+    amount: Decimal  # líquido, depois de `apply_refunds`
     count: int
+    refunded: Decimal = Decimal("0.00")  # quanto do gasto do dia os reembolsos cobriram
+
+    @property
+    def gross(self) -> Decimal:
+        return self.amount + self.refunded
 
 
 @dataclass(frozen=True)
@@ -84,7 +92,7 @@ def load_dashboard(
         for row in session.execute(select(Category.id, Category.name, Category.color))
     }
     return build_dashboard(
-        load_spending(session, basis=basis, banks=banks, until=month_span.end),
+        load_net_spending(session, basis=basis, banks=banks, until=month_span.end),
         bank=bank,
         basis=basis,
         banks=banks,
@@ -119,18 +127,48 @@ def spending_conditions(banks: Sequence[str]) -> tuple:
     )
 
 
-def load_spending(
+def refund_conditions(banks: Sequence[str]) -> tuple:
+    """O que abate gasto: entrada marcada pelo banco como reembolso, em categoria de gasto.
+
+    Pix recebido comum nunca abate, e reembolso sem categoria de gasto (Renda, A confirmar, sem
+    categoria) também não. Mesmas junções de `spending_conditions`.
+    """
+    return (
+        Transaction.amount > 0,
+        Transaction.exclude_from_reports.is_(False),
+        # `lower`: o LIKE diferencia maiúsculas no Postgres e não no SQLite.
+        func.lower(Transaction.bank_type).like("reembolso recebido%"),
+        Category.kind == "expense",
+        Account.institution.in_(banks),
+    )
+
+
+def load_net_spending(
     session: Session, *, basis: DateBasis, banks: Sequence[str], until: date
 ) -> list[DailySpending]:
+    """O gasto até `until`, já com os reembolsos até essa data abatidos."""
+    spending = _load_daily(
+        session, spending_conditions(banks), -Transaction.amount, basis=basis, until=until
+    )
+    refunds = _load_daily(
+        session, refund_conditions(banks), Transaction.amount, basis=basis, until=until
+    )
+    return apply_refunds(spending, refunds)
+
+
+def _load_daily(
+    session: Session, conditions: tuple, value, *, basis: DateBasis, until: date
+) -> list[DailySpending]:
+    """Soma `value` (um valor positivo) por dia, categoria e instituição, em ordem de data."""
     day = day_column(basis)
     # Soma em centavos inteiros: o SQLite guarda NUMERIC como ponto flutuante, e somar floats
     # acumula erro. Cada valor vira inteiro ANTES da soma, que então é exata nos dois bancos.
-    cents = func.sum(cast(func.round(-Transaction.amount * 100), BigInteger))
+    cents = func.sum(cast(func.round(value * 100), BigInteger))
     query = (
         select(day, Transaction.category_id, Account.institution, cents, func.count())
         .join(Account, Account.id == Transaction.account_id)
         .outerjoin(Category, Category.id == Transaction.category_id)
-        .where(*spending_conditions(banks), day <= until)
+        .where(*conditions, day <= until)
         .group_by(day, Transaction.category_id, Account.institution)
         .order_by(day)
     )
@@ -144,6 +182,43 @@ def load_spending(
         )
         for spent_on, category_id, institution, total, count in session.execute(query)
     ]
+
+
+# --- Reembolsos -------------------------------------------------------------------------------
+
+
+def refund_key(bank: str, category_id: str, day: date) -> tuple[str, str, int, int]:
+    """Um reembolso só abate gasto com a mesma instituição, categoria e mês."""
+    return bank, category_id, day.year, day.month
+
+
+def apply_refunds(
+    spending: Sequence[DailySpending], refunds: Sequence[DailySpending]
+) -> list[DailySpending]:
+    """Distribui cada reembolso sobre os gastos da mesma chave, sem deixar nada negativo.
+
+    Começa pelo gasto mais recente até o dia do reembolso (o provável original) e, se sobrar,
+    segue para os posteriores do mesmo mês. O que passar do gasto do mês não abate nada. Assim
+    todo total (dia, categoria, conta, mês, ano) é só a soma das linhas, e nunca é negativo.
+
+    As duas listas vêm em ordem de data; a resposta mantém a ordem de `spending`.
+    """
+    result = list(spending)
+    positions: dict[tuple[str, str, int, int], list[int]] = defaultdict(list)
+    for index, row in enumerate(result):
+        positions[refund_key(row.bank, row.category_id, row.day)].append(index)
+
+    for refund in refunds:
+        own = positions.get(refund_key(refund.bank, refund.category_id, refund.day), [])
+        earlier = [i for i in own if result[i].day <= refund.day]
+        later = [i for i in own if result[i].day > refund.day]
+        left = refund.amount
+        for index in (*reversed(earlier), *later):
+            row = result[index]
+            used = min(left, row.amount)
+            result[index] = replace(row, amount=row.amount - used, refunded=row.refunded + used)
+            left -= used
+    return result
 
 
 # --- Calendário -------------------------------------------------------------------------------
@@ -197,6 +272,10 @@ def _total(rows: Sequence[DailySpending], span: Span) -> Decimal:
     return sum((row.amount for row in _within(rows, span)), ZERO)
 
 
+def _gross(rows: Sequence[DailySpending], span: Span) -> Decimal:
+    return sum((row.gross for row in _within(rows, span)), ZERO)
+
+
 def _group_by(
     rows: Iterable[DailySpending], key: Callable[[DailySpending], str]
 ) -> dict[str, list[DailySpending]]:
@@ -243,6 +322,7 @@ def build_dashboard(
     by_bank = _group_by(rows, attrgetter("bank"))
     previous_span = _same_days(month_span, months_back=1)
     total = _total(rows, month_span)
+    gross = _gross(rows, month_span)
     previous_total = _total(rows, previous_span)
 
     cumulative: list[Decimal] = []
@@ -260,6 +340,8 @@ def build_dashboard(
             is_partial=not _is_whole_month(month_span),
         ),
         month_spending=MonthSpendingRead(
+            gross=gross,
+            refunds=gross - total,
             total=total,
             average_per_day=_divide(total, month_span.days),
             delta_pct=_percent_change(total, previous_total),
@@ -308,8 +390,10 @@ def _categories(
 
     by_category = _group_by(rows, attrgetter("category_id"))
     values = {category_id: by_period(own) for category_id, own in by_category.items()}
+    month_gross = {cid: _gross(own, month_span) for cid, own in by_category.items()}
     shown = sorted(
-        (cid for cid, amounts in values.items() if any(amounts.values())),
+        # Pelo bruto: categoria toda reembolsada continua aparecendo, com líquido zero.
+        (cid for cid, own in by_category.items() if any(_gross(own, c) for c, _ in spans.values())),
         key=lambda cid: (-values[cid]["month"], -values[cid]["year"], cid),
     )
     # A categoria não tem um grupo acima dela, então cada uma é o seu próprio grupo no treemap,
@@ -328,7 +412,12 @@ def _categories(
         ],
         items=[
             CategoryItemRead(
-                id=group.id, name=group.name, group_id=group.id, values=PeriodValues(**values[cid])
+                id=group.id,
+                name=group.name,
+                group_id=group.id,
+                values=PeriodValues(**values[cid]),
+                month_gross=month_gross[cid],
+                month_refunds=month_gross[cid] - values[cid]["month"],
             )
             for cid, group in zip(shown, shown_groups, strict=True)
         ],

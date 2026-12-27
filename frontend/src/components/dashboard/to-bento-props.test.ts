@@ -44,15 +44,27 @@ describe('texto da comparação do mês', () => {
 describe('estados vazios', () => {
   it('o dia 1º, com um único ponto, não é vazio', () => {
     const first = dashboardFixture({
-      month_spending: { total: '10.00', average_per_day: '10.00', delta_pct: null, daily_cumulative: ['10.00'] },
+      month_spending: { gross: '10.00', refunds: '0.00', total: '10.00', average_per_day: '10.00', delta_pct: null, daily_cumulative: ['10.00'] },
     })
     expect(isDashboardEmpty(first)).toBe(false)
     expect(isMonthEmpty(first)).toBe(false)
   })
 
+  it('mês todo reembolsado (líquido zero) não é vazio', () => {
+    const data = dashboardFixture()
+    const refunded = {
+      ...data,
+      month_spending: { ...data.month_spending, refunds: '60.00', total: '0.00', daily_cumulative: ['0.00'] },
+    }
+    expect(isMonthEmpty(refunded)).toBe(false)
+  })
+
   it('separa mês sem gasto de histórico sem gasto', () => {
     const data = dashboardFixture()
-    const quietMonth = { ...data, month_spending: { ...data.month_spending, daily_cumulative: ['0.00', '0.00'] } }
+    const quietMonth = {
+      ...data,
+      month_spending: { ...data.month_spending, gross: '0.00', total: '0.00', daily_cumulative: ['0.00', '0.00'] },
+    }
     expect(isMonthEmpty(quietMonth)).toBe(true)
     expect(isDashboardEmpty(quietMonth)).toBe(false)
     const [year] = data.seasonality.years

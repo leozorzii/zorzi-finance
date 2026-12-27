@@ -163,6 +163,8 @@ def test_empty_month(client: TestClient, world: dict, set_today) -> None:
     body = dashboard(client, month="2026-11")
 
     assert body["month_spending"] == {
+        "gross": "0.00",
+        "refunds": "0.00",
         "total": "0.00",
         "average_per_day": "0.00",
         "delta_pct": None,

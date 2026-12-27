@@ -11,8 +11,10 @@ const money = (value: string) => fmt.moneyExact(toNumber(value))
  * Relatório do mês em tabela, e o download em CSV. Só exibe o que o backend calculou.
  */
 export function MonthReport({ data }: { data: DashboardResponse }) {
-  const categories = data.categories.items.filter((item) => toNumber(item.values.month) !== 0)
+  const categories = data.categories.items.filter((item) => toNumber(item.month_gross) !== 0)
   const banks = data.banks_by_day.series
+  const { gross, refunds, total } = data.month_spending
+  const hasRefunds = toNumber(refunds) !== 0
 
   return (
     <details data-testid="month-report" className="mt-4 rounded-[28px] border border-border bg-card px-5">
@@ -21,7 +23,8 @@ export function MonthReport({ data }: { data: DashboardResponse }) {
         <div>
           <p className="text-sm text-muted-foreground">
             O arquivo traz os gastos deste período, um por linha, com as datas de compra e de caixa, a conta, a
-            descrição, a categoria e o valor. São dados pessoais: guarde em lugar seguro.
+            descrição, a categoria e o valor. Reembolsos aparecem como valores negativos. São dados pessoais: guarde em
+            lugar seguro.
           </p>
           <a href={monthlyReportUrl(data)} download className={ghostButtonClass + ' my-4'}>
             Baixar despesas em CSV
@@ -29,13 +32,30 @@ export function MonthReport({ data }: { data: DashboardResponse }) {
           <dl className="text-sm">
             {categories.map((item) => (
               <div className="flex justify-between gap-2 border-t border-border py-2" key={item.id}>
-                <dt className="break-words">{item.name}</dt>
+                <dt className="break-words">
+                  {item.name}
+                  {toNumber(item.month_refunds) !== 0 && (
+                    <span className="block text-xs text-muted-foreground">reembolso de {money(item.month_refunds)}</span>
+                  )}
+                </dt>
                 <dd className="tabular-nums">{money(item.values.month)}</dd>
               </div>
             ))}
+            {hasRefunds && (
+              <>
+                <div className="flex justify-between gap-2 border-t border-border py-2">
+                  <dt>Gasto bruto</dt>
+                  <dd className="tabular-nums">{money(gross)}</dd>
+                </div>
+                <div className="flex justify-between gap-2 border-t border-border py-2">
+                  <dt>Reembolsos abatidos</dt>
+                  <dd className="tabular-nums">{money(refunds)}</dd>
+                </div>
+              </>
+            )}
             <div className="flex justify-between gap-2 border-t border-border py-3 font-semibold">
               <dt>Total do mês</dt>
-              <dd className="tabular-nums">{money(data.month_spending.total)}</dd>
+              <dd className="tabular-nums">{money(total)}</dd>
             </div>
           </dl>
         </div>
