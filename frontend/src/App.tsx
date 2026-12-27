@@ -5,6 +5,7 @@ import { AppShell } from '@/components/app-shell'
 import { AccountsPage } from '@/pages/accounts-page'
 import { DashboardPage } from '@/pages/dashboard-page'
 import { ImportPage } from '@/pages/import-page'
+import { InstallmentsPage } from '@/pages/installments-page'
 import { RulesPage } from '@/pages/rules-page'
 import { TransactionsPage } from '@/pages/transactions-page'
 import { BankThemeProvider } from '@/theme/bank-theme-provider'
@@ -25,6 +26,7 @@ export default function App() {
                 <Route path="/" element={<DashboardPage />} />
                 <Route path="/importar" element={<ImportPage />} />
                 <Route path="/transacoes" element={<TransactionsPage />} />
+                <Route path="/parcelas" element={<InstallmentsPage />} />
                 <Route path="/regras" element={<RulesPage />} />
                 <Route path="/contas" element={<AccountsPage />} />
               </Routes>
