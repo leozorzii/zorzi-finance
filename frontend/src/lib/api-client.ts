@@ -2,6 +2,7 @@ import { request, sendJson } from '@/lib/api'
 import type {
   Account,
   AccountInput,
+  BillPayments,
   AccountUpdate,
   AccountUpdated,
   Category,
@@ -80,6 +81,16 @@ export const updateAccount = (id: string, data: AccountUpdate) =>
   sendJson<AccountUpdated>('PATCH', `/accounts/${id}`, data)
 
 export const deleteAccount = (id: string) => request<void>(`/accounts/${id}`, { method: 'DELETE' })
+
+/* ---------- Pagamentos de fatura ---------- */
+
+export const fetchBillPayments = () => request<BillPayments>('/bill-payments')
+
+export const linkBillPayment = (paymentId: string, receiptId: string) =>
+  sendJson<{ pair_id: string }>('POST', '/bill-payments/links', { payment_id: paymentId, receipt_id: receiptId })
+
+export const unlinkBillPayment = (pairId: string) =>
+  request<void>(`/bill-payments/links/${pairId}`, { method: 'DELETE' })
 
 /* ---------- Regras ---------- */
 
