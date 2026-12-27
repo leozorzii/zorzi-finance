@@ -7,6 +7,7 @@ aplicação pode ser desfeita.
 
 import uuid
 from collections.abc import Sequence
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -20,6 +21,7 @@ from app.schemas.rule_run import (
     RuleRunUndoRead,
 )
 from app.services.categorization import categorize, load_rule_set
+from app.services.clock import SAO_PAULO
 from app.services.reports_scope import is_bill_payment, is_excluded_from_reports
 from app.services.rule_engine import RuleInput
 
@@ -31,6 +33,20 @@ class StalePreviewError(Exception):
         super().__init__(
             "Os lançamentos ou as regras mudaram depois desta prévia. "
             "Gere a prévia de novo: nada foi alterado."
+        )
+
+
+class NewerRunError(Exception):
+    """Uma aplicação mais nova mexeu nos mesmos lançamentos: ela precisa ser desfeita antes."""
+
+    def __init__(self, newer_created_at: datetime) -> None:
+        # O SQLite devolve a data sem fuso; ela foi gravada em UTC.
+        if newer_created_at.tzinfo is None:
+            newer_created_at = newer_created_at.replace(tzinfo=UTC)
+        when = newer_created_at.astimezone(SAO_PAULO).strftime("%d/%m/%Y às %H:%M")
+        super().__init__(
+            f"Desfaça antes a aplicação de {when}: ela é mais nova e mexeu nos mesmos "
+            "lançamentos. Nada foi alterado."
         )
 
 
@@ -134,6 +150,11 @@ def undo_run(session: Session, run_id: uuid.UUID) -> RuleRunUndoRead:
     run = session.get(RuleRun, run_id)
     if run is None:
         raise LookupError("Aplicação de regras não encontrada.")
+    # Desfazer fora de ordem gravaria por cima do que a aplicação mais nova decidiu. Olhar só a
+    # categoria atual não basta: a mais nova pode ter voltado à mesma categoria desta.
+    newer = _newest_overlapping_run(session, run)
+    if newer is not None:
+        raise NewerRunError(newer.created_at)
     restored = skipped = 0
     for change in run.changes:
         transaction = session.get_one(Transaction, change.transaction_id)
@@ -150,3 +171,19 @@ def undo_run(session: Session, run_id: uuid.UUID) -> RuleRunUndoRead:
     session.delete(run)
     session.commit()
     return RuleRunUndoRead(restored=restored, skipped=skipped)
+
+
+def _newest_overlapping_run(session: Session, run: RuleRun) -> RuleRun | None:
+    """A aplicação mais nova, ainda não desfeita, que mudou algum lançamento desta."""
+    own_transactions = select(RuleRunChange.transaction_id).where(RuleRunChange.run_id == run.id)
+    query = (
+        select(RuleRun)
+        .join(RuleRunChange, RuleRunChange.run_id == RuleRun.id)
+        .where(
+            RuleRun.created_at > run.created_at,
+            RuleRunChange.transaction_id.in_(own_transactions),
+        )
+        .order_by(RuleRun.created_at.desc())
+        .limit(1)
+    )
+    return session.scalar(query)

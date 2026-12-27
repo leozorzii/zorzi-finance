@@ -40,3 +40,5 @@ def undo_run(run_id: uuid.UUID, session: Session = Depends(get_session)) -> Rule
         return service.undo_run(session, run_id)
     except LookupError as error:
         raise HTTPException(status_code=404, detail=str(error)) from None
+    except service.NewerRunError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from None
