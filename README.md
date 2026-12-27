@@ -346,7 +346,8 @@ docker compose up -d --build
 A restauração prepara o banco à parte, aplica as migrações, encerra todas as sessões e só então troca o atual,
 guardando antes uma cópia dele em `data/backups/`. A senha volta a ser a do backup (se ele for anterior ao login,
 rode `create-user`). Restaure só arquivos que você mesmo gerou. No SQLite, o comando confere se a API está parada
-pela porta 8000 (mude com `--port`).
+pela porta 8000 (mude com `--port`). Se o banco atual estiver estragado, o `restore` não grava por cima: mova o arquivo
+(e os terminados em `-journal` e `-wal`) para outra pasta e rode de novo.
 
 O backup tem os seus dados reais, sem criptografia. Guarde uma cópia fora deste computador, em lugar seu, e nunca
 no git. Nada é feito sozinho: rode o `create` de tempos em tempos.

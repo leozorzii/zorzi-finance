@@ -21,6 +21,7 @@ from app.core.config import REPO_ROOT, settings
 from app.core.database import make_engine
 from tests.test_migrations import BACKEND, insert_old_data
 
+REAL_RUN = subprocess.run
 OLD_COLUMNS = (
     "id, account_id, date, effective_date, description, amount, type, category_id, dedup_hash, "
     "raw_data, created_at"
@@ -33,6 +34,7 @@ def sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     db = tmp_path / "finance.db"
     monkeypatch.setattr(settings, "database_url", f"sqlite:///{db.as_posix()}")
     monkeypatch.setattr(backup, "BACKUP_DIR", tmp_path / "backups")
+    monkeypatch.setattr(backup, "LOCK_FILE", tmp_path / "restore.lock")
     monkeypatch.setattr(backup, "api_is_running", lambda _port: False)
     return db
 
@@ -169,19 +171,6 @@ def test_restore_works_without_a_current_database(sandbox, tmp_path):
     assert transactions(sandbox) == before
 
 
-def test_restore_replaces_a_corrupted_database_and_keeps_its_bytes(sandbox, tmp_path):
-    old_database()
-    copy = tmp_path / "copia.db"
-    backup.main(["create", str(copy)])
-    before = transactions(sandbox)
-    sandbox.write_bytes(b"estragado" * 100)
-
-    assert backup.main(["restore", str(copy), "--yes"]) == 0
-
-    assert transactions(sandbox) == before
-    assert only_backup("antes-de-restaurar-*.db").read_bytes() == b"estragado" * 100
-
-
 def crashed_database(path: Path) -> list[tuple]:
     """Como depois de uma queda no meio de uma gravação: o `-journal` ainda precisa ser desfeito."""
     old_database()
@@ -303,7 +292,13 @@ def test_failed_migration_leaves_the_database_untouched(sandbox, tmp_path, capsy
     copy = tmp_path / "copia.db"
     backup.main(["create", str(copy)])
     monkeypatch.setattr(
-        backup.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 1, b"", b"x")
+        backup.subprocess,
+        "run",
+        lambda args, **k: (
+            subprocess.CompletedProcess(args, 1, b"", b"x")
+            if args[-1] == "head"
+            else REAL_RUN(args, **k)
+        ),
     )
 
     assert_refused(sandbox, ["restore", str(copy), "--yes"], capsys, "migrações")
@@ -325,15 +320,30 @@ class FakeDocker:
         self.revision = revision
         self.fail = fail
         self.calls: list[str] = []
+        self.checks = 0
+        self.api_starts_late = False
+        self.missing: set[str] = set()
+        self.current_tables = ["accounts", "transactions", "alembic_version"]
 
     def __call__(self, args, **kwargs):
         assert args[:2] == ["docker", "compose"]
         assert kwargs["cwd"] == REPO_ROOT
         line = " ".join(args[2:])
         self.calls.append(line)
+        assert kwargs["stderr"] is subprocess.PIPE  # nada do Docker vai direto para o terminal
         output = ""
         if line.startswith("ps "):
+            self.checks += 1
             output = self.running
+            if self.api_starts_late and self.checks > 2:
+                output += "api\n"
+        elif "printf" in line:
+            output = "zorzi"
+        elif "pg_tables" in line:
+            output = "\n".join(self.current_tables)
+        elif "--list" in line:
+            tables = backup.tables_at("0003") - self.missing
+            output = "".join(f"1; 0 1 TABLE DATA public {t} zorzi\n" for t in tables)
         elif "--data-only" in line:
             output = (
                 f"COPY public.alembic_version (version_num) FROM stdin;\n{self.revision}\n\\.\n"
@@ -341,7 +351,7 @@ class FakeDocker:
         elif line.startswith("cp db:"):
             Path(args[-1]).write_bytes(b"PGDMP")
         code = 1 if self.fail and self.fail in line else 0
-        return subprocess.CompletedProcess(args, code, output.encode(), b"")
+        return subprocess.CompletedProcess(args, code, output.encode(), b"SEGREDO 123,45")
 
     def index(self, part: str) -> int:
         return next(i for i, line in enumerate(self.calls) if part in line)
@@ -418,3 +428,202 @@ def test_docker_restore_refuses_a_newer_backup(docker, tmp_path, capsys):
 
     assert "versão mais nova" in capsys.readouterr().err
     assert not docker.ran("createdb")
+
+
+def prepared(tmp_path: Path) -> Path:
+    """Banco antigo e um backup dele."""
+    old_database()
+    copy = tmp_path / "copia.db"
+    assert backup.main(["create", str(copy)]) == 0
+    return copy
+
+
+def test_only_one_restore_at_a_time(sandbox, tmp_path, capsys, docker):
+    copy = prepared(tmp_path)
+    dump = tmp_path / "copia.dump"
+    dump.write_bytes(b"PGDMP")
+
+    with backup.restore_lock():
+        assert_refused(sandbox, ["restore", str(copy), "--yes"], capsys, "em andamento")
+        assert backup.main(["restore", "--docker", str(dump), "--yes"]) == 1
+
+    assert not docker.calls
+
+
+@pytest.mark.parametrize("content", [b"carta para alguem" * 100, b""])
+def test_restore_never_overwrites_a_file_that_is_not_the_app_database(
+    sandbox, tmp_path, capsys, content
+):
+    copy = prepared(tmp_path)
+    sandbox.write_bytes(content)
+
+    assert_refused(sandbox, ["restore", str(copy), "--yes"], capsys, "não é um banco")
+
+
+def test_restore_refuses_another_programs_database(sandbox, tmp_path, capsys):
+    copy = prepared(tmp_path)
+    sandbox.unlink()
+    query(sandbox, "CREATE TABLE contacts (name)")
+
+    assert_refused(sandbox, ["restore", str(copy), "--yes"], capsys, "não é um banco")
+
+
+def test_an_access_error_is_not_mistaken_for_corruption(sandbox, tmp_path, capsys, monkeypatch):
+    copy = prepared(tmp_path)
+
+    def fail(_path):
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(backup, "open_current", fail)
+
+    assert_refused(sandbox, ["restore", str(copy), "--yes"], capsys, "Não consegui ler")
+
+
+def test_a_database_in_use_is_left_alone(sandbox, tmp_path, capsys):
+    copy = prepared(tmp_path)
+
+    with closing(sqlite3.connect(sandbox, isolation_level=None)) as other:
+        other.execute("BEGIN EXCLUSIVE")
+        assert backup.main(["restore", str(copy), "--yes"]) == 1
+
+    assert "Não consegui ler" in capsys.readouterr().err
+    assert len(transactions(sandbox)) == 1
+
+
+def test_leftover_journal_without_a_database_stops_the_restore(sandbox, tmp_path, capsys):
+    copy = prepared(tmp_path)
+    sandbox.unlink()
+    journal = sandbox.with_name(sandbox.name + "-journal")
+    journal.write_bytes(b"resto")
+
+    assert backup.main(["restore", str(copy), "--yes"]) == 1
+
+    assert not sandbox.exists()
+    assert journal.read_bytes() == b"resto"
+
+
+def test_a_failure_during_the_swap_keeps_the_current_database(
+    sandbox, tmp_path, capsys, monkeypatch
+):
+    copy = prepared(tmp_path)
+    before = transactions(sandbox)
+
+    def fail(_staging, _current):
+        raise OSError("disco cheio")
+
+    monkeypatch.setattr(backup, "write_over", fail)
+
+    assert backup.main(["restore", str(copy), "--yes"]) == 1
+
+    assert transactions(sandbox) == before
+
+
+def test_the_current_database_is_locked_during_the_swap(sandbox, tmp_path, monkeypatch):
+    copy = prepared(tmp_path)
+    real = backup.write_over
+    errors = []
+
+    def intrude(staging, current):
+        with closing(sqlite3.connect(sandbox, timeout=0)) as other:
+            try:
+                other.execute("DELETE FROM transactions")
+            except sqlite3.OperationalError as error:
+                errors.append(str(error))
+        real(staging, current)
+
+    monkeypatch.setattr(backup, "write_over", intrude)
+
+    assert backup.main(["restore", str(copy), "--yes"]) == 0
+
+    assert errors == ["database is locked"]
+
+
+def test_restore_checks_the_api_again_right_before_the_swap(sandbox, tmp_path, capsys, monkeypatch):
+    copy = prepared(tmp_path)
+    answers = iter([False, True])
+    monkeypatch.setattr(backup, "api_is_running", lambda _port: next(answers))
+
+    assert_refused(sandbox, ["restore", str(copy), "--yes"], capsys, "Pare a API")
+
+
+def test_restore_shows_which_database_will_be_replaced(sandbox, tmp_path, capsys):
+    copy = prepared(tmp_path)
+
+    assert backup.main(["restore", str(copy), "--yes"]) == 0
+
+    assert f"substituído: {sandbox.resolve()}" in capsys.readouterr().out
+
+
+def test_restore_refuses_an_incomplete_backup(sandbox, tmp_path, capsys):
+    copy = prepared(tmp_path)
+    query(copy, "DROP TABLE rules")
+
+    assert_refused(sandbox, ["restore", str(copy), "--yes"], capsys, "incompleto")
+
+
+def test_backup_names_are_reserved_so_nothing_is_overwritten():
+    first = backup.new_backup_path("zorzi", ".db")
+    second = backup.new_backup_path("zorzi", ".db")
+
+    assert first != second and first.exists() and second.exists()
+    with pytest.raises(backup.BackupError):
+        backup.target_path(first, ".db")
+
+
+def test_a_failed_create_leaves_no_empty_backup(sandbox, tmp_path, docker):
+    docker.fail = "pg_dump"
+
+    assert backup.main(["create", "--docker", str(tmp_path / "x.dump")]) == 1
+
+    assert not (tmp_path / "x.dump").exists()
+
+
+def restore_dump(tmp_path: Path) -> int:
+    source = tmp_path / "copia.dump"
+    source.write_bytes(b"PGDMP")
+    return backup.main(["restore", "--docker", str(source), "--yes"])
+
+
+def test_docker_uses_its_own_database_names_on_every_run(docker, tmp_path):
+    assert restore_dump(tmp_path) == 0
+    assert restore_dump(tmp_path) == 0
+
+    created = [line.split()[-1] for line in docker.calls if "createdb" in line]
+    assert len(set(created)) == 2
+    dropped = [line.split()[-1] for line in docker.calls if "dropdb" in line]
+    assert [name.replace("old", "restore") for name in dropped] == created
+
+
+def test_docker_drops_nothing_it_did_not_create(docker, tmp_path):
+    docker.fail = "createdb"
+
+    assert restore_dump(tmp_path) == 1
+
+    assert not docker.ran("dropdb")
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        ({"api_starts_late": True}, "Pare a API"),
+        ({"missing": {"rules"}}, "incompleto"),
+        ({"current_tables": ["contacts"]}, "não é do Zorzi Finance"),
+    ],
+)
+def test_docker_restore_refuses_without_swapping(docker, tmp_path, capsys, change, message):
+    vars(docker).update(change)
+
+    assert restore_dump(tmp_path) == 1
+
+    assert message in capsys.readouterr().err
+    assert not docker.ran("RENAME TO")
+
+
+def test_docker_errors_never_show_what_the_tools_printed(docker, tmp_path, capsys):
+    docker.fail = "pg_restore --exit-on-error"
+
+    assert restore_dump(tmp_path) == 1
+
+    printed = capsys.readouterr()
+    assert "SEGREDO" not in printed.out + printed.err
+    assert docker.ran("dropdb")

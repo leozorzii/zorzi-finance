@@ -115,10 +115,12 @@ def test_cpf_is_reported_without_being_printed(repo, capsys):
     assert cpf not in output
 
 
-@pytest.mark.parametrize("suffix", [".db", ".dump"])
+@pytest.mark.parametrize(
+    "suffix", [".db", ".dump", ".db-wal", ".db-shm", ".db-journal", ".sqlite3-wal"]
+)
 @pytest.mark.parametrize("folder", ["data/backups/", "backend/", ""])
 def test_backup_files_are_ignored_and_blocked(folder, suffix):
-    """Os dois formatos do `python -m app.backup` têm dados reais."""
+    """Os backups e os auxiliares do SQLite têm dados reais."""
     path = f"{folder}zorzi-20261227-120000{suffix}"
     root = Path(__file__).resolve().parents[2]
 

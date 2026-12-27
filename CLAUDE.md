@@ -262,7 +262,10 @@ Regras completas em `docs/specs/0015-login.md`.
 - `create` copia o banco sem olhar o esquema, para funcionar **antes** de um upgrade.
 - `restore` monta um banco à parte, roda `alembic upgrade head`, apaga `sessions` e `login_attempts` e só então
   troca o atual. Não restaure por cima do banco atual: tabelas que o backup antigo não tem sobrariam.
-- Só as extensões `.db` e `.dump`, que o `.gitignore` e o `check_private_files.py` cobrem.
+- Uma restauração por vez (`LOCK_FILE`); o atual fica travado na troca e a API é conferida de novo antes dela.
+- Só grava por cima de um banco que abre e reconhece; estragado ou estranho, o usuário move à mão. A saída do
+  Docker nunca é repassada ao terminal (pode citar linhas com dados).
+- Só as extensões `.db` e `.dump` (e os auxiliares do SQLite), que o `.gitignore` e o `check_private_files.py` cobrem.
 
 ## Testes
 

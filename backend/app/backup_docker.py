@@ -4,9 +4,13 @@ A imagem da API não tem `pg_dump`: tudo roda dentro do contêiner `db`, e os ar
 com `docker compose cp` (um `>` do PowerShell 5.1 estragaria o binário). A restauração monta um
 banco novo, migra e só então troca os nomes; restaurar por cima do atual deixaria para trás as
 tabelas que o backup antigo não conhece.
+
+Cada execução usa nomes próprios e só apaga os bancos que ela mesma criou. A saída do Docker nunca
+é repassada: um erro do `pg_restore` ou da migração pode citar uma linha com dados seus.
 """
 
 import os
+import re
 import subprocess
 import uuid
 from pathlib import Path
@@ -15,25 +19,25 @@ from app import backup
 from app.core.config import REPO_ROOT
 
 run = subprocess.run  # os testes trocam por um dublê
-NEW_DATABASE = "zorzi_restore"
-OLD_DATABASE = "zorzi_old"
 # O usuário e o banco vêm das variáveis do próprio contêiner, lidas pelo `sh`.
 DUMP = 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$1"'
 PSQL = 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER"'
 
 
-def _compose(*args: str, capture: bool = False, check: bool = True) -> str:
-    """Roda `docker compose` na raiz do repositório. Os erros dele vão direto para o terminal."""
+def _compose(*args: str, check: bool = True) -> str:
+    """Roda `docker compose` na raiz do repositório e devolve a saída."""
     result = run(
         ["docker", "compose", *args],
         cwd=REPO_ROOT,
-        stdout=subprocess.PIPE if capture else None,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
     )
     if check and result.returncode != 0:
         raise backup.BackupError(
-            "O Docker Compose falhou (veja a mensagem acima). O banco não foi trocado."
+            f"O Docker Compose falhou (`{args[0]}`). Confira se o Docker está ligado e se o .env "
+            "existe. O banco não foi trocado."
         )
-    return result.stdout.decode("utf-8", errors="replace") if capture else ""
+    return result.stdout.decode("utf-8", errors="replace")
 
 
 def _in_db(script: str, *args: str, **options) -> str:
@@ -46,7 +50,7 @@ def _remove(path: str) -> None:
 
 
 def _running() -> set[str]:
-    return set(_compose("ps", "--status", "running", "--services", capture=True).split())
+    return set(_compose("ps", "--status", "running", "--services").split())
 
 
 def _start_database() -> None:
@@ -70,77 +74,109 @@ def _dump_to(target: Path) -> None:
         _remove(inside)
 
 
-def create(name: Path | None) -> Path:
-    target = backup.target_path(name, ".dump")
-    _start_database()
-    _dump_to(target)
+def _fill_reserved(target: Path) -> Path:
+    try:
+        _dump_to(target)
+    except BaseException:
+        target.unlink(missing_ok=True)  # o nome reservado
+        raise
     return target
+
+
+def create(name: Path | None) -> Path:
+    _start_database()
+    return _fill_reserved(backup.target_path(name, ".dump"))
 
 
 def _revision_of(inside: str) -> str:
     """A revisão do Alembic gravada no arquivo, sem restaurar nada."""
     script = 'pg_restore --data-only -t alembic_version -f - "$1"'
     try:
-        lines = _in_db(script, inside, capture=True).splitlines()
+        lines = _in_db(script, inside).splitlines()
         start = next(i for i, line in enumerate(lines) if line.startswith("COPY "))
         return lines[start + 1].strip()
     except (backup.BackupError, StopIteration, IndexError):
         raise backup.BackupError(backup.NOT_A_BACKUP) from None
 
 
+def _check_complete(inside: str, revision: str) -> None:
+    listing = _in_db('pg_restore --list "$1"', inside)
+    found = set(re.findall(r" TABLE DATA public (\S+) ", listing))
+    if not backup.tables_at(revision) <= found:
+        raise backup.BackupError(backup.INCOMPLETE_BACKUP)
+
+
+def _current_database() -> str:
+    """O nome do banco que será trocado, depois de conferir que é do app (ou está vazio)."""
+    name = _in_db('printf %s "$POSTGRES_DB"').strip()
+    query = "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
+    tables = set(_in_db(f'{PSQL} -tA -d "$POSTGRES_DB" -c "$1"', query).split())
+    if tables and not backup.REQUIRED_TABLES <= tables:
+        raise backup.BackupError(f"O banco {name} não é do Zorzi Finance. Nada foi alterado.")
+    return name
+
+
+def _check_api_stopped() -> None:
+    if _running() & {"api", "migrate"}:
+        raise backup.BackupError("Pare a API antes de restaurar: docker compose stop api")
+
+
 def _drop(database: str) -> None:
+    """Só para bancos que esta execução criou."""
     _in_db('dropdb --if-exists --force -U "$POSTGRES_USER" "$1"', database, check=False)
 
 
-def _build_new_database(inside: str) -> None:
-    _drop(NEW_DATABASE)
-    _in_db('createdb -U "$POSTGRES_USER" "$1"', NEW_DATABASE)
+def _fill(database: str, inside: str) -> None:
     _in_db(
-        'pg_restore --exit-on-error --no-owner -U "$POSTGRES_USER" -d "$1" "$2"',
-        NEW_DATABASE,
-        inside,
+        'pg_restore --exit-on-error --no-owner -U "$POSTGRES_USER" -d "$1" "$2"', database, inside
     )
     # A URL (com a senha) é montada dentro do contêiner; só o nome do banco muda.
-    upgrade = f'DATABASE_URL="${{DATABASE_URL%/*}}/{NEW_DATABASE}" exec alembic upgrade head'
+    upgrade = f'DATABASE_URL="${{DATABASE_URL%/*}}/{database}" exec alembic upgrade head'
     try:
         _compose("run", "--rm", "--build", "migrate", "sh", "-c", upgrade)
     except backup.BackupError:
         raise backup.BackupError(backup.MIGRATION_FAILED) from None
-    _in_db(f'{PSQL} -d "$1" -c "DELETE FROM sessions; DELETE FROM login_attempts"', NEW_DATABASE)
+    _in_db(f'{PSQL} -d "$1" -c "DELETE FROM sessions; DELETE FROM login_attempts"', database)
 
 
-def _swap() -> None:
+def _swap(new: str, old: str) -> None:
     """Os dois nomes mudam num comando só, ou seja, numa transação: tudo ou nada."""
-    _drop(OLD_DATABASE)
     _in_db(
         f"{PSQL} -d postgres "
         '-c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity '
         "WHERE datname = '$POSTGRES_DB' AND pid <> pg_backend_pid()\" "
-        f'-c "ALTER DATABASE \\"$POSTGRES_DB\\" RENAME TO {OLD_DATABASE}; '
-        f'ALTER DATABASE {NEW_DATABASE} RENAME TO \\"$POSTGRES_DB\\""',
-        capture=True,
+        f'-c "ALTER DATABASE \\"$POSTGRES_DB\\" RENAME TO {old}; '
+        f'ALTER DATABASE {new} RENAME TO \\"$POSTGRES_DB\\""'
     )
-    _drop(OLD_DATABASE)
 
 
 def restore(name: Path, yes: bool) -> str:
     source = backup.source_path(name, ".dump")
-    if _running() & {"api", "migrate"}:
-        raise backup.BackupError("Pare a API antes de restaurar: docker compose stop api")
-    _start_database()
-    inside = _temporary()
-    try:
-        _compose("cp", str(source), f"db:{inside}")
-        _compose("exec", "-T", "-u", "root", "db", "chmod", "644", inside)
-        backup.check_revision(_revision_of(inside))
-        backup.confirm(yes)
-        safety = backup.new_backup_path("antes-de-restaurar", ".dump")
-        _dump_to(safety)
+    with backup.restore_lock():
+        _check_api_stopped()
+        _start_database()
+        inside = _temporary()
         try:
-            _build_new_database(inside)
-            _swap()
+            _compose("cp", str(source), f"db:{inside}")
+            _compose("exec", "-T", "-u", "root", "db", "chmod", "644", inside)
+            revision = _revision_of(inside)
+            backup.check_revision(revision)
+            _check_complete(inside, revision)
+            print(f"Banco que será substituído: {_current_database()} (Postgres do Compose)")
+            backup.confirm(yes)
+            safety = _fill_reserved(backup.new_backup_path("antes-de-restaurar", ".dump"))
+
+            run_id = uuid.uuid4().hex[:12]
+            new, old = f"zorzi_restore_{run_id}", f"zorzi_old_{run_id}"
+            _in_db('createdb -U "$POSTGRES_USER" "$1"', new)
+            try:
+                _fill(new, inside)
+                _check_api_stopped()  # pode ter sido ligada enquanto o banco novo era preparado
+                _swap(new, old)
+            except BaseException:
+                _drop(new)
+                raise
+            _drop(old)
         finally:
-            _drop(NEW_DATABASE)
-    finally:
-        _remove(inside)
+            _remove(inside)
     return f"{backup.restored_message(safety)}\nSuba o app de novo: docker compose up -d --build"
