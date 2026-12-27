@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { DescriptionText } from '@/components/description-text'
 import { CategoryChipSelect } from '@/components/category-chip'
 import { CategorySelect, Field, StateMessage, controlClass, ghostButtonClass } from '@/components/field'
@@ -100,7 +100,12 @@ export function TransactionsPage() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-[-0.03em]">Transações</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold tracking-[-0.03em]">Transações</h1>
+          <Link to="/faturas" className={ghostButtonClass}>
+            Ligar pagamentos de fatura
+          </Link>
+        </div>
         <div className="mt-4">
           <SegmentedRadio legend="Filtrar o mês pela" options={BASIS_OPTIONS} value={basis} onChange={changeBasis} />
         </div>

@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.core.database import SessionLocal
 from app.routers import (
     accounts,
+    bill_links,
     categories,
     dashboard,
     goals,
@@ -57,6 +58,7 @@ app.include_router(categories.router)
 app.include_router(transactions.router)
 app.include_router(imports.router)
 app.include_router(installments.router)
+app.include_router(bill_links.router)
 app.include_router(dashboard.router)
 app.include_router(goals.router)
 app.include_router(reports.router)
