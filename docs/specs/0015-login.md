@@ -17,7 +17,12 @@ Sem sessão válida, o front mostra só a tela de login.
 Endpoints: `POST /auth/login`, `POST /auth/logout`, `POST /auth/logout-all`, `GET /auth/me`,
 `POST /auth/password` (senha atual e nova; derruba as sessões e abre uma nova).
 
-Tabelas (migração `0011`): `users` (nome único, hash), `sessions` (hash SHA-256 do token, usuário, criada em,
+No terminal, `python -m app.auth create-user` cria o único usuário e `reset-password` redefine a senha e encerra
+as sessões. Sem terminal (demo, e2e), a senha vai pela entrada padrão em UTF-8 com `--password-stdin`; o pipe
+do Windows PowerShell 5.1 estraga acentos.
+
+Tabelas (migração `0011`): `users` (uma linha só, garantida pelo banco em `singleton`;
+nome único, hash), `sessions` (hash SHA-256 do token, usuário, criada em,
 último uso) e `login_attempts` (IP, momento).
 
 ## Regras e casos de borda
@@ -35,6 +40,12 @@ Tabelas (migração `0011`): `users` (nome único, hash), `sessions` (hash SHA-2
 | Host | `TrustedHostMiddleware` com `ALLOWED_HOSTS` (padrão: `localhost`, `127.0.0.1`, `api`) |
 | CORS | Front e API na mesma origem (proxy do Vite ou nginx): `CORS_ORIGINS` vazio por padrão; `*` é recusado |
 | Tentativas | 5 erros em 15 min do mesmo IP, ou 20 no total: 429 com `Retry-After`, antes de calcular o scrypt. A tentativa é inserida e confirmada antes de contar (incluindo a própria); acima do limite ou no sucesso ela é apagada. Vale para login e troca de senha. O teto global permite que um terceiro bloqueie o dono: redefinir a senha no terminal limpa tentativas e sessões |
+| Tentativas simultâneas | Inserir, confirmar, contar e apagar ficam sob um lock no processo, então passam exatamente 5. Vale porque o app roda num processo só (um worker do Uvicorn); com mais de um, passariam menos, nunca mais |
+| Sucesso | Apaga só a própria tentativa; os erros anteriores contam até sair da janela |
+| Falha durante um `reset-password` | A falha é gravada de novo se a redefinição apagou a tentativa em andamento |
+| Senha atual errada | 403 em `POST /auth/password`: 401 significa "sem sessão" e levaria à tela de login |
+| Sessão | `logout` e `logout-all` sem sessão respondem 401; o cookie tem `Max-Age` de 7 dias; o último uso nunca anda para trás |
+| Entrada inválida | O 422 de `/auth` é genérico e não devolve o que foi enviado; NUL ou surrogate no nome é 422 |
 | Memória | No máximo 2 scrypt ao mesmo tempo |
 | IP | Só usa `X-Real-IP` se `TRUST_PROXY=true` (Compose); o nginx sobrescreve o cabeçalho, a API deixa de publicar porta no Compose e o Uvicorn roda com `--no-proxy-headers` |
 | Respostas | `Cache-Control: no-store` na API; CSP no nginx |
@@ -75,6 +86,9 @@ Dev, demo, e2e e Compose definem `APP_ORIGINS`. O smoke test do CI passa a esper
 1. Migração, comandos, `/auth/*` e limite de tentativas, sem bloquear as outras rotas.
 2. Middleware, `Origin`, `Host`, CORS, tela de login, demo, e2e, Compose, nginx e CI.
 3. Backup e restauração.
+
+Na parte 1, `Cache-Control: no-store` vale só para `/auth/*`; a parte 2 o estende à API toda. O motor do banco
+esconde os parâmetros nas mensagens de erro, para hashes e dados não irem para o log.
 
 ## Alternativas descartadas
 

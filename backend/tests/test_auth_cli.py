@@ -3,6 +3,7 @@
 import getpass
 import io
 import sys
+import threading
 from datetime import UTC, datetime
 
 import pytest
@@ -119,3 +120,32 @@ def test_reset_password_without_a_user_fails(
 
     assert auth.main(["reset-password", "--password-stdin"]) == 1
     assert "create-user" in capsys.readouterr().err
+
+
+def test_two_simultaneous_create_user_leave_only_one(
+    concurrent_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Os dois passam pela conferência "já existe?" antes de qualquer um gravar."""
+    make_session = sessionmaker(bind=concurrent_engine, expire_on_commit=False)
+    monkeypatch.setattr(auth, "SessionLocal", make_session)
+    both_checked = threading.Barrier(2, timeout=10)
+
+    def wait_then_answer(_from_stdin: bool) -> str:
+        both_checked.wait()
+        return PASSWORD
+
+    monkeypatch.setattr(auth, "_read_password", wait_then_answer)
+    codes: list[int] = []
+
+    def create(name: str) -> None:
+        codes.append(auth.main(["create-user", "--username", name, "--password-stdin"]))
+
+    threads = [threading.Thread(target=create, args=(name,)) for name in ("dona", "outra")]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+
+    assert sorted(codes) == [0, 1]
+    with make_session() as session:
+        assert session.scalar(select(func.count()).select_from(User)) == 1

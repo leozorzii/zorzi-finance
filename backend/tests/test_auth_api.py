@@ -1,5 +1,6 @@
 """Endpoints /auth/*: login, sessão, expiração, troca de senha e limite de tentativas."""
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -10,7 +11,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, func, select, text
+from sqlalchemy import Engine, delete, func, select, text, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -19,7 +20,7 @@ from app.core.database import get_session, make_engine
 from app.main import app
 from app.models import LoginAttempt, LoginSession, User
 from app.routers.auth import get_now
-from app.services import login_attempts, passwords
+from app.services import login_attempts, login_sessions, passwords
 
 PASSWORD = "uma frase secreta bem comprida"
 NEW_PASSWORD = "outra frase secreta comprida"
@@ -346,28 +347,30 @@ def concurrent_api(concurrent_engine: Engine) -> Iterator[sessionmaker[Session]]
     app.dependency_overrides.clear()
 
 
-def test_simultaneous_wrong_attempts_never_pass_the_limit(
+def test_exactly_five_of_the_simultaneous_attempts_pass(
     concurrent_api: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """As oito inserem a tentativa antes de qualquer uma contar: o pior caso."""
-    total = 8
-    inserted = threading.Barrier(total, timeout=10)
-    real_count = login_attempts._recent
-    hashed = []
+    """A contagem espera as outras gravarem: sem o lock, todas veriam oito e levariam 429.
 
-    def count_after_everyone_inserted(*args, **kwargs):
-        inserted.wait()
+    Com o lock elas não conseguem chegar juntas; a espera estoura uma vez e segue.
+    """
+    total = 8
+    together = threading.Barrier(total, timeout=10)
+    real_count = login_attempts._recent
+
+    all_inserted = threading.Barrier(total, timeout=1)
+
+    def count_after_the_others(*args, **kwargs):
+        with contextlib.suppress(threading.BrokenBarrierError):
+            all_inserted.wait()
         return real_count(*args, **kwargs)
 
-    monkeypatch.setattr(login_attempts, "_recent", count_after_everyone_inserted)
-    real_verify = passwords.verify_password
-    monkeypatch.setattr(
-        passwords, "verify_password", lambda *a: hashed.append(1) or real_verify(*a)
-    )
+    monkeypatch.setattr(login_attempts, "_recent", count_after_the_others)
     statuses: list[int] = []
 
     def attempt() -> None:
         api = TestClient(app, base_url=BASE_URL)
+        together.wait()
         statuses.append(login(api, "senha errada mas comprida").status_code)
 
     threads = [threading.Thread(target=attempt) for _ in range(total)]
@@ -376,10 +379,71 @@ def test_simultaneous_wrong_attempts_never_pass_the_limit(
     for thread in threads:
         thread.join(timeout=30)
 
-    assert len(statuses) == total
-    assert len(hashed) <= login_attempts.MAX_PER_IP
-    assert statuses.count(429) == total - len(hashed)
-    assert 429 in statuses
+    assert sorted(statuses) == [401] * 5 + [429] * 3
+
+
+def reset_clears_attempts(session: Session) -> None:
+    session.execute(delete(LoginAttempt))
+    session.commit()
+
+
+def test_failure_is_recorded_even_if_a_reset_erases_the_attempt_before_the_count(
+    api: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real_count = login_attempts._recent
+
+    def reset_then_count(*args, **kwargs):
+        reset_clears_attempts(session)
+        return real_count(*args, **kwargs)
+
+    monkeypatch.setattr(login_attempts, "_recent", reset_then_count)
+
+    assert fail(api, 1) == [401]
+    assert count(session, LoginAttempt) == 1
+
+
+@pytest.mark.parametrize("endpoint", ["login", "password"])
+def test_failure_is_recorded_even_if_a_reset_happens_during_scrypt(
+    api: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch, endpoint: str
+) -> None:
+    login(api)
+
+    def reset_then_refuse(*_args) -> bool:
+        reset_clears_attempts(session)
+        return False
+
+    monkeypatch.setattr(passwords, "verify_password", reset_then_refuse)
+
+    status = login(api).status_code if endpoint == "login" else change(api).status_code
+
+    assert status == (401 if endpoint == "login" else 403)
+    assert count(session, LoginAttempt) == 1
+
+
+def test_a_slower_request_does_not_move_last_use_backwards(
+    api: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token = login(api).cookies["zorzi_session"]
+    newer = START + timedelta(minutes=10)
+    real = login_sessions._as_utc
+    written = []
+
+    def write_newer_after_the_read(value: datetime) -> datetime:
+        if not written:
+            written.append(True)
+            session.execute(
+                update(LoginSession)
+                .values(last_used_at=newer)
+                .execution_options(synchronize_session=False)
+            )
+        return real(value)
+
+    monkeypatch.setattr(login_sessions, "_as_utc", write_newer_after_the_read)
+
+    assert login_sessions.resolve(session, token, START + timedelta(minutes=6)) is not None
+
+    stored = session.scalar(select(LoginSession.last_used_at))
+    assert real(stored) == newer
 
 
 # Respostas e log

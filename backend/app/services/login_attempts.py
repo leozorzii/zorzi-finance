@@ -3,9 +3,14 @@
 A tentativa é gravada e confirmada **antes** de contar. Assim, de várias simultâneas, cada uma
 enxerga as que vieram antes dela, e nunca passam mais do que o limite. Contar primeiro e gravar
 depois deixaria todas passarem juntas.
+
+Só isso faria várias simultâneas se enxergarem entre si e serem todas recusadas, até a senha
+certa. Por isso gravar, contar e apagar acontecem sob um lock: passam exatamente `MAX_PER_IP`.
+O lock vale dentro de um processo, e o app roda num só (um worker do Uvicorn).
 """
 
 import math
+import threading
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -17,6 +22,8 @@ from app.models import LoginAttempt
 WINDOW = timedelta(minutes=15)
 MAX_PER_IP = 5
 MAX_TOTAL = 20
+
+_lock = threading.Lock()
 
 
 class TooManyAttempts(Exception):
@@ -41,6 +48,11 @@ def register(session: Session, ip: str, now: datetime) -> uuid.UUID:
 
     Acima do limite ela é apagada (senão insistir esticaria o bloqueio) e sobe `TooManyAttempts`.
     """
+    with _lock:
+        return _register(session, ip, now)
+
+
+def _register(session: Session, ip: str, now: datetime) -> uuid.UUID:
     session.execute(delete(LoginAttempt).where(LoginAttempt.attempted_at <= now - WINDOW))
     attempt = LoginAttempt(id=uuid.uuid4(), ip=ip, attempted_at=now)
     session.add(attempt)
@@ -65,6 +77,17 @@ def register(session: Session, ip: str, now: datetime) -> uuid.UUID:
         if len(times) >= limit
     ]
     raise TooManyAttempts(max(1, math.ceil(max(waits, default=timedelta()).total_seconds())))
+
+
+def keep(session: Session, attempt_id: uuid.UUID, ip: str, now: datetime) -> None:
+    """Senha errada: garante que a falha ficou registrada e faz `commit`.
+
+    Um `reset-password` rodando ao mesmo tempo apaga as tentativas, inclusive as que ainda
+    estavam sendo conferidas.
+    """
+    if session.scalar(select(LoginAttempt.id).where(LoginAttempt.id == attempt_id)) is None:
+        session.add(LoginAttempt(id=attempt_id, ip=ip, attempted_at=now))
+    session.commit()
 
 
 def forget(session: Session, attempt_id: uuid.UUID) -> None:

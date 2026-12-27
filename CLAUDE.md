@@ -238,8 +238,8 @@ Regras completas em `docs/specs/0015-login.md`. **As outras rotas ainda não exi
 
 - `routers/auth.py` (`/auth/*`, `def` para o scrypt não travar o servidor) usa `services/passwords.py`,
   `services/login_sessions.py` e `services/login_attempts.py`; os dois últimos não dependem do FastAPI.
-- Usuário único, criado por `python -m app.auth create-user`; `reset-password` apaga sessões e tentativas.
-- A tentativa é gravada e confirmada **antes** de contar: não troque a ordem, ou pedidos simultâneos furam o limite.
+- Usuário único (o banco garante, em `users.singleton`), criado por `python -m app.auth create-user`; `reset-password` apaga sessões e tentativas.
+- A tentativa é gravada e confirmada **antes** de contar, sob um lock do processo (o app roda com um worker só): não troque a ordem, ou pedidos simultâneos furam o limite.
 - Senha atual errada em `POST /auth/password` é **403**: 401 significa "sem sessão".
 - Respostas de `/auth` levam `no-store`, e o 422 delas não devolve o que foi enviado (teria a senha).
 - O custo do scrypt só muda nos testes (fixture `cheap_scrypt`); não o leia de variável de ambiente.

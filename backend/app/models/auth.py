@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Uuid
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -13,10 +13,17 @@ class User(Base):
     """O dono do app. A senha nunca é guardada, só o hash scrypt dela."""
 
     __tablename__ = "users"
+    # Uma linha só: `singleton` vale sempre 1 e não se repete, então o próprio banco recusa o
+    # segundo usuário, mesmo com dois `create-user` ao mesmo tempo.
+    __table_args__ = (
+        CheckConstraint("singleton = 1", name="ck_users_singleton"),
+        UniqueConstraint("singleton", name="uq_users_singleton"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(64), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
+    singleton: Mapped[int] = mapped_column(default=1)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )

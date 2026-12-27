@@ -77,8 +77,13 @@ def resolve(session: Session, token: str, now: datetime) -> User | None:
         session.execute(delete(LoginSession).where(LoginSession.id == session_id))
         user = None
     elif idle >= TOUCH_EVERY:
+        # A condição é reconferida no banco: outra requisição pode ter gravado um horário mais
+        # novo depois da leitura acima, e ele não pode andar para trás.
         session.execute(
-            update(LoginSession).where(LoginSession.id == session_id).values(last_used_at=now)
+            update(LoginSession)
+            .where(LoginSession.id == session_id, LoginSession.last_used_at <= now - TOUCH_EVERY)
+            .values(last_used_at=now)
+            .execution_options(synchronize_session=False)
         )
     session.commit()
     return user

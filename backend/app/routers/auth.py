@@ -110,6 +110,7 @@ def login(
         session, row.id, row.password_hash, row.password_hash
     ):
         session.rollback()
+        login_attempts.keep(session, attempt_id, client_ip(request), now)
         raise HTTPException(status_code=401, detail=BAD_CREDENTIALS)
     token = login_sessions.open_session(session, row.id, now)
     login_attempts.forget(session, attempt_id)
@@ -162,13 +163,17 @@ def change_password(
         raise HTTPException(status_code=422, detail=str(error)) from None
     user_id, username, old_hash = user.id, user.name, user.password_hash
     attempt_id = _register_attempt(session, request, now)
-    wrong = HTTPException(status_code=403, detail="Senha atual incorreta.")
+
+    def wrong() -> HTTPException:
+        login_attempts.keep(session, attempt_id, client_ip(request), now)
+        return HTTPException(status_code=403, detail="Senha atual incorreta.")
+
     if not passwords.verify_password(data.current_password, old_hash):
-        raise wrong
+        raise wrong()
     new_hash = passwords.hash_password(data.new_password)
     if not login_sessions.set_password_if_unchanged(session, user_id, old_hash, new_hash):
         session.rollback()
-        raise wrong
+        raise wrong()
     login_sessions.close_all(session, user_id)
     token = login_sessions.open_session(session, user_id, now)
     login_attempts.forget(session, attempt_id)

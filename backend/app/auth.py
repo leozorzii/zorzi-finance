@@ -13,12 +13,14 @@ import getpass
 import sys
 
 from sqlalchemy import delete, select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
 from app.models import LoginAttempt, User
 from app.services import login_sessions, passwords
+
+ALREADY_EXISTS = "Já existe um usuário. Para trocar a senha, use reset-password."
 
 
 class CommandError(Exception):
@@ -47,7 +49,7 @@ def _read_password(from_stdin: bool) -> str:
 
 def _create_user(session: Session, username: str | None, from_stdin: bool) -> str:
     if session.scalar(select(User.id).limit(1)) is not None:
-        raise CommandError("Já existe um usuário. Para trocar a senha, use reset-password.")
+        raise CommandError(ALREADY_EXISTS)
     if username is None:
         if from_stdin or not sys.stdin.isatty():
             raise CommandError("Informe --username (e --password-stdin fora de um terminal).")
@@ -57,7 +59,10 @@ def _create_user(session: Session, username: str | None, from_stdin: bool) -> st
         raise CommandError("O nome de usuário precisa ter entre 1 e 64 caracteres.")
     password = _read_password(from_stdin)
     session.add(User(name=username, password_hash=passwords.hash_password(password)))
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:  # outro create-user gravou entre a conferência e aqui
+        raise CommandError(ALREADY_EXISTS) from None
     return f"Usuário {username} criado."
 
 

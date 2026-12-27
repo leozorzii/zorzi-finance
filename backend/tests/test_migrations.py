@@ -306,8 +306,8 @@ def test_auth_migration_goes_down_and_up_with_data(empty_db: Engine, config: Con
     with empty_db.begin() as c:
         c.execute(
             text(
-                "INSERT INTO users (id, name, password_hash, created_at) "
-                "VALUES (:id, 'dona', 'x', '2026-12-01 10:00:00')"
+                "INSERT INTO users (id, name, password_hash, singleton, created_at) "
+                "VALUES (:id, 'dona', 'x', 1, '2026-12-01 10:00:00')"
             ),
             {"id": user_id},
         )
@@ -325,6 +325,16 @@ def test_auth_migration_goes_down_and_up_with_data(empty_db: Engine, config: Con
             ),
             {"id": uuid.uuid4().hex},
         )
+
+    for singleton in (1, 2):  # o banco recusa um segundo usuário, com qualquer valor
+        with pytest.raises(IntegrityError), empty_db.begin() as c:
+            c.execute(
+                text(
+                    "INSERT INTO users (id, name, password_hash, singleton, created_at) "
+                    "VALUES (:id, 'outra', 'x', :singleton, '2026-12-01 10:00:00')"
+                ),
+                {"id": uuid.uuid4().hex, "singleton": singleton},
+            )
 
     command.downgrade(config, "0010")
     tables = set(inspect(empty_db).get_table_names())

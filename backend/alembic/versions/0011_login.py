@@ -25,9 +25,12 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("name", sa.String(length=64), nullable=False),
         sa.Column("password_hash", sa.String(length=255), nullable=False),
+        sa.Column("singleton", sa.Integer(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("name"),
+        sa.CheckConstraint("singleton = 1", name="ck_users_singleton"),
+        sa.UniqueConstraint("singleton", name="uq_users_singleton"),
     )
     op.create_table(
         "sessions",
