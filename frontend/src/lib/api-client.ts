@@ -6,6 +6,8 @@ import type {
   AccountUpdate,
   AccountUpdated,
   Category,
+  GoalInput,
+  Goals,
   ImportConfirm,
   ImportLog,
   ImportPreview,
@@ -118,3 +120,13 @@ export const applyRuleRun = (changes: RuleChangeChoice[]) => sendJson<RuleRun>('
 
 export const undoRuleRun = (id: string) =>
   request<{ restored: number; skipped: number }>(`/rule-runs/${id}`, { method: 'DELETE' })
+
+/* ---------- Metas ---------- */
+
+export const fetchGoals = (month: string | null) => request<Goals>(month ? `/goals?month=${month}` : '/goals')
+
+export const createGoal = (data: GoalInput) => sendJson<{ id: string }>('POST', '/goals', data)
+
+export const updateGoal = (id: string, data: GoalInput) => sendJson<{ id: string }>('PUT', `/goals/${id}`, data)
+
+export const endGoal = (id: string) => request<void>(`/goals/${id}`, { method: 'DELETE' })

@@ -79,6 +79,7 @@ for (const mode of MODES) {
         ['destaque (texto) sobre fundo', 'bank-accent-ink', 'background', TEXT],
         ['gasto subiu sobre card', 'negative', 'card', TEXT],
         ['gasto caiu sobre card', 'positive', 'card', TEXT],
+        ['meta em atenção sobre card', 'warning', 'card', TEXT],
         ['gradiente A sobre card', 'bank-grad-a', 'card', GRAPHIC],
         ['gradiente B sobre card', 'bank-grad-b', 'card', GRAPHIC],
         ['onda Nubank A sobre card', 'wave-nubank-a', 'card', GRAPHIC],
