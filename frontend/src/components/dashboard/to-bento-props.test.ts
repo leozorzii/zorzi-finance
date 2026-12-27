@@ -24,6 +24,23 @@ describe('toBentoProps', () => {
   })
 })
 
+describe('texto da comparação do mês', () => {
+  const monthCompare = (isPartial: boolean) => {
+    const base = dashboardFixture()
+    const data = { ...base, period: { ...base.period, is_partial: isPartial } }
+    return toBentoProps(data).categories.periods.find((p) => p.label === 'Mês')?.compare
+  }
+
+  it('no mês em andamento, compara os mesmos dias', () => {
+    expect(monthCompare(true)).toContain('nos mesmos dias do mês anterior')
+  })
+
+  it('no mês encerrado, compara com o mês anterior inteiro', () => {
+    expect(monthCompare(false)).toContain('no mês anterior inteiro')
+    expect(monthCompare(false)).not.toContain('mesmos dias')
+  })
+})
+
 describe('estados vazios', () => {
   it('o dia 1º, com um único ponto, não é vazio', () => {
     const first = dashboardFixture({

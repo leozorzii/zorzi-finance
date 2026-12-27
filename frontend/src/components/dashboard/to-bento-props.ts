@@ -13,6 +13,9 @@ const PERIOD_COMPARE: Record<PeriodKey, string> = {
   year: 'no mesmo período do ano anterior',
 }
 
+// Mês encerrado é comparado inteiro com inteiro (ver `_same_days` no backend).
+const CLOSED_MONTH_COMPARE = 'no mês anterior inteiro'
+
 const WAVE_COLORS: Record<Institution, [string, string]> = {
   nubank: ['var(--wave-nubank-a)', 'var(--wave-nubank-b)'],
   inter: ['var(--wave-inter-a)', 'var(--wave-inter-b)'],
@@ -89,7 +92,7 @@ export function toBentoProps(data: DashboardResponse): Omit<AnalyticsBentoProps,
         label: PERIOD_LABEL[p.key],
         total: toNumber(p.total),
         delta: percent(p.delta_pct),
-        compare: `vs ${f.money(toNumber(p.previous_total))} ${PERIOD_COMPARE[p.key]}`,
+        compare: `vs ${f.money(toNumber(p.previous_total))} ${p.key === 'month' && !data.period.is_partial ? CLOSED_MONTH_COMPARE : PERIOD_COMPARE[p.key]}`,
       })),
       items: data.categories.items.map((item) => ({
         name: item.name,
