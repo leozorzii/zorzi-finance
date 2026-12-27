@@ -45,9 +45,9 @@ data/             # banco SQLite e CSVs reais (fora do git)
 
 ## Stack
 
-**Backend:** Python 3.12+, FastAPI, SQLAlchemy 2 (síncrono, estilo Mapped[]), Alembic, Pydantic v2 para os schemas da API, pytest, ruff. Config via `pydantic-settings` (`backend/.env`).
+**Backend:** Python 3.12+, FastAPI, SQLAlchemy 2 (síncrono, estilo Mapped[]), Alembic, pandas, Pydantic v2 para os schemas da API, pytest, ruff. Config via `pydantic-settings` (`backend/.env`).
 **Banco:** SQLite em desenvolvimento, Postgres em produção. Nunca use recursos exclusivos do SQLite.
-**Frontend:** Vite, React, TypeScript (strict), Tailwind, shadcn/ui, TanStack Query, Vitest, Playwright (ponta a ponta).
+**Frontend:** Vite, React, TypeScript (strict), Tailwind, shadcn/ui, TanStack Query, Recharts, Vitest, Playwright (ponta a ponta).
 **Gerenciador Python:** uv (se o projeto já usar outro, siga o existente).
 **Ambiente de desenvolvimento:** Windows, terminal PowerShell. Comandos e caminhos devem funcionar no Windows (use `pathlib` no Python, nada de caminhos fixos com `/`).
 
@@ -218,7 +218,7 @@ Hoje **não há detecção** de transferências entre contas (`transfer_pair_id`
 ## Testes
 
 - `pytest` com banco **SQLite em memória** criado por fixture no `conftest.py`; cada teste começa com banco limpo.
-- **Ponta a ponta** (`frontend/e2e/`, Playwright com Chromium): API real nas portas 8012 e 5182 com SQLite temporário e `SEED_FILE` inexistente (`data/` não é usado), um worker, sem repetição, meses fixos (não depende de hoje). Job próprio no CI.
+- **Ponta a ponta** (`frontend/e2e/`, Playwright com Chromium): API real na porta 8012 e front na 5182 com SQLite temporário e `SEED_FILE` inexistente (`data/` não é usado), um worker, sem repetição, meses fixos (não depende de hoje). Job próprio no CI.
 - A mesma suíte roda no Postgres com `TEST_DATABASE_URL`; o CI roda nos dois bancos, e o front no Node 22 e 24 (o ICU muda a formatação de números).
 - Prefira lógica em funções puras (parsers, motor de regras, ciclo do cartão, CDI e IR) e teste-as sem banco.
 - Fixtures de CSV em `tests/fixtures/`, sempre anonimizadas.
@@ -229,7 +229,7 @@ Hoje **não há detecção** de transferências entre contas (`transfer_pair_id`
 - Componentes 21st.dev/shadcn vão em `components/ui/`. Ajuste tokens no tema do Tailwind, nada de cores soltas no meio dos componentes.
 - Suporte a tema claro e escuro desde o início.
 - Toda a interface em **português do Brasil**.
-- Gráficos: o dashboard usa o **Analytics Bento** (SVG próprio, de vasnev.art, em `components/ui/analytics-bento.tsx`), uma exceção deliberada ao Recharts; gráficos novos fora do bento usam Recharts (ainda não instalado: peça antes de adicionar). Sempre com tooltip formatado em R$ e estado vazio/carregando/erro.
+- Gráficos: o dashboard usa o **Analytics Bento** (SVG próprio, de vasnev.art, em `components/ui/analytics-bento.tsx`), uma exceção deliberada ao Recharts; gráficos novos fora do bento usam Recharts. Sempre com tooltip formatado em R$ e estado vazio/carregando/erro.
 - **Caminhos dos gráficos** (`lib/chart-paths.ts`, funções puras testadas): as curvas nunca passam dos valores (nada abaixo de zero, o acumulado não cai); o radar parte do zero e só liga meses com dado, sem desenhar meses futuros.
 - **Tema por cartão:** `BankThemeProvider` grava `data-bank="all|nubank|inter"` no `<html>`; o claro/escuro é a classe `dark`. Todas as cores vivem como variáveis em `src/index.css` (hex, em blocos `:root`, `.dark`, `[data-bank]`). `src/theme/contrast.test.ts` confere o contraste WCAG de cada par em todas as combinações: ao mexer em cor, rode os testes.
 - **Delta de gasto:** aumento = vermelho com seta para cima; queda = verde com seta para baixo (`deltaSemantics` em `lib/format.ts`).
@@ -237,7 +237,7 @@ Hoje **não há detecção** de transferências entre contas (`transfer_pair_id`
 - **Nome legível:** `lib/display-name.ts` tira CNPJ, agência e conta só para exibir; o texto original do banco nunca é alterado (fica no tooltip) e, se a descrição vier vazia, o nome é o tipo do lançamento (`bank_type`). Nada aparece sem nome nem sem categoria.
 - **Busca:** a prévia de importação busca no cliente (nome, tipo, categoria, valor e data; sem acento; ignora números de CNPJ/conta) e filtra por categoria e movimento, mostrando totais de entradas e saídas para conferir com o banco. Transações busca no servidor (`q`, em descrição, tipo e nota).
 - **Conta sugerida:** `lib/file-kind.ts` lê o cabeçalho do CSV e escolhe a conta do tipo certo (cartão ou conta corrente); o backend continua sendo quem valida.
-- **Rotas e dados da API:** `react-router` (`/`, `/transacoes`, `/importar`, `/parcelas`, `/regras`, `/contas`, navbar em `components/app-nav.tsx`) e TanStack Query nas páginas Importar e Transações. Chamadas HTTP só por `lib/api-client.ts` (usa `lib/api.ts`, que lança `ApiError` com a mensagem pt-BR do backend); chaves de cache em `lib/query-keys.ts`. No dev o Vite repassa `/api` para `http://localhost:8000` (sem CORS). O backend não tem filtro por mês: `lib/month-range.ts` converte o mês em `date_from`/`date_to` (data da compra).
+- **Rotas e dados da API:** `react-router` (`/`, `/transacoes`, `/importar`, `/parcelas`, `/regras`, `/contas`, navbar em `components/app-nav.tsx`) e TanStack Query nas páginas Importar e Transações. Chamadas HTTP só por `lib/api-client.ts` (usa `lib/api.ts`, que lança `ApiError` com a mensagem pt-BR do backend); chaves de cache em `lib/query-keys.ts`. No dev o Vite repassa `/api` para `http://localhost:8000` (sem CORS). O backend não tem filtro por mês: `lib/month-range.ts` converte o mês em `date_from`/`date_to`, e `GET /transactions` aceita `basis=date|effective_date` (padrão: data da compra), que vale para o período e a ordem; na tela é o mesmo `?visao=caixa` do painel (`lib/date-basis.ts`).
 - **Testes de tela:** arquivos `.test.tsx` com `// @vitest-environment jsdom` na primeira linha, Testing Library e `fetch` mockado por `src/test/fetch-mock.ts`. Testes de lógica pura continuam em node.
 - **Dados do dashboard:** `hooks/use-dashboard.ts` (TanStack Query) → `lib/dashboard-api.ts`. Mês e visão ficam no endereço (`?mes=2026-11&visao=caixa`). `types/dashboard.ts` espelha `backend/app/schemas/dashboard.py`. Nos testes, use `test/dashboard-fixture.ts`.
 - **Depois de mudar lançamentos**, chame `invalidateTransactionData` (`lib/query-keys.ts`): lista, dashboard, histórico, contas e reaplicações dependem deles.

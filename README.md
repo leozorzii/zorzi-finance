@@ -50,7 +50,7 @@ são inventados.
 | 🗂️ | **Contas** criadas, editadas e excluídas na tela | ✅ pronto |
 | 🏷️ | **Categorização** por regras que você cria, testa e reordena na tela; uma correção na prévia pode virar regra | ✅ pronto |
 | ♻️ | **Reaplicar regras ao histórico**, com prévia, sem tocar no que você escolheu à mão, e com desfazer (da mais nova para a mais antiga) | ✅ pronto |
-| 🔎 | **Transações** com filtros por mês, conta, categoria, texto e "fora dos relatórios", mais nota por lançamento | ✅ pronto |
+| 🔎 | **Transações** com filtros por mês (pela data da compra ou de caixa), conta, categoria, texto e "fora dos relatórios", mais nota por lançamento | ✅ pronto |
 | 📊 | **Dashboard** por categoria, dia e mês, por data da compra ou de caixa, com tema por cartão (claro e escuro) | ✅ pronto |
 | 🧮 | **Relatório mensal** de gastos, com download em CSV para planilha | ✅ pronto |
 | 🎯 | **Metas**: limites por categoria e metas de poupança | ⏳ planejado |
@@ -108,7 +108,7 @@ flowchart LR
     F2 --> V2["effective_date = 05/02"]
 ```
 
-O dashboard alterna entre **Data da compra** e **Data de caixa**. A convenção do ciclo (compra no dia
+O dashboard e a tela Transações alternam entre **Data da compra** e **Data de caixa**. A convenção do ciclo (compra no dia
 do fechamento vai para a próxima fatura) está toda em `backend/app/services/card_cycle.py`.
 
 ## Decisões
@@ -129,7 +129,8 @@ Cada lançamento tem um hash, único por conta no banco.
 
 `Decimal` no Python, `NUMERIC(12, 2)` no banco e string decimal na API (`"144.90"`). Como o SQLite
 guarda `NUMERIC` como ponto flutuante, o dashboard soma em **centavos inteiros**. O frontend converte
-para número apenas para formatar em pt-BR e desenhar os gráficos.
+para número para exibir, desenhar os gráficos e somar os totais de conferência da prévia; o que é
+gravado vem do backend, em `Decimal`.
 
 ### Regras reversíveis
 
@@ -142,7 +143,7 @@ sobrescritas na inicialização.
 ### Projeção de parcelas
 
 A tela Parcelas é calculada a cada consulta a partir das faturas importadas: nada é gravado, e a
-previsão não entra no dashboard nem no relatório. Cada arquivo conta como uma fatura, linhas com o
+previsão não entra no dashboard nem no relatório. Cada arquivo conta como uma fatura (se juntar várias, vale a data de cada linha), linhas com o
 mesmo cartão, nome, número de parcelas e mês inicial (e valores quase iguais) formam uma compra, e
 o que falta é projetado uma parcela por fatura. Quando as datas não deixam claro em que fatura a
 parcela cai, a previsão aparece sinalizada. O código é `backend/app/services/installments.py`.
@@ -312,7 +313,6 @@ zorzi-finance/
   [O que não é gasto](#o-que-não-é-gasto)). Um Pix para você mesmo pode aparecer como gasto, e o
   recebido como renda, até você trocar a categoria.
 - **Reembolsos não são abatidos** do gasto da categoria.
-- O filtro de mês em Transações usa só a data da compra.
 - Deduplicação no cartão tem os limites descritos em [Deduplicação](#deduplicação).
 - Sem backup automático.
 

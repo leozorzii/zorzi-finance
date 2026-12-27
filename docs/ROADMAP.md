@@ -12,7 +12,7 @@
 - [x] Correções de regras e busca: falsos positivos (BARBOSA, Mercado Livre, Uberlândia, SALGADO, nomes curtos em `known_people`), regex inválida, busca sem acento e com `%`/`_` literais, importações simultâneas, categoria vazia voltando aos relatórios, seed respeitando edições (branch `arena/claude`)
 - [x] Contas pela interface: criar, editar (com recálculo opcional da data de caixa) e excluir (só sem lançamentos)
 - [x] Correções antes de levar para a `main`: desfazer reaplicações só de trás para frente, escolha manual sempre gravada, prévia descartada ao trocar conta ou arquivo, textos do banco sem limite de tamanho (migração 0007)
-- [ ] Backend: filtro de transações por `effective_date` (hoje o filtro de mês usa só a data da compra)
+- [x] Filtro de Transações por data de caixa (`basis=effective_date`, PR #21; parte da issue #8)
 - [x] Regras pela interface (criar, editar, reordenar, ativar, excluir, testar antes de salvar) e "transformar correção em regra" na prévia
 - [x] Reaplicar as regras ao histórico, com prévia, proteção do que o usuário escolheu e desfazer (`services/rule_runs.py`)
 - [x] Frontend: testar o fluxo com a API real e as duas fixtures
@@ -32,7 +32,7 @@ Regras no histórico, contas, relatório CSV e correções de regras e busca ent
 - [x] Modo demo com dados fictícios em banco separado (`app/demo.py`, issue #5)
 - [x] Texto de comparação correto em mês encerrado (issue #9)
 - [x] Testes de ponta a ponta com Playwright, também no CI (`frontend/e2e/`, issue #10)
-- [x] README de portfólio com capturas e diagramas (issue #11)
+- [x] Primeira versão do README de portfólio, com capturas e diagramas (issue #11 segue aberta)
 - [ ] Desenhar no dashboard o que ainda vai cair (parcelas futuras; ver Fase 3)
 - [ ] Metas com progresso
 
