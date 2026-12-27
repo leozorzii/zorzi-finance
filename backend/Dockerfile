@@ -1,5 +1,5 @@
 # 1ª etapa: instala as dependências exatas do uv.lock (sem as de desenvolvimento).
-FROM python:3.12-slim AS builder
+FROM python:3.14-slim AS builder
 COPY --from=ghcr.io/astral-sh/uv:0.11.3 /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /srv/backend
@@ -7,7 +7,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 # 2ª etapa: só o necessário para rodar, com um usuário comum (não root).
-FROM python:3.12-slim
+FROM python:3.14-slim
 ENV PYTHONUNBUFFERED=1 PATH="/srv/backend/.venv/bin:$PATH"
 RUN useradd --system --uid 10001 --no-create-home app
 WORKDIR /srv/backend

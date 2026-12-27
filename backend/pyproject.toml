@@ -11,6 +11,11 @@ dependencies = [
     "psycopg[binary]>=3.2",
 ]
 
+[tool.uv]
+# Usa o Python instalado na máquina (python.org) antes do que o uv baixa: no Windows, o scrypt do login
+# fica cerca de cinco vezes mais lento com o Python baixado pelo uv.
+python-preference = "system"
+
 [dependency-groups]
 dev = [
     "pytest>=8.0",
