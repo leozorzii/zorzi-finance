@@ -9,6 +9,7 @@ import { FixedExpensesPage } from '@/pages/fixed-expenses-page'
 import { GoalsPage } from '@/pages/goals-page'
 import { ImportPage } from '@/pages/import-page'
 import { InstallmentsPage } from '@/pages/installments-page'
+import { InvestmentsPage } from '@/pages/investments-page'
 import { RulesPage } from '@/pages/rules-page'
 import { TransactionsPage } from '@/pages/transactions-page'
 import { BankThemeProvider } from '@/theme/bank-theme-provider'
@@ -32,6 +33,7 @@ export default function App() {
                 <Route path="/faturas" element={<BillPaymentsPage />} />
                 <Route path="/metas" element={<GoalsPage />} />
                 <Route path="/gastos-fixos" element={<FixedExpensesPage />} />
+                <Route path="/investimentos" element={<InvestmentsPage />} />
                 <Route path="/parcelas" element={<InstallmentsPage />} />
                 <Route path="/regras" element={<RulesPage />} />
                 <Route path="/contas" element={<AccountsPage />} />

@@ -19,10 +19,12 @@
 O banco exporta um CSV por fatura e por extrato, mas não responde bem a "para onde foi o dinheiro
 este mês?": o pagamento da fatura aparece junto das compras, a compra no cartão sai do bolso só no
 vencimento e as parcelas continuam caindo por meses. O Zorzi Finance junta esses arquivos, separa o
-que é gasto do que é só dinheiro mudando de lugar e mostra o resultado por categoria, dia e mês.
+que é gasto do que é só dinheiro mudando de lugar e mostra o resultado por categoria, dia e mês, com
+metas, contas fixas, parcelas a vencer e o rendimento estimado das caixinhas.
 
 É um app pessoal, para uma pessoa só, que roda **localmente**. Os dados ficam no seu banco (SQLite
-no desenvolvimento) e o app não os envia a nenhum serviço externo.
+no desenvolvimento) e nenhum lançamento sai dele. O único acesso à internet é a
+[consulta da taxa do CDI](#investimentos) no Banco Central.
 
 > Projeto de estudo: o código prioriza clareza a "esperteza", com testes e documentação para
 > aprender com ele.
@@ -38,9 +40,20 @@ são inventados.
 |---|---|
 | ![Prévia com 3 linhas novas e 34 já importadas](docs/screenshots/importacao-previa.png) | ![Parcelas agrupadas pelo mês de vencimento](docs/screenshots/parcelas.png) |
 
-| Regras | Tema escuro |
+| Metas | Gastos fixos |
 |---|---|
-| ![Lista de regras e botão para reaplicar ao histórico](docs/screenshots/regras.png) | ![Visão geral no tema escuro](docs/screenshots/dashboard-escuro.png) |
+| ![Metas do mês com estados dentro do limite, atenção e estourou](docs/screenshots/metas.png) | ![Contas fixas do mês: paga, vencida com lançamento sugerido e prevista](docs/screenshots/gastos-fixos.png) |
+
+| Investimentos | Regras |
+|---|---|
+| ![Caixinha com valor bruto e líquido estimados e um aporte esperando confirmação](docs/screenshots/investimentos.png) | ![Lista de regras e botão para reaplicar ao histórico](docs/screenshots/regras.png) |
+
+<details>
+<summary>Tema escuro</summary>
+
+![Visão geral no tema escuro](docs/screenshots/dashboard-escuro.png)
+
+</details>
 
 ## O que ele faz
 
@@ -53,11 +66,13 @@ são inventados.
 | 🔎 | **Transações** com filtros por mês (pela data da compra ou de caixa), conta, categoria, texto e "fora dos relatórios", mais nota por lançamento | ✅ pronto |
 | 📊 | **Dashboard** por categoria, dia e mês, por data da compra ou de caixa, com tema por cartão (claro e escuro) | ✅ pronto |
 | 🧮 | **Relatório mensal** de gastos, com download em CSV para planilha | ✅ pronto |
-| 🎯 | **Metas**: limites por categoria e metas de poupança | ⏳ planejado |
+| 🎯 | **Metas**: limite por categoria (semana ou mês), limite total do mês e meta de aporte, com histórico | ✅ pronto |
 | 🗓️ | **Parcelas** futuras: o que ainda vai cair em cada fatura, a partir do que foi importado | ✅ pronto |
-| 🧾 | **Gastos fixos** fora da fatura | ⏳ planejado |
+| 🧾 | **Gastos fixos** fora da fatura, com vencimento, marcação de pago e lançamento sugerido | ✅ pronto |
+| ↩️ | **Reembolsos** marcados pelo banco abatem o gasto da categoria | ✅ pronto |
+| 💳 | **Pagamento de fatura** do extrato ligado ao recebimento no cartão, com a sua confirmação (botão na tela Transações) | ✅ pronto |
 | 🏦 | Importar **Banco Inter** (conta e cartão) | ⏳ aguarda CSV de exemplo |
-| 📈 | **Investimentos**: Caixinhas do Nubank atreladas ao CDI, rendimento bruto e líquido de IR | ⏳ planejado |
+| 📈 | **Investimentos**: caixinhas atreladas ao CDI, com rendimento bruto e líquido de IOF e IR (estimativa) | ✅ pronto |
 | 🔗 | **Open Finance** via Pluggy (Meu Pluggy) | 📝 [planejado](docs/OPEN_FINANCE.md) |
 | 🤖 | Resumo do mês e perguntas sobre os gastos com a API do Claude | ⏳ futuro |
 
@@ -74,9 +89,46 @@ flowchart LR
     SVC --> ENG["rule_engine<br/>função pura"]
     SVC --> ORM["models<br/>SQLAlchemy 2"]
     ORM --> DB[("SQLite ou Postgres")]
+    SVC -- "só as datas que faltam" --> BCB["Banco Central<br/>taxa do CDI"]
 ```
 
-Os totais do dashboard e das parcelas, a deduplicação e a data de caixa são calculados no backend.
+Os totais (painel, metas, gastos fixos, parcelas e investimentos), a deduplicação e a data de caixa
+são calculados no backend.
+
+### Modelo de dados
+
+Só as relações e os campos principais; o resto está em `backend/app/models/`.
+
+```mermaid
+erDiagram
+    Account ||--o{ Transaction : tem
+    Account ||--o{ ImportLog : recebe
+    ImportLog |o--o{ Transaction : agrupa
+    Category |o--o{ Transaction : classifica
+    RuleRun ||--o{ RuleRunChange : registra
+    Transaction ||--o{ RuleRunChange : muda
+    Category |o--o{ Goal : limita
+    Goal ||--o{ GoalVersion : "valor por período"
+    Category ||--o{ FixedExpense : classifica
+    FixedExpense ||--o{ FixedExpenseVersion : "valor e vencimento"
+    FixedExpense ||--o{ FixedExpensePayment : "pago no mês"
+    Transaction |o--o| FixedExpensePayment : comprova
+    Investment ||--o{ InvestmentMovement : "aportes e resgates"
+    Transaction |o--o| InvestmentMovement : origina
+
+    Transaction {
+        uuid id
+        decimal amount "negativo é saída"
+        date date "compra"
+        date effective_date "caixa"
+        string dedup_hash "único por conta"
+        uuid transfer_pair_id "liga as duas pontas"
+        bool exclude_from_reports
+    }
+```
+
+As regras (`Rule`) guardam condições e ações em JSON, e as taxas do CDI ficam em cache em tabelas
+próprias (`CdiRate` e `CdiCoverage`).
 
 ### Fluxo de importação
 
@@ -148,6 +200,30 @@ mesmo cartão, nome, número de parcelas e mês inicial (e valores quase iguais)
 o que falta é projetado uma parcela por fatura. Quando as datas não deixam claro em que fatura a
 parcela cai, a previsão aparece sinalizada. O código é `backend/app/services/installments.py`.
 
+### Reembolsos
+
+Uma entrada com o tipo "Reembolso recebido" no extrato, numa categoria de gasto, abate o gasto dessa
+categoria na mesma instituição e no mês em que o dinheiro voltou. Nada é gravado: o abatimento é
+calculado na consulta e nunca deixa um total negativo.
+
+### Metas e gastos fixos
+
+O valor definido tem uma data a partir da qual vale: por padrão, uma mudança vale do período atual em
+diante e o histórico fica como estava. O realizado das metas é calculado na leitura. Nos gastos fixos,
+só o pagamento é gravado, e marcar como pago **não cria lançamento**, então nada é contado em dobro.
+
+### Investimentos
+
+O extrato não diz de qual caixinha é cada aplicação ou resgate, então o app lista os lançamentos e
+você confirma o vínculo. O rendimento capitaliza o CDI por dia útil (dia com taxa publicada), com
+IOF regressivo e IR por aporte, e o resgate consome os aportes mais antigos primeiro. É uma
+**estimativa**; o valor oficial é o do banco. Detalhes na
+[spec 0013](docs/specs/0013-investimentos-cdi.md).
+
+As taxas vêm da API SGS do Banco Central e ficam em cache. A consulta acontece quando você usa a
+tela Investimentos e envia só o número da série e o intervalo de datas. Para o app não acessar a
+rede, use `CDI_FETCH_ENABLED=false`: no `backend/.env` ou, com Docker, no `.env` da raiz.
+
 ### O que não é gasto
 
 Ficam fora dos relatórios automaticamente o pagamento de fatura, as aplicações e resgates de RDB, o
@@ -162,7 +238,8 @@ campos próprios, e a linha original fica guardada em `raw_data`).
 | **Backend** | Python 3.12+, FastAPI, SQLAlchemy 2 (síncrono), Alembic, Pydantic v2 e pydantic-settings |
 | **Banco** | SQLite em desenvolvimento, Postgres 16 no Docker (os mesmos testes rodam nos dois) |
 | **Frontend** | Vite, React 19, TypeScript (strict), Tailwind 4, TanStack Query, React Router, componentes no estilo shadcn/ui |
-| **Testes e qualidade** | pytest (SQLite em memória e Postgres), Vitest + Testing Library, ruff, oxlint, `tsc` |
+| **Testes e qualidade** | pytest (SQLite em memória e Postgres), Vitest + Testing Library, Playwright, ruff, oxlint, `tsc` |
+| **CI** | GitHub Actions: backend em SQLite e Postgres com conferência das migrações, frontend em Node 22 e 24, Docker Compose, ponta a ponta, barreira contra dados reais e CodeQL |
 | **Gerenciadores** | [uv](https://docs.astral.sh/uv/) (Python) e npm |
 
 ## Outros cuidados
@@ -175,8 +252,9 @@ campos próprios, e a linha original fica guardada em `raw_data`).
 ## Experimente com dados fictícios
 
 Para ver o app funcionando sem ter conta em banco, o **modo demo** carrega cerca de seis meses de
-lançamentos inventados (conta e cartão, parcelas, entradas e várias categorias) num banco separado,
-`backend/demo.db`. Precisa dos mesmos [pré-requisitos](#como-rodar).
+lançamentos inventados (conta e cartão, parcelas, entradas e várias categorias), além de metas, contas
+fixas e uma caixinha, num banco separado, `backend/demo.db`. As taxas do CDI da demo são fictícias e
+ela não acessa o Banco Central. Precisa dos mesmos [pré-requisitos](#como-rodar).
 
 ```bash
 # terminal 1: carrega os dados e já sobe a API apontada para o banco da demo
@@ -290,21 +368,25 @@ zorzi-finance/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py
-│   │   ├── models/        # Account, Transaction, Category, Rule, ImportLog, RuleRun
+│   │   ├── models/        # contas, lançamentos, categorias, regras, metas, gastos fixos, investimentos
 │   │   ├── schemas/       # Pydantic: entrada e saída da API
 │   │   ├── importers/     # um parser por formato de CSV (+ detecção)
-│   │   ├── services/      # categorização, ciclo do cartão, importação, dashboard, parcelas, regras
+│   │   ├── services/      # importação, painel, parcelas, metas, gastos fixos, rendimento do CDI…
 │   │   ├── routers/       # endpoints FastAPI
-│   │   └── seed.py        # categorias e regras iniciais
+│   │   ├── seed.py        # categorias e regras iniciais
+│   │   └── demo.py        # modo demo
 │   ├── alembic/           # migrações
 │   └── tests/fixtures/    # CSVs de exemplo anonimizados
-├── frontend/src/
-│   ├── pages/             # Dashboard, Transações, Parcelas, Importar, Regras, Contas
-│   ├── components/        # inclusive components/ui
-│   ├── lib/               # cliente da API, formatação
-│   └── theme/             # tema por cartão e testes de contraste
+├── frontend/
+│   ├── src/pages/         # Visão geral, Transações, Faturas, Metas, Importar, Gastos fixos,
+│   │                      # Investimentos, Parcelas, Regras, Contas
+│   ├── src/components/    # inclusive components/ui
+│   ├── src/lib/           # cliente da API, formatação
+│   ├── src/theme/         # tema por cartão e testes de contraste
+│   └── e2e/               # testes de ponta a ponta (Playwright)
+├── scripts/               # conferência local e checagens do CI
 ├── data/                  # banco SQLite e CSVs reais (fora do git)
-└── docs/                  # ROADMAP, REFERENCIAS, OPEN_FINANCE
+└── docs/                  # ROADMAP, specs, capturas e referências
 ```
 
 ## Limitações
@@ -320,7 +402,14 @@ zorzi-finance/
 - **Transferências entre as suas contas não são detectadas** (fora os casos listados em
   [O que não é gasto](#o-que-não-é-gasto)). Um Pix para você mesmo pode aparecer como gasto, e o
   recebido como renda, até você trocar a categoria.
-- **Reembolsos não são abatidos** do gasto da categoria.
+- **O abatimento de reembolsos é restrito:** Pix comum recebido, crédito na fatura do cartão e
+  reembolso categorizado como Renda não abatem. Também não há casamento com a compra original: o que
+  passar do gasto da categoria naquele mês e instituição não abate nada.
+- **Investimentos são estimativa.** O "Resgate RDB" do extrato é tratado como valor líquido, e isso e
+  o saldo calculado ainda não foram conferidos com um resgate e uma caixinha reais. Não há calendário
+  de feriados (dia útil é o dia com taxa publicada).
+- **As metas usam a data da compra**, mesmo com o painel em data de caixa.
+- **O app acessa o Banco Central** para buscar a taxa do CDI ([como desligar](#investimentos)).
 - Deduplicação no cartão tem os limites descritos em [Deduplicação](#deduplicação).
 - Sem backup automático.
 
@@ -332,6 +421,7 @@ publicar na internet serão necessários autenticação, HTTPS, CORS restrito e 
 
 ## Documentação
 
+- [CHANGELOG.md](CHANGELOG.md): o que mudou em cada versão ([como publicar](docs/RELEASE.md))
 - [docs/ROADMAP.md](docs/ROADMAP.md): fases, tarefas e o que já foi feito
 - [docs/OPEN_FINANCE.md](docs/OPEN_FINANCE.md): planejamento da integração com a Pluggy
 - [docs/REFERENCIAS.md](docs/REFERENCIAS.md): ideias aproveitadas de projetos de referência

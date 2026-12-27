@@ -324,3 +324,82 @@ export interface PaymentInput {
   amount?: Money
   paid_on?: string
 }
+
+/* ---------- Investimentos (espelha backend/app/schemas/investment.py) ---------- */
+
+export type MovementKind = 'contribution' | 'redemption'
+
+/** Sempre estimativa. `net` é o que cairia na conta num resgate hoje. */
+export interface InvestmentTotals {
+  principal: string
+  gross: string
+  earnings: string
+  iof: string
+  income_tax: string
+  net: string
+}
+
+export interface InvestmentLot {
+  date: string
+  days: number
+  principal: string
+  gross: string
+  iof: string
+  income_tax: string
+  income_tax_percent: string
+  net: string
+}
+
+export interface InvestmentMovement {
+  id: string
+  kind: MovementKind
+  date: string
+  amount: string
+  closes_all: boolean
+  linked: boolean
+  shortfall: string | null
+}
+
+export interface Investment extends InvestmentTotals {
+  id: string
+  name: string
+  cdi_percent: string
+  missing_rates: boolean
+  lots: InvestmentLot[]
+  movements: InvestmentMovement[]
+}
+
+export interface PendingMovement {
+  transaction_id: string
+  kind: MovementKind
+  date: string
+  amount: string
+  bank_type: string
+  account_name: string
+}
+
+export interface Investments {
+  totals: InvestmentTotals
+  items: Investment[]
+  pending: PendingMovement[]
+  rates: { last_date: string | null; annual_rate: string | null; annual_rate_date: string | null }
+}
+
+export interface InvestmentInput {
+  name: string
+  cdi_percent: string
+}
+
+export interface MovementInput {
+  kind: MovementKind
+  transaction_id?: string
+  date?: string
+  amount?: string
+  closes_all?: boolean
+}
+
+export interface RatesRefresh {
+  status: 'updated' | 'unavailable' | 'disabled'
+  message: string | null
+  last_date: string | null
+}

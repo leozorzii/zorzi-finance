@@ -14,6 +14,10 @@ import type {
   ImportConfirm,
   ImportLog,
   ImportPreview,
+  InvestmentInput,
+  Investments,
+  MovementInput,
+  RatesRefresh,
   Installments,
   Rule,
   RuleChangeChoice,
@@ -155,3 +159,22 @@ export const linkFixedPayment = (id: string, month: string, transactionId: strin
 
 export const unpayFixedExpense = (id: string, month: string) =>
   request<void>(`/fixed-expenses/${id}/months/${month}/payment`, { method: 'DELETE' })
+
+/* ---------- Investimentos ---------- */
+
+export const fetchInvestments = () => request<Investments>('/investments')
+
+export const refreshRates = () => request<RatesRefresh>('/investments/rates/refresh', { method: 'POST' })
+
+export const createInvestment = (data: InvestmentInput) => sendJson<{ id: string }>('POST', '/investments', data)
+
+export const updateInvestment = (id: string, data: InvestmentInput) =>
+  sendJson<{ id: string }>('PUT', `/investments/${id}`, data)
+
+export const deleteInvestment = (id: string) => request<void>(`/investments/${id}`, { method: 'DELETE' })
+
+export const addMovement = (investmentId: string, data: MovementInput) =>
+  sendJson<{ id: string }>('POST', `/investments/${investmentId}/movements`, data)
+
+export const removeMovement = (investmentId: string, movementId: string) =>
+  request<void>(`/investments/${investmentId}/movements/${movementId}`, { method: 'DELETE' })
