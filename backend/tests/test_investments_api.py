@@ -1,6 +1,7 @@
 """API das caixinhas: cadastro, vínculo confirmado, resgate e atualização das taxas, sem rede."""
 
-from datetime import date, timedelta
+import uuid
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -8,7 +9,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.main import app
-from app.models import Account, CdiCoverage, CdiRate, Transaction
+from app.models import (
+    Account,
+    CdiCoverage,
+    CdiRate,
+    InvestmentMovement,
+    Transaction,
+)
 from app.routers.investments import get_fetcher
 from app.services import cdi_rates
 from app.services.cdi_rates import RatesUnavailable
@@ -255,3 +262,28 @@ def test_refresh_reports_unavailability_and_the_last_rate(client: TestClient, se
 def test_refresh_can_be_turned_off(client: TestClient):
     app.dependency_overrides[get_fetcher] = lambda: None
     assert client.post("/investments/rates/refresh").json()["status"] == "disabled"
+
+
+def test_new_contribution_on_the_day_the_box_was_emptied_remains(
+    client: TestClient, session: Session
+):
+    box = create(client)
+    day = date(2026, 3, 10)
+    steps = [("contribution", "100.00"), ("redemption", "100.00"), ("contribution", "50.00")]
+    for minute, (kind, amount) in enumerate(steps):
+        # `created_at` explícito: o relógio do Windows pode empatar registros seguidos.
+        session.add(
+            InvestmentMovement(
+                investment_id=uuid.UUID(box),
+                kind=kind,
+                date=day,
+                amount=Decimal(amount),
+                closes_all=kind == "redemption",
+                created_at=datetime(2026, 3, 10, 12, minute, tzinfo=UTC),
+            )
+        )
+    session.commit()
+
+    [item] = overview(client)["items"]
+
+    assert [lot["principal"] for lot in item["lots"]] == ["50.00"]
