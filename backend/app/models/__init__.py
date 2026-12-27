@@ -1,6 +1,7 @@
 """Importa todos os modelos para que Base.metadata (e o Alembic) enxerguem as tabelas."""
 
 from app.models.account import Account
+from app.models.auth import LoginAttempt, LoginSession, User
 from app.models.category import Category
 from app.models.fixed_expense import (
     FixedExpense,
@@ -27,8 +28,11 @@ __all__ = [
     "ImportLog",
     "Investment",
     "InvestmentMovement",
+    "LoginAttempt",
+    "LoginSession",
     "Rule",
     "RuleRun",
     "RuleRunChange",
     "Transaction",
+    "User",
 ]

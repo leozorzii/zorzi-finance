@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     cdi_fetch_enabled: bool = True
     # Origens autorizadas a chamar a API (CORS). Em produção, só o domínio do front.
     cors_origins: list[str] = ["http://localhost:5173"]
+    # Login. A demo usa outro nome de cookie, porque portas diferentes não isolam cookies.
+    session_cookie_name: str = "zorzi_session"
+    # `false` só para HTTP local: com `true`, o navegador só manda o cookie por HTTPS.
+    session_cookie_secure: bool = True
+    # `true` só atrás do nginx (Compose): o IP do cliente passa a vir do cabeçalho X-Real-IP.
+    trust_proxy: bool = False
 
 
 settings = Settings()

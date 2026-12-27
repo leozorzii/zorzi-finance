@@ -1,0 +1,419 @@
+"""Endpoints /auth/*: login, sessão, expiração, troca de senha e limite de tentativas."""
+
+import hashlib
+import logging
+import threading
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, func, select
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.core.config import settings
+from app.core.database import get_session
+from app.main import app
+from app.models import LoginAttempt, LoginSession, User
+from app.routers.auth import get_now
+from app.services import login_attempts, passwords
+
+PASSWORD = "uma frase secreta bem comprida"
+NEW_PASSWORD = "outra frase secreta comprida"
+START = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+BASE_URL = "https://localhost"  # o cookie é Secure: só volta em HTTPS
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = START
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, **delta: float) -> None:
+        self.now += timedelta(**delta)
+
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock()
+
+
+@pytest.fixture
+def user(session: Session) -> User:
+    user = User(name="dona", password_hash=passwords.hash_password(PASSWORD))
+    session.add(user)
+    session.commit()
+    return user
+
+
+@pytest.fixture
+def api(client: TestClient, clock: Clock, user: User) -> TestClient:
+    app.dependency_overrides[get_now] = clock
+    client.base_url = BASE_URL
+    return client
+
+
+def login(api: TestClient, password: str = PASSWORD, username: str = "dona", **headers):
+    return api.post(
+        "/auth/login", json={"username": username, "password": password}, headers=headers
+    )
+
+
+def count(session: Session, model) -> int:
+    session.expire_all()
+    return session.scalar(select(func.count()).select_from(model))
+
+
+def me_with(token: str) -> int:
+    other = TestClient(app, base_url=BASE_URL)
+    return other.get("/auth/me", headers={"Cookie": f"zorzi_session={token}"}).status_code
+
+
+# Login e cookie
+
+
+def test_login_sets_a_locked_down_cookie_and_stores_only_the_token_hash(
+    api: TestClient, session: Session
+) -> None:
+    response = login(api)
+
+    assert response.status_code == 200
+    assert response.json() == {"username": "dona"}
+    cookie = response.headers["set-cookie"].lower()
+    for attribute in ("httponly", "samesite=strict", "path=/", "secure", "max-age=604800"):
+        assert attribute in cookie
+    assert "domain" not in cookie
+    token = response.cookies["zorzi_session"]
+    assert len(token) >= 43
+    stored = session.scalar(select(LoginSession.token_hash))
+    assert stored == hashlib.sha256(token.encode()).hexdigest()
+    assert api.get("/auth/me").json() == {"username": "dona"}
+
+
+def test_each_login_gets_a_new_token(api: TestClient) -> None:
+    assert login(api).cookies["zorzi_session"] != login(api).cookies["zorzi_session"]
+
+
+def test_cookie_name_and_secure_flag_are_configurable(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "session_cookie_name", "demo_session")
+    monkeypatch.setattr(settings, "session_cookie_secure", False)
+
+    cookie = login(api).headers["set-cookie"].lower()
+
+    assert cookie.startswith("demo_session=")
+    assert "secure" not in cookie
+    assert api.get("/auth/me").status_code == 200
+
+
+def test_wrong_password_and_unknown_user_answer_the_same(api: TestClient) -> None:
+    wrong = login(api, "senha errada mas comprida")
+    unknown = login(api, username="ninguem")
+    short = login(api, "curta")
+
+    assert wrong.status_code == unknown.status_code == short.status_code == 401
+    assert wrong.json() == unknown.json() == short.json()
+    assert wrong.json() == {"detail": "Usuário ou senha incorretos."}
+    assert "set-cookie" not in wrong.headers
+
+
+def test_login_is_refused_if_the_password_changes_while_it_is_being_checked(
+    api: TestClient, session: Session, user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = passwords.verify_password
+    replacement = passwords.hash_password(NEW_PASSWORD)
+
+    def verify_then_reset(password: str, encoded: str | None) -> bool:
+        result = real(password, encoded)
+        session.get(User, user.id).password_hash = replacement
+        session.commit()
+        return result
+
+    monkeypatch.setattr(passwords, "verify_password", verify_then_reset)
+
+    assert login(api).status_code == 401
+    assert count(session, LoginSession) == 0
+
+
+# Sessão e expiração
+
+
+@pytest.mark.parametrize("path", ["/auth/logout", "/auth/logout-all"])
+def test_without_a_session_the_answer_is_401(api: TestClient, path: str) -> None:
+    assert api.post(path).status_code == 401
+    assert api.get("/auth/me").status_code == 401
+    body = {"current_password": PASSWORD, "new_password": NEW_PASSWORD}
+    assert api.post("/auth/password", json=body).status_code == 401
+
+
+def test_logout_invalidates_only_this_cookie(api: TestClient) -> None:
+    other = login(api).cookies["zorzi_session"]
+    mine = login(api).cookies["zorzi_session"]
+
+    response = api.post("/auth/logout")
+
+    assert response.status_code == 204
+    assert 'zorzi_session=""' in response.headers["set-cookie"]
+    assert me_with(mine) == 401
+    assert me_with(other) == 200
+
+
+def test_logout_all_invalidates_every_cookie(api: TestClient, session: Session) -> None:
+    other = login(api).cookies["zorzi_session"]
+    login(api)
+
+    assert api.post("/auth/logout-all").status_code == 204
+    assert me_with(other) == 401
+    assert count(session, LoginSession) == 0
+
+
+def test_session_expires_after_12_hours_without_use(api: TestClient, clock: Clock) -> None:
+    login(api)
+
+    clock.advance(hours=11, minutes=59)
+    assert api.get("/auth/me").status_code == 200
+    clock.advance(hours=12)
+    assert api.get("/auth/me").status_code == 401
+
+
+def test_session_expires_7_days_after_login_even_in_use(api: TestClient, clock: Clock) -> None:
+    login(api)
+
+    for _ in range(16):  # 16 × 10 h = 6 dias e 16 h
+        clock.advance(hours=10)
+        assert api.get("/auth/me").status_code == 200
+    clock.advance(hours=8)
+    assert api.get("/auth/me").status_code == 401
+
+
+def test_last_use_is_written_at_most_every_5_minutes(
+    api: TestClient, clock: Clock, session: Session
+) -> None:
+    def last_used() -> datetime:
+        session.expire_all()
+        value = session.scalar(select(LoginSession.last_used_at))
+        return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+    login(api)
+    clock.advance(minutes=4, seconds=59)
+    api.get("/auth/me")
+    assert last_used() == START
+
+    clock.advance(seconds=1)
+    api.get("/auth/me")
+    assert last_used() == START + timedelta(minutes=5)
+
+
+# Troca de senha
+
+
+def change(api: TestClient, current: str = PASSWORD, new: str = NEW_PASSWORD):
+    return api.post("/auth/password", json={"current_password": current, "new_password": new})
+
+
+def test_password_change_drops_every_session_and_opens_a_new_one(
+    api: TestClient, session: Session
+) -> None:
+    other = login(api).cookies["zorzi_session"]
+    old = login(api).cookies["zorzi_session"]
+
+    response = change(api)
+
+    assert response.status_code == 200
+    new = response.cookies["zorzi_session"]
+    assert me_with(old) == me_with(other) == 401
+    assert me_with(new) == 200
+    assert count(session, LoginSession) == 1
+    assert count(session, LoginAttempt) == 0
+    assert login(api).status_code == 401
+    assert login(api, NEW_PASSWORD).status_code == 200
+
+
+def test_wrong_current_password_is_403_and_keeps_the_session(api: TestClient) -> None:
+    login(api)
+
+    response = change(api, current="senha errada mas comprida")
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Senha atual incorreta."}
+    assert api.get("/auth/me").status_code == 200
+
+
+def test_new_password_too_short_is_422_and_is_not_an_attempt(
+    api: TestClient, session: Session
+) -> None:
+    login(api)
+
+    response = change(api, new="curta demais")
+
+    assert response.status_code == 422
+    assert "entre 15 e 128" in response.json()["detail"]
+    assert count(session, LoginAttempt) == 0
+
+
+def test_password_change_counts_against_the_attempt_limit(api: TestClient) -> None:
+    login(api)
+    for _ in range(5):
+        assert change(api, current="senha errada mas comprida").status_code == 403
+
+    assert change(api).status_code == 429
+
+
+# Limite de tentativas
+
+
+def fail(api: TestClient, times: int, **headers) -> list[int]:
+    return [login(api, "senha errada mas comprida", **headers).status_code for _ in range(times)]
+
+
+def test_sixth_wrong_attempt_is_429_before_scrypt(
+    api: TestClient, session: Session, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert fail(api, 5) == [401] * 5
+    clock.advance(minutes=1)
+    monkeypatch.setattr(passwords, "verify_password", lambda *_: pytest.fail("calculou scrypt"))
+
+    response = login(api)
+
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == str(14 * 60)
+    assert response.json()["detail"].startswith("Muitas tentativas")
+    assert count(session, LoginAttempt) == 5  # a recusada é apagada
+
+
+def test_attempts_leave_the_window_after_15_minutes(api: TestClient, clock: Clock) -> None:
+    fail(api, 5)
+
+    clock.advance(minutes=15, seconds=1)
+
+    assert login(api).status_code == 200
+
+
+def test_success_deletes_only_its_own_attempt(api: TestClient, session: Session) -> None:
+    fail(api, 4)
+
+    assert login(api).status_code == 200
+
+    assert count(session, LoginAttempt) == 4
+
+
+def test_twenty_errors_block_every_ip(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "trust_proxy", True)
+    for host in range(4):
+        assert fail(api, 5, **{"X-Real-IP": f"10.0.0.{host}"}) == [401] * 5
+
+    response = login(api, **{"X-Real-IP": "10.0.0.99"})
+
+    assert response.status_code == 429
+    assert int(response.headers["retry-after"]) == 15 * 60
+
+
+def test_real_ip_header_is_ignored_without_trust_proxy(api: TestClient, session: Session) -> None:
+    fail(api, 1, **{"X-Real-IP": "10.0.0.1"})
+
+    assert session.scalar(select(LoginAttempt.ip)) == "testclient"
+
+
+def test_invalid_real_ip_falls_back_to_the_peer(
+    api: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "trust_proxy", True)
+
+    fail(api, 1, **{"X-Real-IP": "not-an-ip"})
+
+    assert session.scalar(select(LoginAttempt.ip)) == "testclient"
+
+
+@pytest.fixture
+def concurrent_api(concurrent_engine: Engine) -> Iterator[sessionmaker[Session]]:
+    make_session = sessionmaker(bind=concurrent_engine, expire_on_commit=False)
+    with make_session() as session:
+        session.add(User(name="dona", password_hash=passwords.hash_password(PASSWORD)))
+        session.commit()
+
+    def override() -> Iterator[Session]:
+        with make_session() as session:
+            yield session
+
+    app.dependency_overrides[get_session] = override
+    yield make_session
+    app.dependency_overrides.clear()
+
+
+def test_simultaneous_wrong_attempts_never_pass_the_limit(
+    concurrent_api: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As oito inserem a tentativa antes de qualquer uma contar: o pior caso."""
+    total = 8
+    inserted = threading.Barrier(total, timeout=10)
+    real_count = login_attempts._recent
+    hashed = []
+
+    def count_after_everyone_inserted(*args, **kwargs):
+        inserted.wait()
+        return real_count(*args, **kwargs)
+
+    monkeypatch.setattr(login_attempts, "_recent", count_after_everyone_inserted)
+    real_verify = passwords.verify_password
+    monkeypatch.setattr(
+        passwords, "verify_password", lambda *a: hashed.append(1) or real_verify(*a)
+    )
+    statuses: list[int] = []
+
+    def attempt() -> None:
+        api = TestClient(app, base_url=BASE_URL)
+        statuses.append(login(api, "senha errada mas comprida").status_code)
+
+    threads = [threading.Thread(target=attempt) for _ in range(total)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+
+    assert len(statuses) == total
+    assert len(hashed) <= login_attempts.MAX_PER_IP
+    assert statuses.count(429) == total - len(hashed)
+    assert 429 in statuses
+
+
+# Respostas e log
+
+
+def test_auth_responses_are_never_cached(api: TestClient) -> None:
+    responses = [api.get("/auth/me"), api.post("/auth/login", json={}), login(api)]
+    fail(api, 5)
+    responses.append(login(api))
+
+    assert [r.status_code for r in responses] == [401, 422, 200, 429]
+    assert [r.headers["cache-control"] for r in responses] == ["no-store"] * 4
+    assert "cache-control" not in api.get("/health").headers
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"password": PASSWORD},
+        {"username": "dona", "password": [PASSWORD]},
+        {"username": "dona", "password": PASSWORD * 100},
+    ],
+)
+def test_validation_errors_never_echo_the_password(api: TestClient, body: dict) -> None:
+    response = api.post("/auth/login", json=body)
+
+    assert response.status_code == 422
+    assert PASSWORD not in response.text
+    assert response.json() == {"detail": "Dados inválidos. Confira os campos enviados."}
+
+
+def test_nothing_secret_is_logged(api: TestClient, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+
+    token = login(api).cookies["zorzi_session"]
+    fail(api, 1)
+    change(api)
+
+    for secret in (PASSWORD, NEW_PASSWORD, "senha errada", token):
+        assert secret not in caplog.text
