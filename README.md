@@ -14,11 +14,33 @@
 
 </div>
 
-App web pessoal, feito para uma pessoa só: roda **localmente** primeiro e depois pode ser publicado
-num domínio próprio. Os dados financeiros ficam no seu banco local (SQLite) e não saem da sua máquina.
+## O problema
+
+O banco exporta um CSV por fatura e por extrato, mas não responde bem a "para onde foi o dinheiro
+este mês?": o pagamento da fatura aparece junto das compras, a compra no cartão sai do bolso só no
+vencimento e as parcelas continuam caindo por meses. O Zorzi Finance junta esses arquivos, separa o
+que é gasto do que é só dinheiro mudando de lugar e mostra o resultado por categoria, dia e mês.
+
+É um app pessoal, para uma pessoa só, que roda **localmente**. Os dados ficam no seu banco (SQLite
+no desenvolvimento) e o app não os envia a nenhum serviço externo.
 
 > Projeto de estudo: o código prioriza clareza a "esperteza", com testes e documentação para
 > aprender com ele.
+
+## Capturas
+
+Todas as imagens são do [modo demo](#experimente-com-dados-fictícios): pessoas, valores e compras
+são inventados.
+
+![Visão geral no tema claro, com os gastos do mês, por categoria e por mês](docs/screenshots/dashboard.png)
+
+| Prévia da importação | Parcelas a vencer |
+|---|---|
+| ![Prévia com 3 linhas novas e 34 já importadas](docs/screenshots/importacao-previa.png) | ![Parcelas agrupadas pelo mês de vencimento](docs/screenshots/parcelas.png) |
+
+| Regras | Tema escuro |
+|---|---|
+| ![Lista de regras e botão para reaplicar ao histórico](docs/screenshots/regras.png) | ![Visão geral no tema escuro](docs/screenshots/dashboard-escuro.png) |
 
 ## O que ele faz
 
@@ -41,23 +63,96 @@ num domínio próprio. Os dados financeiros ficam no seu banco local (SQLite) e 
 
 O andamento detalhado está em [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Como funciona a importação
+## Arquitetura
 
 ```mermaid
 flowchart LR
-    A[CSV do banco] --> B[Detectar formato<br/>pelo cabeçalho]
-    B --> C[Parser<br/>função pura]
-    C --> D[Normalizar<br/>sinal e datas]
-    D --> E[Deduplicar]
-    E --> F[Categorizar<br/>motor de regras]
-    F --> G[Prévia]
-    G -->|você confirma| H[(Banco)]
+    CSV["CSV do banco"] --> UI
+    UI["Frontend<br/>React + TanStack Query"] -- "HTTP /api" --> API["routers<br/>FastAPI + Pydantic"]
+    API --> SVC["services<br/>regras de negócio"]
+    SVC --> IMP["importers<br/>um parser por formato"]
+    SVC --> ENG["rule_engine<br/>função pura"]
+    SVC --> ORM["models<br/>SQLAlchemy 2"]
+    ORM --> DB[("SQLite ou Postgres")]
 ```
 
-- **Nada é salvo antes de confirmar.** Reimportar o mesmo arquivo, ou períodos que se sobrepõem, não duplica nada.
-- **O dado do banco nunca é alterado:** a descrição original fica intacta; a tela mostra um nome legível e você pode anotar cada lançamento.
-- **Cada importação pode ser desfeita inteira.**
-- **Não são gastos:** pagamento de fatura, transferências entre as suas contas e aplicações/resgates de investimento ficam fora dos relatórios automaticamente.
+Os totais do dashboard e das parcelas, a deduplicação e a data de caixa são calculados no backend.
+
+### Fluxo de importação
+
+```mermaid
+flowchart TD
+    A["CSV + conta escolhida"] --> B["Detectar formato pelo cabeçalho"]
+    B --> C["Parser (função pura): normaliza sinal, data e valor"]
+    C --> D["Hash de deduplicação"]
+    D --> E["Categorizar pelas regras"]
+    E --> F["Prévia: nada é gravado"]
+    F -- "você confirma: o mesmo arquivo é reenviado" --> G["Refaz a conta e pula o que já existe"]
+    G --> H[("Lançamentos + ImportLog")]
+    H -- "desfazer" --> I["Apaga o lote inteiro"]
+```
+
+O servidor não guarda a prévia: confirmar reenvia o arquivo com as categorias que você corrigiu.
+
+### As duas datas
+
+Todo lançamento tem `date` (quando foi feito) e `effective_date` (quando o dinheiro sai). Na conta
+corrente são iguais. No cartão, `effective_date` é o vencimento da fatura. Exemplo com fechamento no
+dia 28 e vencimento no dia 5:
+
+```mermaid
+flowchart LR
+    A["Compra em 27/12<br/>date = 27/12"] --> F1["Fatura que fecha em 28/12"]
+    F1 --> V1["effective_date = 05/01"]
+    B["Compra em 28/12<br/>date = 28/12<br/>(dia do fechamento)"] --> F2["Fatura que fecha em 28/01"]
+    F2 --> V2["effective_date = 05/02"]
+```
+
+O dashboard alterna entre **Data da compra** e **Data de caixa**. A convenção do ciclo (compra no dia
+do fechamento vai para a próxima fatura) está toda em `backend/app/services/card_cycle.py`.
+
+## Decisões
+
+### Deduplicação
+
+Cada lançamento tem um hash, único por conta no banco.
+
+- **Extrato da conta:** o arquivo traz um identificador por lançamento, e o hash usa só a conta e
+  ele. Reimportar períodos que se sobrepõem não duplica.
+- **Fatura do cartão:** não há identificador. O hash usa conta, data, título, valor e a **ordem de
+  ocorrência** dentro do arquivo, então duas corridas iguais no mesmo dia continuam sendo duas e
+  reimportar o mesmo arquivo não duplica. Entre arquivos diferentes a garantia é menor: se cada um
+  trouxer só uma de duas compras idênticas, a segunda é tratada como repetida; se o banco mudar o
+  título ou a data de uma linha, ela entra de novo.
+
+### Dinheiro sem float
+
+`Decimal` no Python, `NUMERIC(12, 2)` no banco e string decimal na API (`"144.90"`). Como o SQLite
+guarda `NUMERIC` como ponto flutuante, o dashboard soma em **centavos inteiros**. O frontend converte
+para número apenas para formatar em pt-BR e desenhar os gráficos.
+
+### Regras reversíveis
+
+Mudar uma regra não altera o que já foi importado. Para aplicar ao histórico há uma prévia, você
+escolhe o que aceitar e pode **desfazer a aplicação**. O que você categorizou à mão nunca é
+proposto, e desfazer pula o que foi alterado depois. Se duas aplicações mexeram nos mesmos
+lançamentos, a mais nova precisa ser desfeita primeiro. Regras padrão que você editou não são
+sobrescritas na inicialização.
+
+### Projeção de parcelas
+
+A tela Parcelas é calculada a cada consulta a partir das faturas importadas: nada é gravado, e a
+previsão não entra no dashboard nem no relatório. Cada arquivo conta como uma fatura, linhas com o
+mesmo cartão, nome, número de parcelas e mês inicial (e valores quase iguais) formam uma compra, e
+o que falta é projetado uma parcela por fatura. Quando as datas não deixam claro em que fatura a
+parcela cai, a previsão aparece sinalizada. O código é `backend/app/services/installments.py`.
+
+### O que não é gasto
+
+Ficam fora dos relatórios automaticamente o pagamento de fatura, as aplicações e resgates de RDB, o
+boleto cujo beneficiário é o Banco Inter e o que estiver em categoria de transferência, investimento
+ou "A confirmar". A descrição do banco é preservada (em parcelas, o sufixo `- Parcela 3/4` vira
+campos próprios, e a linha original fica guardada em `raw_data`).
 
 ## Stack
 
@@ -69,15 +164,12 @@ flowchart LR
 | **Testes e qualidade** | pytest (SQLite em memória e Postgres), Vitest + Testing Library, ruff, oxlint, `tsc` |
 | **Gerenciadores** | [uv](https://docs.astral.sh/uv/) (Python) e npm |
 
-## Especificações importantes
+## Outros cuidados
 
-- **Dinheiro nunca é `float`:** `Decimal` no Python, `NUMERIC(12, 2)` no banco, string decimal na API. Exibição em pt-BR (`R$ 1.108,96`).
-- **Sinal:** saída `< 0`, entrada `> 0`, normalizado por cada importer.
-- **Duas datas:** `date` (data da compra) e `effective_date` (data de caixa; no cartão, o vencimento da fatura).
-- **Importers são funções puras** sobre texto, um por formato, com fixtures de CSV **anonimizadas** e testes escritos primeiro.
-- **Motor de regras puro** (`services/rule_engine.py`): condições e ações em JSON, comparação sem acento e sem diferença de maiúsculas. Regras padrão editadas por você não são sobrescritas.
-- **Tema por cartão** (todos, Nubank, Inter), claro e escuro, com contraste WCAG conferido por teste.
-- **Interface 100% em português do Brasil.**
+- Sinal: saída `< 0`, entrada `> 0`, normalizado por cada importer.
+- Parsers e motor de regras são funções puras, testadas com fixtures **anonimizadas**.
+- Tema por cartão (todos, Nubank, Inter), claro e escuro, com contraste WCAG conferido por teste.
+- Interface em português do Brasil.
 
 ## Experimente com dados fictícios
 
@@ -205,6 +297,24 @@ zorzi-finance/
 ├── data/                  # banco SQLite e CSVs reais (fora do git)
 └── docs/                  # ROADMAP, REFERENCIAS, OPEN_FINANCE
 ```
+
+## Limitações
+
+- **Banco Inter não tem importador.** Falta um CSV de exemplo; o cartão "Inter" do dashboard fica sem
+  dados. Só há CSV do Nubank (fatura e extrato): nada de PDF, planilha ou Open Finance.
+- **Data das parcelas no cartão não confirmada.** Ainda não se sabe, com uma fatura real, se o Nubank
+  data a parcela no mês da cobrança ou repete a data da compra. Se repetir, o `effective_date` das
+  parcelas 2 em diante (e o dashboard por data de caixa) fica errado. O modo demo assume o mês da
+  cobrança, então não serve de prova.
+- **A projeção de parcelas é uma estimativa:** não sabe de antecipações nem cancelamentos futuros.
+- **Sem login.** Não publique na internet; qualquer pessoa com acesso à porta vê e altera tudo.
+- **Transferências entre as suas contas não são detectadas** (fora os casos listados em
+  [O que não é gasto](#o-que-não-é-gasto)). Um Pix para você mesmo pode aparecer como gasto, e o
+  recebido como renda, até você trocar a categoria.
+- **Reembolsos não são abatidos** do gasto da categoria.
+- O filtro de mês em Transações usa só a data da compra.
+- Deduplicação no cartão tem os limites descritos em [Deduplicação](#deduplicação).
+- Sem backup automático.
 
 ## Privacidade e segurança
 
