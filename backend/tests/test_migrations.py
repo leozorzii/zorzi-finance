@@ -238,3 +238,37 @@ def test_goals_migration_goes_down_and_up_with_data(empty_db: Engine, config: Co
     assert "goals" not in inspect(empty_db).get_table_names()
     command.upgrade(config, "head")
     assert "goal_versions" in inspect(empty_db).get_table_names()
+
+
+def test_fixed_expenses_migration_goes_down_and_up_with_data(
+    empty_db: Engine, config: Config
+) -> None:
+    command.upgrade(config, "head")
+    expense_id, category_id = uuid.uuid4().hex, uuid.uuid4().hex
+    with empty_db.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO categories (id, name, color, kind, created_at) "
+                "VALUES (:id, 'Saúde', 'tag-1', 'expense', '2026-12-01 10:00:00')"
+            ),
+            {"id": category_id},
+        )
+        c.execute(
+            text(
+                "INSERT INTO fixed_expenses (id, name, category_id, created_at) "
+                "VALUES (:id, 'Academia', :category, '2026-12-01 10:00:00')"
+            ),
+            {"id": expense_id, "category": category_id},
+        )
+        c.execute(
+            text(
+                "INSERT INTO fixed_expense_payments (expense_id, month, paid_on, amount) "
+                "VALUES (:id, '2026-12-01', '2026-12-10', 10)"
+            ),
+            {"id": expense_id},
+        )
+
+    command.downgrade(config, "0008")
+    assert "fixed_expenses" not in inspect(empty_db).get_table_names()
+    command.upgrade(config, "head")
+    assert "fixed_expense_payments" in inspect(empty_db).get_table_names()
