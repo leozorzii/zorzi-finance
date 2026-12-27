@@ -45,8 +45,9 @@ def test_ready_reports_an_unreachable_database(tmp_path: Path) -> None:
     nowhere = make_engine(f"sqlite:///{(tmp_path / 'missing' / 'x.db').as_posix()}")
     app.dependency_overrides[get_session] = lambda: Session(nowhere)
     try:
-        assert TestClient(app).get("/health").status_code == 200
-        response = TestClient(app).get("/ready")
+        anonymous = TestClient(app, base_url="https://localhost")
+        assert anonymous.get("/health").status_code == 200
+        response = anonymous.get("/ready")
     finally:
         app.dependency_overrides.clear()
 

@@ -61,7 +61,8 @@ Ajuste esta seção quando os scripts reais forem criados.
 # backend
 cd backend
 uv sync
-uv run uvicorn app.main:app --reload --reload-dir app   # API em http://localhost:8000
+uv run python -m app.auth create-user                   # o usuário do app, uma vez só
+uv run uvicorn app.main:app --reload --reload-dir app --no-proxy-headers   # API em http://localhost:8000
 # (use uvicorn, não `fastapi dev`: ele vigia o projeto todo, incluindo .venv e data/, e o reload trava)
 uv run pytest
 uv run ruff check . && uv run ruff format .
@@ -163,6 +164,7 @@ Hoje **não há detecção automática** de transferências entre contas (`trans
 
 - `python -m app.demo [--serve] [--db arquivo] [--port n]`; padrão: `backend/demo.db` e porta **8010** (nunca a 8000 do app real).
 - **Falha fechada:** recusa qualquer caminho em `data/` e arquivo existente cujas contas não sejam as da demo.
+- Cria o usuário `demo` com uma frase fictícia mostrada no terminal, e usa outro nome de cookie.
 - `DATABASE_URL` e `SEED_FILE` são trocados **antes** de qualquer import do app: mantenha os imports dentro das funções em `app/demo.py`.
 - Os dados (`app/demo_data.py`) são inventados, determinísticos e entram por `confirm_import`. Capturas do README saem só da demo.
 
@@ -249,20 +251,29 @@ Regras completas em `docs/specs/0063-importar-plano-anual.md`.
 
 ## Login
 
-Regras completas em `docs/specs/0015-login.md`. **As outras rotas ainda não exigem sessão** (próxima parte).
+Regras completas em `docs/specs/0015-login.md`.
+
+- **Rotas negadas por padrão** por `core/gate.py` (ASGI, antes de ler o corpo); públicas só `POST /auth/login`, `/health` e `/ready`. Ele também recusa gravação com `Origin` fora de `APP_ORIGINS` ou `Sec-Fetch-Site: cross-site`. `create_app` monta Host, CORS (vazio por padrão, sem `*`), `no-store` e `/docs` só com `DEBUG`.
+- `GET /auth/me` **não renova a sessão** (`PASSIVE_ROUTES`): o front pergunta a cada minuto e ao voltar o foco. Sem resposta, os dados saem da tela; sair avisa as outras abas pelo evento `storage`; respostas que chegam depois de sair são descartadas.
+- Um `logout` processado antes de a troca de senha gravar impede a sessão nova (a troca confere, depois do scrypt, se a atual ainda existe), e o botão "Sair" fica desabilitado durante a troca.
+- A demo recusa caminho com `%` ou `?` (o SQLAlchemy abriria outro arquivo).
+- Uvicorn **sempre** com `--no-proxy-headers` (na demo, `proxy_headers=False`): o IP vem de `X-Real-IP` só com `TRUST_PROXY`.
+- A API não publica porta no Compose; o nginx manda CSP, então **não ponha script embutido no `index.html`** (use `public/`).
+- Testes: a fixture `client` já entra logada; `anonymous_client` não. O middleware usa `app.state.session_factory` e `app.state.clock` (troque com `monkeypatch.setitem(app.state._state, ...)`). Cliente criado à mão precisa de `base_url=BASE_URL`.
+- Front: `components/auth/auth-gate.tsx` só monta o app com sessão; um 401 de qualquer chamada (`lib/api.ts`) apaga o cache do TanStack Query. Toda chamada HTTP, inclusive download, passa por `lib/api.ts`.
 
 - `routers/auth.py` (`/auth/*`, `def` para o scrypt não travar o servidor) usa `services/passwords.py`,
   `services/login_sessions.py` e `services/login_attempts.py`; os dois últimos não dependem do FastAPI.
 - Usuário único (o banco garante, em `users.singleton`), criado por `python -m app.auth create-user`; `reset-password` apaga sessões e tentativas.
 - A tentativa é gravada e confirmada **antes** de contar, sob um lock do processo (o app roda com um worker só): não troque a ordem, ou pedidos simultâneos furam o limite.
 - Senha atual errada em `POST /auth/password` é **403**: 401 significa "sem sessão".
-- Respostas de `/auth` levam `no-store`, e o 422 delas não devolve o que foi enviado (teria a senha).
+- Toda resposta da API leva `no-store`, e o 422 de `/auth` não devolve o que foi enviado (teria a senha).
 - O custo do scrypt só muda nos testes (fixture `cheap_scrypt`); não o leia de variável de ambiente.
 
 ## Testes
 
 - `pytest` com banco **SQLite em memória** criado por fixture no `conftest.py`; cada teste começa com banco limpo.
-- **Ponta a ponta** (`frontend/e2e/`, Playwright com Chromium): API real na porta 8012 e front na 5182 com SQLite temporário e `SEED_FILE` inexistente (`data/` não é usado), um worker, sem repetição, meses fixos (não depende de hoje). Job próprio no CI. O banco é um só para todos os arquivos: cada jornada apaga o que criou.
+- **Ponta a ponta** (`frontend/e2e/`, Playwright com Chromium): API real na porta 8012 e front na 5182 com SQLite temporário e `SEED_FILE` inexistente (`data/` não é usado), um worker, sem repetição, meses fixos (não depende de hoje). Cria o usuário antes da API e cada teste entra pela tela (`e2e/login.ts`; os demais passos repetidos ficam em `e2e/helpers.ts`). Job próprio no CI. O banco é um só para todos os arquivos: cada jornada apaga o que criou (meta e gasto fixo, que o app não exclui, são encerrados).
 - A mesma suíte roda no Postgres com `TEST_DATABASE_URL`; o CI roda nos dois bancos, e o front no Node 22 e 24 (o ICU muda a formatação de números).
 - Prefira lógica em funções puras (parsers, motor de regras, ciclo do cartão, CDI e IR) e teste-as sem banco.
 - Fixtures de CSV em `tests/fixtures/`, sempre anonimizadas.
@@ -281,7 +292,7 @@ Regras completas em `docs/specs/0015-login.md`. **As outras rotas ainda não exi
 - **Nome legível:** `lib/display-name.ts` tira CNPJ, agência e conta só para exibir; o texto original do banco nunca é alterado (fica no tooltip) e, se a descrição vier vazia, o nome é o tipo do lançamento (`bank_type`). Nada aparece sem nome nem sem categoria.
 - **Busca:** a prévia de importação busca no cliente (nome, tipo, categoria, valor e data; sem acento; ignora números de CNPJ/conta) e filtra por categoria e movimento, mostrando totais de entradas e saídas para conferir com o banco. Transações busca no servidor (`q`, em descrição, tipo e nota).
 - **Conta sugerida:** `lib/file-kind.ts` lê o cabeçalho do CSV e escolhe a conta do tipo certo (cartão ou conta corrente); o backend continua sendo quem valida.
-- **Rotas e dados da API:** `react-router` (`/`, `/transacoes`, `/importar`, `/parcelas`, `/regras`, `/contas`, `/metas`, `/investimentos`, `/gastos-fixos`, `/faturas`, navbar em `components/app-nav.tsx`; abaixo de `lg` as páginas menos usadas ficam no menu "Mais") e TanStack Query nas páginas Importar e Transações. Chamadas HTTP só por `lib/api-client.ts` (usa `lib/api.ts`, que lança `ApiError` com a mensagem pt-BR do backend); chaves de cache em `lib/query-keys.ts`. No dev o Vite repassa `/api` para `http://localhost:8000` (sem CORS). O backend não tem filtro por mês: `lib/month-range.ts` converte o mês em `date_from`/`date_to`, e `GET /transactions` aceita `basis=date|effective_date` (padrão: data da compra), que vale para o período e a ordem; na tela é o mesmo `?visao=caixa` do painel (`lib/date-basis.ts`).
+- **Rotas e dados da API:** `react-router` (`/`, `/transacoes`, `/importar`, `/parcelas`, `/regras`, `/contas`, `/metas`, `/investimentos`, `/gastos-fixos`, `/faturas`, `/senha`, navbar em `components/app-nav.tsx`; abaixo de `lg` as páginas menos usadas ficam no menu "Mais") e TanStack Query nas páginas Importar e Transações. Chamadas HTTP só por `lib/api-client.ts` (usa `lib/api.ts`, que lança `ApiError` com a mensagem pt-BR do backend); chaves de cache em `lib/query-keys.ts`. No dev o Vite repassa `/api` para `http://localhost:8000` (sem CORS). O backend não tem filtro por mês: `lib/month-range.ts` converte o mês em `date_from`/`date_to`, e `GET /transactions` aceita `basis=date|effective_date` (padrão: data da compra), que vale para o período e a ordem; na tela é o mesmo `?visao=caixa` do painel (`lib/date-basis.ts`).
 - **Testes de tela:** arquivos `.test.tsx` com `// @vitest-environment jsdom` na primeira linha, Testing Library e `fetch` mockado por `src/test/fetch-mock.ts`. Testes de lógica pura continuam em node.
 - **Dados do dashboard:** `hooks/use-dashboard.ts` (TanStack Query) → `lib/dashboard-api.ts`. Mês e visão ficam no endereço (`?mes=2026-11&visao=caixa`). `types/dashboard.ts` espelha `backend/app/schemas/dashboard.py`. Nos testes, use `test/dashboard-fixture.ts`.
 - **Depois de mudar lançamentos**, chame `invalidateTransactionData` (`lib/query-keys.ts`): lista, dashboard, histórico, contas e reaplicações dependem deles.
@@ -298,7 +309,7 @@ São dados financeiros reais. Trate como sensível.
 - Fixtures de teste sempre **anonimizadas**: troque nomes de estabelecimentos e valores.
 - Não registre em log descrições ou valores de transações.
 - A chave da API do Claude (`ANTHROPIC_API_KEY`) e o modelo (`ANTHROPIC_MODEL`) ficam no `.env` do backend. **Nunca** no frontend.
-- **Antes de qualquer deploy:** autenticação, HTTPS, CORS restrito e backup do banco.
+- **Antes de qualquer deploy:** HTTPS, segundo fator e backup do banco (o login já existe).
 
 ## Integração com Claude (fase futura)
 

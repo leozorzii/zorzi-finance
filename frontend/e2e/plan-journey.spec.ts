@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { logIn } from './login.ts'
 
 // Planilha inventada, gerada na pasta temporária pelo mesmo código dos testes do backend: nenhum
 // .xlsx entra no repositório. Os valores esperados saem de backend/tests/plan_workbook.py.
@@ -16,6 +17,8 @@ const DESTINATIONS = {
   '3.4.1 STREAMING': 'Assinaturas',
   '3.5.1 APORTES': 'Meta de aporte',
 }
+
+test.beforeEach(({ page }) => logIn(page))
 
 test('importar o plano anual, conferir dois meses e desfazer', async ({ page }) => {
   const file = path.join(process.env.E2E_DATA_DIR!, FILE)

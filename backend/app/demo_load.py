@@ -15,13 +15,19 @@ from app.models import (
     CdiRate,
     FixedExpense,
     Investment,
+    User,
 )
 from app.seed import seed_defaults
 from app.services import fixed_expenses as fixed_service
 from app.services import goals as goals_service
 from app.services import investments as investments_service
+from app.services import passwords
 from app.services.cdi_rates import ANNUAL, DAILY
 from app.services.importing import confirm_import
+
+# Login da demo: fictício de propósito e mostrado no terminal. Nunca é o do app de verdade.
+DEMO_USER = "demo"
+DEMO_LOGIN_TEXT = "frase ficticia da demo"
 
 # Ids fixos: a deduplicação do cartão inclui o id da conta, e é por eles que o comando reconhece
 # um banco de demonstração (ver `app/demo.py`).
@@ -169,6 +175,21 @@ def _load_investments(session: Session, today: date) -> None:
         )
 
 
+def _ensure_demo_user(session: Session) -> None:
+    """Cria o usuário da demo, ou devolve ao que o terminal mostra se alguém o mudou na tela."""
+    user = session.scalars(select(User)).first()
+    if user and (
+        user.name != DEMO_USER  # o usuário de outra pessoa nunca é tomado
+        or passwords.verify_password(DEMO_LOGIN_TEXT, user.password_hash)
+    ):
+        return
+    if user is None:
+        user = User()
+        session.add(user)
+    user.name, user.password_hash = DEMO_USER, passwords.hash_password(DEMO_LOGIN_TEXT)
+    session.commit()
+
+
 def load_demo(session: Session, today: date) -> int:
     """Cria o que falta e devolve quantos lançamentos novos entraram. Idempotente."""
     seed_defaults(session)  # categorias e regras padrão, sem dados pessoais
@@ -191,4 +212,5 @@ def load_demo(session: Session, today: date) -> int:
     _load_goals(session, today)
     _load_fixed_expenses(session, today)
     _load_investments(session, today)
+    _ensure_demo_user(session)
     return imported

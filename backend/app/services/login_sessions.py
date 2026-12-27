@@ -61,8 +61,11 @@ def open_session(session: Session, user_id: uuid.UUID, now: datetime) -> str:
     return token
 
 
-def resolve(session: Session, token: str, now: datetime) -> User | None:
-    """O dono da sessão, se o token ainda vale. Atualiza o último uso e faz `commit`."""
+def resolve(session: Session, token: str, now: datetime, *, touch: bool = True) -> User | None:
+    """O dono da sessão, se o token ainda vale. Faz `commit`.
+
+    Com `touch=False` a consulta não conta como uso, e a sessão continua podendo expirar.
+    """
     row = session.execute(
         select(LoginSession.id, LoginSession.created_at, LoginSession.last_used_at, User)
         .join(User, User.id == LoginSession.user_id)
@@ -76,7 +79,7 @@ def resolve(session: Session, token: str, now: datetime) -> User | None:
     if idle >= IDLE_LIMIT or now - _as_utc(created_at) >= MAX_AGE:
         session.execute(delete(LoginSession).where(LoginSession.id == session_id))
         user = None
-    elif idle >= TOUCH_EVERY:
+    elif touch and idle >= TOUCH_EVERY:
         # A condição é reconferida no banco: outra requisição pode ter gravado um horário mais
         # novo depois da leitura acima, e ele não pode andar para trás.
         session.execute(
@@ -89,8 +92,10 @@ def resolve(session: Session, token: str, now: datetime) -> User | None:
     return user
 
 
-def close(session: Session, token: str) -> None:
-    session.execute(delete(LoginSession).where(LoginSession.token_hash == _hash(token)))
+def close(session: Session, token: str) -> bool:
+    """Encerra a sessão. `False` quer dizer que ela já não existia."""
+    result = session.execute(delete(LoginSession).where(LoginSession.token_hash == _hash(token)))
+    return result.rowcount == 1
 
 
 def close_all(session: Session, user_id: uuid.UUID) -> None:

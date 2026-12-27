@@ -269,7 +269,8 @@ $env:API_PROXY_TARGET = "http://localhost:8010"   # no bash: export API_PROXY_TA
 npm run dev
 ```
 
-Abra o endereço que o Vite mostrar (normalmente http://localhost:5173). A API da demo usa a porta
+Abra o endereço que o Vite mostrar (normalmente http://localhost:5173) e entre com o usuário fictício que o
+primeiro terminal mostrou (`demo`). A API da demo usa a porta
 **8010**, e não a 8000 do app normal, para a interface nunca misturar os dois. A variável
 `API_PROXY_TARGET` vale até o terminal ser fechado.
 
@@ -293,7 +294,8 @@ Pré-requisitos: [uv](https://docs.astral.sh/uv/), Node.js 22.12 ou mais novo (o
 cd backend
 uv sync
 uv run alembic upgrade head
-uv run uvicorn app.main:app --reload --reload-dir app
+uv run python -m app.auth create-user    # só na primeira vez
+uv run uvicorn app.main:app --reload --reload-dir app --no-proxy-headers
 
 # Frontend (http://localhost:5173), em outro terminal
 cd frontend
@@ -306,29 +308,39 @@ repassa `/api` para o backend, então não há CORS para configurar.
 
 ### Usuário e senha
 
-O login está sendo construído ([spec](docs/specs/0015-login.md)): a API já tem `/auth/*`, mas **as outras
-rotas ainda não o exigem**. O usuário é criado no terminal, dentro de `backend/`:
+O app pede login ([spec](docs/specs/0015-login.md)). Há um usuário só, criado no terminal, dentro de `backend/`
+(não há cadastro nem recuperação pela web):
 
 ```powershell
 uv run python -m app.auth create-user       # pede o nome e a senha (15 a 128 caracteres)
 uv run python -m app.auth reset-password    # troca a senha e encerra as sessões
 ```
 
+Dá para trocar a senha e sair pelo botão da conta, no topo. A sessão dura 12 horas sem uso ou 7 dias.
+
+- Abra o app por `http://localhost:5173`. Se o navegador não guardar a sessão em HTTP (o Safari não guarda cookie
+  `Secure` fora do HTTPS), ponha `SESSION_COOKIE_SECURE=false` em `backend/.env`.
+- Abriu o front em outra porta ou endereço? Inclua-o em `APP_ORIGINS` (lista JSON, em `backend/.env`), senão o
+  login é recusado.
+
 ### Com Docker (Postgres)
 
 ```powershell
 Copy-Item .env.example .env    # e defina POSTGRES_PASSWORD no .env
 docker compose up --build
+
+# em outro terminal, só na primeira vez:
+docker compose exec api python -m app.auth create-user
 ```
 
-Sobe o Postgres, aplica as migrações e só então liga a API (http://localhost:8000) e a interface
-(http://localhost:5173). Os dados ficam no volume `postgres-data`, que sobrevive a
-`docker compose down` (**`down -v` apaga tudo**). As portas só atendem o próprio computador, porque
-o app ainda não tem login. É um banco separado do SQLite: os dados não passam de um para o outro, e
-o `data/seed.json` não é lido dentro do contêiner.
+Sobe o Postgres, aplica as migrações e só então liga a API e a interface (http://localhost:5173). Só a
+interface publica porta, e apenas para o próprio computador; a API responde pelo mesmo endereço, em `/api`.
+Os dados ficam no volume `postgres-data`, que sobrevive a `docker compose down` (**`down -v` apaga tudo**). É um
+banco separado do SQLite: os dados não passam de um para o outro, e o `data/seed.json` não é lido dentro do
+contêiner.
 
-- `GET /health`: o processo está de pé.
-- `GET /ready`: o banco responde e está na última migração (senão, 503 com o motivo).
+- `GET /health` (pelo Compose, `/api/health`): o processo está de pé.
+- `GET /ready` (`/api/ready`): o banco responde e está na última migração (senão, 503 com o motivo).
 
 ### Dados pessoais (opcional)
 
@@ -410,7 +422,8 @@ zorzi-finance/
   parcelas 2 em diante (e o dashboard por data de caixa) fica errado. O modo demo assume o mês da
   cobrança, então não serve de prova.
 - **A projeção de parcelas é uma estimativa:** não sabe de antecipações nem cancelamentos futuros.
-- **Sem login.** Não publique na internet; qualquer pessoa com acesso à porta vê e altera tudo.
+- **Ainda não publique na internet.** Há login com senha, mas falta HTTPS, segundo fator e backup
+  ([#15](https://github.com/leozorzii/zorzi-finance/issues/15)).
 - **Transferências entre as suas contas não são detectadas** (fora os casos listados em
   [O que não é gasto](#o-que-não-é-gasto)). Um Pix para você mesmo pode aparecer como gasto, e o
   recebido como renda, até você trocar a categoria.

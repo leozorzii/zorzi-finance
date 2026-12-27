@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { ghostButtonClass } from '@/components/field'
-import { monthlyReportUrl } from '@/lib/dashboard-api'
+import { downloadMonthlyReport, monthlyReportUrl } from '@/lib/dashboard-api'
 import { makeFormatters, toNumber } from '@/lib/format'
 import { INSTITUTION_LABEL } from '@/types/bank'
 import type { DashboardResponse } from '@/types/dashboard'
@@ -11,6 +12,7 @@ const money = (value: string) => fmt.moneyExact(toNumber(value))
  * Relatório do mês em tabela, e o download em CSV. Só exibe o que o backend calculou.
  */
 export function MonthReport({ data }: { data: DashboardResponse }) {
+  const [error, setError] = useState<string | null>(null)
   const categories = data.categories.items.filter((item) => toNumber(item.month_gross) !== 0)
   const banks = data.banks_by_day.series
   const { gross, refunds, total } = data.month_spending
@@ -26,9 +28,23 @@ export function MonthReport({ data }: { data: DashboardResponse }) {
             descrição, a categoria e o valor. Reembolsos aparecem como valores negativos. São dados pessoais: guarde em
             lugar seguro.
           </p>
-          <a href={monthlyReportUrl(data)} download className={ghostButtonClass + ' my-4'}>
+          <a
+            href={monthlyReportUrl(data)}
+            download
+            onClick={(event) => {
+              event.preventDefault()
+              setError(null)
+              void downloadMonthlyReport(data).catch((failure: Error) => setError(failure.message))
+            }}
+            className={ghostButtonClass + ' my-4'}
+          >
             Baixar despesas em CSV
           </a>
+          {error && (
+            <p role="alert" className="mb-4 text-sm text-negative">
+              {error}
+            </p>
+          )}
           <dl className="text-sm">
             {categories.map((item) => (
               <div className="flex justify-between gap-2 border-t border-border py-2" key={item.id}>

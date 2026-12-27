@@ -8,11 +8,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.core.config import settings
 from app.core.database import get_session
 from app.main import app
 from app.models import Account, ImportLog, Transaction
 from app.seed import seed_defaults
 from app.services import importing
+from tests.conftest import BASE_URL, log_in
 
 FIXTURE = (Path(__file__).parent / "fixtures" / "nubank_card_sample.csv").read_bytes()
 
@@ -64,12 +66,16 @@ def test_two_simultaneous_confirmations_import_only_once(
             yield session
 
     app.dependency_overrides[get_session] = override
+    monkeypatch.setitem(app.state._state, "session_factory", make_session)
+    with make_session() as session:
+        cookie = {"Cookie": f"{settings.session_cookie_name}={log_in(session)}"}
     responses = []
 
     def confirm() -> None:
         responses.append(
-            TestClient(app, raise_server_exceptions=False).post(
+            TestClient(app, base_url=BASE_URL, raise_server_exceptions=False).post(
                 "/imports",
+                headers=cookie,
                 data={"account_id": str(card_id)},
                 files={"file": ("fatura.csv", FIXTURE, "text/csv")},
             )

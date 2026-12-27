@@ -5,8 +5,16 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ## [Não lançado]
 
+### Mudou
+
+- **O app agora pede login.** Depois de atualizar, crie o usuário uma vez, em `backend/`:
+  `uv run python -m app.auth create-user` (no Docker: `docker compose exec api python -m app.auth create-user`). Os
+  lançamentos não mudam. Antes, rode `uv run alembic upgrade head`; o Docker Compose faz isso sozinho (#15)
+- Docker Compose: a API não publica mais porta própria; use `http://localhost:5173/api` (#15)
+
 ### Adicionado
 
+- Tela de login, sair e trocar a senha; a sessão expira sozinha e os dados somem da tela (#15)
 - Investimentos: caixinhas atreladas ao CDI, com aportes e resgates ligados ao extrato e rendimento bruto e líquido
   de IOF e IR, como estimativa. Para isso o app busca a taxa do CDI no Banco Central (#13)
 - Metas: importar o plano anual de uma planilha `.xlsx`, escolhendo o destino de cada linha, com prévia mês a mês do

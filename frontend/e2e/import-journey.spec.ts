@@ -1,13 +1,16 @@
-import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { chooseFile, confirmImport, createAccount, deleteAccount, undoImport } from './helpers.ts'
+import { logIn } from './login.ts'
 
-// As mesmas fixtures anonimizadas dos testes do backend. Os valores esperados abaixo saem delas.
-const FIXTURES = path.resolve(import.meta.dirname, '../../backend/tests/fixtures')
+// Fixtures anonimizadas do backend. Os valores esperados abaixo saem delas.
 const CARD_FILE = 'nubank_card_sample.csv' // 11 linhas, compras de janeiro de 2025
 const STATEMENT_FILE = 'nubank_statement_sample.csv' // 78 linhas, novembro de 2026
 
+// O banco é o mesmo para todos os arquivos de teste, então este desfaz o que cria.
 // Um débito do extrato de novembro (FARMACIA BEM ESTAR 12, dia 9).
 const FIXED = { name: 'Farmácia', amount: '23,17', day: '9' }
+
+test.beforeEach(({ page }) => logIn(page))
 
 test('criar contas, importar, corrigir categoria, ver o painel e desfazer', async ({ page }) => {
   await test.step('criar uma conta de cartão e uma conta corrente', async () => {
@@ -94,6 +97,20 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
     await expect(card.getByRole('button', { name: /como pago$/ })).toBeVisible()
     await expect(card.getByRole('button', { name: /^Desmarcar/ })).toHaveCount(0)
   })
+
+  // O app não apaga meta nem gasto fixo: encerrar é o que existe, e o histórico fica.
+  await test.step('limpar: gasto fixo, meta e contas', async () => {
+    // Nos cartões de um mês terminado não há botões: encerra pela visão do mês atual.
+    await page.goto('/gastos-fixos')
+    await endItem(page, FIXED.name)
+
+    await page.goto('/metas')
+    await endItem(page, 'Total do mês')
+
+    await page.goto('/contas')
+    await deleteAccount(page, 'Cartão E2E')
+    await deleteAccount(page, 'Conta E2E')
+  })
 })
 
 test('no celular, o menu "Mais" leva às outras páginas', async ({ page }) => {
@@ -111,31 +128,20 @@ test('no celular, o menu "Mais" leva às outras páginas', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
 })
 
-async function createAccount(
-  page: Page,
-  account: { name: string; type: string; closingDay?: string; dueDay?: string },
-) {
-  await page.getByRole('button', { name: 'Nova conta' }).click()
-  const form = page.getByRole('form', { name: 'Nova conta' })
-  await form.getByLabel('Nome', { exact: true }).fill(account.name)
-  await form.getByLabel('Tipo', { exact: true }).selectOption({ label: account.type })
-  if (account.closingDay && account.dueDay) {
-    await form.getByLabel('Dia do fechamento da fatura').selectOption(account.closingDay)
-    await form.getByLabel('Dia do vencimento da fatura').selectOption(account.dueDay)
-  }
-  await form.getByRole('button', { name: 'Salvar conta' }).click()
-  await expect(page.getByRole('heading', { name: account.name })).toBeVisible()
-}
-
 async function importFile(page: Page, filename: string, accountOption: string, rows: number) {
-  await page.getByLabel('Arquivo CSV').setInputFiles(path.join(FIXTURES, filename))
+  await chooseFile(page, filename)
   // A tela reconhece o formato e sugere a conta do tipo certo.
   const account = page.getByLabel('Conta', { exact: true })
   await expect(account.locator('option:checked')).toHaveText(accountOption)
-  await page.getByRole('button', { name: 'Gerar prévia' }).click()
-  await expect(page.getByText(`${rows} nova(s) · 0 já importada(s)`)).toBeVisible()
-  await page.getByRole('button', { name: 'Confirmar importação' }).click()
-  await expect(page.getByText(`${rows} lançamento(s) importado(s)`)).toBeVisible()
+  await confirmImport(page, rows)
+}
+
+/** Encerra uma meta ou um gasto fixo pelo cartão dele na tela. */
+async function endItem(page: Page, name: string) {
+  const end = page.getByRole('button', { name: `Encerrar ${name}` })
+  await end.click()
+  await page.getByRole('button', { name: 'Sim, encerrar' }).click()
+  await expect(end).toHaveCount(0)
 }
 
 /** Abre o painel num mês fixo e devolve o relatório mensal já expandido. */
@@ -149,12 +155,4 @@ async function openReport(page: Page, month: string) {
 /** A linha "rótulo: valor" do relatório. */
 function reportLine(report: ReturnType<Page['getByRole']>, label: string) {
   return report.getByRole('term').filter({ hasText: label }).locator('..')
-}
-
-async function undoImport(page: Page, filename: string, rows: number) {
-  const entry = page.getByRole('listitem').filter({ hasText: filename })
-  await entry.getByRole('button', { name: 'Desfazer' }).click()
-  await entry.getByRole('button', { name: 'Sim, desfazer' }).click()
-  await expect(page.getByText(`Importação desfeita: ${rows} lançamento(s) removido(s).`)).toBeVisible()
-  await expect(entry).toHaveCount(0)
 }

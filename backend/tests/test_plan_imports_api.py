@@ -3,6 +3,7 @@
 import json
 import threading
 import uuid
+from collections.abc import Callable, Iterator
 from datetime import date
 from decimal import Decimal
 
@@ -11,6 +12,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.core.config import settings
 from app.core.database import get_session
 from app.importers import annual_plan
 from app.main import app
@@ -19,6 +21,7 @@ from app.seed import seed_defaults
 from app.services import goals as goals_service
 from app.services import plan_imports as service
 from app.services.clock import get_today
+from tests.conftest import BASE_URL, log_in
 from tests.plan_workbook import Account, plan_sheet, same
 
 TODAY = date(2026, 12, 27)
@@ -398,11 +401,29 @@ def test_file_errors(client, choices, path, monkeypatch):
     assert send(client, path, choices).status_code == 413
 
 
-def test_two_confirmations_at_the_same_time(
-    concurrent_engine: Engine, monkeypatch: pytest.MonkeyPatch
-):
+@pytest.fixture
+def make_session(concurrent_engine: Engine) -> sessionmaker[Session]:
+    return sessionmaker(bind=concurrent_engine, expire_on_commit=False)
+
+
+@pytest.fixture
+def new_client(make_session, monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[], TestClient]]:
+    """Cria clientes já com login em que cada pedido usa a sua própria conexão com o banco."""
+
+    def override():
+        with make_session() as session:
+            yield session
+
+    app.dependency_overrides[get_session] = override
+    monkeypatch.setitem(app.state._state, "session_factory", make_session)
+    with make_session() as session:
+        cookies = {settings.session_cookie_name: log_in(session)}
+    yield lambda: TestClient(app, base_url=BASE_URL, cookies=cookies, raise_server_exceptions=False)
+    app.dependency_overrides.clear()
+
+
+def test_two_confirmations_at_the_same_time(make_session, new_client, monkeypatch):
     """As duas passam pela checagem antes de qualquer uma gravar, em conexões separadas."""
-    make_session = sessionmaker(bind=concurrent_engine, expire_on_commit=False)
     with make_session() as session:
         choices = seeded_choices(session)
 
@@ -418,17 +439,10 @@ def test_two_confirmations_at_the_same_time(
         return blocked
 
     monkeypatch.setattr(service, "blocked_destinations", check_then_wait)
-
-    def override():
-        with make_session() as session:
-            yield session
-
-    app.dependency_overrides[get_session] = override
     statuses = []
 
     def run() -> None:
-        client = TestClient(app, raise_server_exceptions=False)
-        statuses.append(send(client, "/plan-imports", choices).status_code)
+        statuses.append(send(new_client(), "/plan-imports", choices).status_code)
 
     threads = [threading.Thread(target=run) for _ in range(2)]
     for thread in threads:
@@ -507,19 +521,10 @@ def test_undo_sees_an_edit_made_at_the_last_moment(client, session, engine, choi
 
 
 @pytest.mark.parametrize("edit", ["update", "insert", "end"])
-def test_edit_during_the_undo_waits_and_is_told(
-    concurrent_engine: Engine, monkeypatch: pytest.MonkeyPatch, edit: str
-):
+def test_edit_during_the_undo_waits_and_is_told(make_session, new_client, monkeypatch, edit):
     """A edição chega entre a comparação e a exclusão: ela espera e recebe 404, em vez de sumir."""
-    make_session = sessionmaker(bind=concurrent_engine, expire_on_commit=False)
-
-    def override():
-        with make_session() as session:
-            yield session
-
-    app.dependency_overrides[get_session] = override
     app.dependency_overrides[get_today] = lambda: date(2027, 1, 5)
-    client = TestClient(app, raise_server_exceptions=False)
+    client = new_client()
     with make_session() as session:
         created = confirm(client, seeded_choices(session))
         saving = goals_by_destination(session)["saving"].id
@@ -532,15 +537,23 @@ def test_edit_during_the_undo_waits_and_is_told(
         statuses.append(response.status_code)
 
     original = service._lock_versions
+    original_lock = goals_service.lock_goal
+    at_the_lock = threading.Event()
     thread = threading.Thread(target=change)
+
+    def lock_goal(*args):
+        at_the_lock.set()
+        return original_lock(*args)
 
     def lock_then_edit(session, goal_ids):
         versions = original(session, goal_ids)
         thread.start()
-        thread.join(timeout=1)  # tempo de sobra para a edição chegar à trava
+        assert at_the_lock.wait(timeout=10)
+        thread.join(timeout=1)  # se a trava não segurasse, daria tempo de a edição terminar
         assert statuses == [], "a edição passou pela trava"
         return versions
 
+    monkeypatch.setattr(goals_service, "lock_goal", lock_goal)
     monkeypatch.setattr(service, "_lock_versions", lock_then_edit)
     response = client.delete(f"/plan-imports/{created['id']}")
     thread.join(timeout=30)

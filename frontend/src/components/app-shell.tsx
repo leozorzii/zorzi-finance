@@ -6,7 +6,15 @@ import { ThemeToggle } from './theme-toggle'
  * `AppNav`), então o conteúdo deixa espaço embaixo. O desfoque do topo só existe a partir de `md`
  * porque `backdrop-filter` prenderia a barra do rodapé dentro do cabeçalho.
  */
-export function AppShell({ children, navbar }: { children: ReactNode; navbar?: ReactNode }) {
+export function AppShell({
+  children,
+  navbar,
+  actions,
+}: {
+  children: ReactNode
+  navbar?: ReactNode
+  actions?: ReactNode
+}) {
   return (
     <div className="min-h-dvh">
       <a
@@ -19,7 +27,10 @@ export function AppShell({ children, navbar }: { children: ReactNode; navbar?: R
         <div className="mx-auto flex h-[var(--navbar-h)] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <span className="text-[15px] font-semibold tracking-[-0.02em]">Zorzi Finance</span>
           {navbar ?? <nav aria-label="Principal" data-slot="navbar" className="flex-1" />}
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            {actions}
+            <ThemeToggle />
+          </div>
         </div>
       </header>
       <main id="conteudo" className="mx-auto w-full max-w-[1440px] px-4 pb-28 pt-6 md:pb-16 sm:px-6 sm:pt-8 lg:px-8">

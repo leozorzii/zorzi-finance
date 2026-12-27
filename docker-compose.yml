@@ -1,8 +1,10 @@
 # App completo com Postgres: docker compose up --build
 # Antes, copie .env.example para .env e defina a senha do banco.
 #
-# As portas ficam presas a 127.0.0.1 de propósito: o app ainda não tem login, então ninguém da
-# rede pode alcançá-lo. O Postgres não publica porta nenhuma.
+# Depois de subir, crie o usuário (uma vez só): docker compose exec api python -m app.auth create-user
+#
+# Só a interface publica porta, presa a 127.0.0.1: sem HTTPS, ninguém da rede deve alcançá-la.
+# A API só é acessada pelo nginx (http://localhost:5173/api) e o Postgres só pela API.
 
 services:
   db:
@@ -28,6 +30,13 @@ services:
     environment: &api-environment
       DATABASE_URL: postgresql+psycopg://zorzi:${POSTGRES_PASSWORD}@db:5432/zorzi
       CDI_FETCH_ENABLED: ${CDI_FETCH_ENABLED:-true}
+      # Endereços pelos quais a interface é aberta (lista JSON).
+      APP_ORIGINS: '${APP_ORIGINS:-["http://localhost:${WEB_PORT:-5173}","http://127.0.0.1:${WEB_PORT:-5173}"]}'
+      ALLOWED_HOSTS: '${ALLOWED_HOSTS:-["localhost","127.0.0.1","api"]}'
+      SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-zorzi_session}
+      # Aqui é HTTP local. Ao pôr HTTPS na frente, use `true`.
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      TRUST_PROXY: "true" # o nginx sobrescreve X-Real-IP, e só ele alcança a API
     healthcheck:
       disable: true
     depends_on:
@@ -37,8 +46,6 @@ services:
   api:
     build: ./backend
     environment: *api-environment
-    ports:
-      - "127.0.0.1:${API_PORT:-8000}:8000"
     depends_on:
       migrate:
         condition: service_completed_successfully
