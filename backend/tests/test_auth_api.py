@@ -1,18 +1,21 @@
 """Endpoints /auth/*: login, sessão, expiração, troca de senha e limite de tentativas."""
 
 import hashlib
+import json
 import logging
 import threading
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, func, select, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
-from app.core.database import get_session
+from app.core.database import get_session, make_engine
 from app.main import app
 from app.models import LoginAttempt, LoginSession, User
 from app.routers.auth import get_now
@@ -417,3 +420,23 @@ def test_nothing_secret_is_logged(api: TestClient, caplog: pytest.LogCaptureFixt
 
     for secret in (PASSWORD, NEW_PASSWORD, "senha errada", token):
         assert secret not in caplog.text
+
+
+@pytest.mark.parametrize("username", ["do\x00na", "do\ud800na"])
+def test_username_the_database_cannot_store_is_422(api: TestClient, username: str) -> None:
+    body = json.dumps({"username": username, "password": PASSWORD})
+
+    response = api.post("/auth/login", content=body, headers={"Content-Type": "application/json"})
+
+    assert response.status_code == 422
+
+
+def test_database_errors_do_not_carry_the_parameters(tmp_path: Path) -> None:
+    """O traceback do Uvicorn traria o hash da senha ou do token."""
+    engine = make_engine(f"sqlite:///{(tmp_path / 'log.db').as_posix()}")
+
+    with pytest.raises(OperationalError) as error, engine.connect() as connection:
+        connection.execute(text("SELECT * FROM missing WHERE x = :x"), {"x": "segredo-do-hash"})
+
+    engine.dispose()
+    assert "segredo-do-hash" not in str(error.value)
