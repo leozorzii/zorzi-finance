@@ -188,3 +188,28 @@ def test_downgrade_refuses_to_cut_long_bank_texts(empty_db: Engine, config: Conf
     with empty_db.connect() as c:
         assert c.scalar(text("SELECT description FROM transactions")) == long_text
         assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0007"
+
+
+def test_undo_history_survives_the_table_being_recreated(empty_db: Engine, config: Config) -> None:
+    """O SQLite recria `transactions`; com as chaves ligadas, o CASCADE apagaria o histórico."""
+    command.upgrade(config, "0003")
+    insert_old_data(empty_db)
+    command.upgrade(config, "0006")
+    with empty_db.begin() as c:
+        run_id = uuid.uuid4().hex
+        c.execute(
+            text("INSERT INTO rule_runs (id, created_at) VALUES (:id, '2026-12-01 10:00:00')"),
+            {"id": run_id},
+        )
+        c.execute(
+            text(
+                "INSERT INTO rule_run_changes (run_id, transaction_id, new_category_id, "
+                "old_exclude_from_reports) SELECT :run, id, category_id, false FROM transactions"
+            ),
+            {"run": run_id},
+        )
+
+    for move, revision in ((command.upgrade, "head"), (command.downgrade, "0006")):
+        move(config, revision)
+        with empty_db.connect() as c:
+            assert c.scalar(text("SELECT count(*) FROM rule_run_changes")) == 1, revision

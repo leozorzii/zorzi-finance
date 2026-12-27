@@ -105,3 +105,56 @@ describe('relatório mensal', () => {
     expect(within(within(report).getByRole('table')).getAllByRole('row')).toHaveLength(4)
   })
 })
+
+describe('gráficos desenhados', () => {
+  /** O jsdom não mede elementos: sem um tamanho, nenhum SVG do bento é desenhado. */
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private callback: ResizeObserverCallback
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback
+        }
+        observe() {
+          const entry = { contentRect: { width: 400, height: 300 } } as ResizeObserverEntry
+          this.callback([entry], this as unknown as ResizeObserver)
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+  })
+
+  it('o radar desenha só os meses com dado e aceita o ponteiro num mês sem dado', async () => {
+    mockApi({ 'GET /dashboard': () => dashboardFixture() }) // só outubro e novembro têm dado
+    renderPage()
+    const radar = await screen.findByRole('img', { name: /2026/ })
+    const line = radar.querySelector('path[stroke-width="2.5"]') as SVGPathElement
+
+    await waitFor(() => expect(line.getAttribute('d')).toBeTruthy())
+    expect(line.getAttribute('d')?.match(/[MLZ]/g)).toEqual(['M', 'L'])
+    expect(radar.querySelectorAll('circle[r="2.5"]')).toHaveLength(2)
+
+    // À direita do centro fica abril, que não tem dado.
+    // O jsdom não tem PointerEvent: um MouseEvent com o mesmo nome leva as coordenadas.
+    const pointer = new MouseEvent('pointermove', { bubbles: true, clientX: 320, clientY: 200 })
+    fireEvent(radar.querySelector('rect') as SVGRectElement, pointer)
+    const tooltip = await screen.findByRole('tooltip')
+    expect(tooltip).toHaveTextContent('Sem gastos neste período')
+  })
+
+  it('a tendência e as ondas são desenhadas com curvas', async () => {
+    mockApi({ 'GET /dashboard': () => dashboardFixture() })
+    renderPage()
+    await screen.findByRole('img', { name: /2026/ })
+
+    await waitFor(() => {
+      const curves = [...document.querySelectorAll('svg path')].filter((path) =>
+        path.getAttribute('d')?.includes('C'),
+      )
+      expect(curves.length).toBeGreaterThanOrEqual(3) // tendência (linha e área) e ondas
+    })
+  })
+})

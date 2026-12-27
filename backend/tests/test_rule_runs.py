@@ -1,5 +1,6 @@
 """Reaplicar as regras ao histórico: prévia, proteção das escolhas do usuário e desfazer."""
 
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -8,9 +9,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.models import Transaction
+from app.models import RuleRun, Transaction
 from app.seed import seed_defaults
-from app.services.clock import SAO_PAULO
 
 CARD_CSV = (Path(__file__).parent / "fixtures" / "nubank_card_sample.csv").read_bytes()
 
@@ -58,13 +58,6 @@ def preview(client: TestClient) -> dict:
 
 def choice(change: dict) -> dict:
     return {k: change[k] for k in ("transaction_id", "from_category_id", "to_category_id")}
-
-
-def local_label(created_at: datetime) -> str:
-    """Data e hora como a lista de aplicações mostra (o SQLite devolve sem fuso, em UTC)."""
-    if created_at.tzinfo is None:
-        created_at = created_at.replace(tzinfo=UTC)
-    return created_at.astimezone(SAO_PAULO).strftime("%d/%m/%Y às %H:%M")
 
 
 def apply(client: TestClient, changes: list[dict]):
@@ -263,6 +256,12 @@ def reapply(client: TestClient, category_id: str, text: str, priority: int) -> s
     return response.json()["id"]
 
 
+def date_run(session: Session, run_id: str, hour: int) -> None:
+    """Fixa o horário: no Windows duas aplicações seguidas podem cair no mesmo instante."""
+    session.get_one(RuleRun, uuid.UUID(run_id)).created_at = datetime(2026, 12, 1, hour, tzinfo=UTC)
+    session.commit()
+
+
 def test_undoing_an_old_run_is_blocked_while_a_newer_one_touches_the_same_rows(
     client: TestClient, session: Session, categories: dict[str, str]
 ) -> None:
@@ -270,16 +269,16 @@ def test_undoing_an_old_run_is_blocked_while_a_newer_one_touches_the_same_rows(
     first = reapply(client, categories["Repasse"], "uber", 3)
     second = reapply(client, categories["Lazer"], "uber", 2)
     third = reapply(client, categories["Repasse"], "uber", 1)
+    for hour, run_id in enumerate((first, second, third), start=10):
+        date_run(session, run_id, hour)
     latest = snapshot(session)
 
     # A 3ª deixou os lançamentos iguais à 1ª: só olhar a categoria atual não basta.
     response = client.delete(f"/rule-runs/{first}")
 
     assert response.status_code == 409
-    newest = next(run for run in client.get("/rule-runs").json() if run["id"] == third)
-    created_at = datetime.fromisoformat(newest["created_at"])
-    assert local_label(created_at) in response.json()["detail"]
-    assert "Desfaça antes" in response.json()["detail"]
+    # A mais nova das três, no horário de São Paulo (12h UTC = 9h).
+    assert "Desfaça antes a aplicação de 01/12/2026 às 09:00" in response.json()["detail"]
     assert snapshot(session) == latest  # categoria, exclude_from_reports e origem
     assert len(client.get("/rule-runs").json()) == 3
 
