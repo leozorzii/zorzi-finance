@@ -252,8 +252,10 @@ def _check_coordinates(sheet: ReadOnlyWorksheet) -> None:
             if not element.tag.endswith("}row"):
                 continue
             number = int(element.get("r", previous + 1))
-            cells = [cell.get("r") for cell in element if cell.get("r")]
-            in_place = all(coordinate_to_tuple(cell)[0] == number for cell in cells)
+            if number > MAX_ROWS:
+                break
+            cells = [coordinate_to_tuple(cell.get("r")) for cell in element if cell.get("r")]
+            in_place = all(row == number for row, _ in cells)
             if number <= previous or len(set(cells)) != len(cells) or not in_place:
                 raise AnnualPlanError(_CORRUPTED)
             previous = number

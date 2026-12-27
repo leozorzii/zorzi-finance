@@ -35,13 +35,15 @@ const imported: PlanImport = {
 }
 
 const sentChoices = (call: MockCall) => JSON.parse(String((call.body as FormData).get('choices')))
+/** Como o backend: em janeiro, R$ 100,00 da linha 26 e R$ 50,00 da linha 71, cada um no seu destino. */
 const split = (call: MockCall) => {
-  const limits = sentChoices(call)['26'] === 'c1'
-  return preview({
-    months: [
-      { ...zero, month: '2027-01', limits: limits ? '100.00' : '0.00', pending: limits ? '50.00' : '150.00', total: '150.00' },
-    ],
-  })
+  const part = { ...zero }
+  for (const [row, value] of [['26', '100.00'], ['71', '50.00']]) {
+    const to = sentChoices(call)[row]
+    const key = !to ? 'pending' : to === 'saving' ? 'saving' : to === 'skip' ? 'skipped' : 'limits'
+    part[key] = part[key] === '0.00' ? value : '150.00'
+  }
+  return preview({ months: [{ ...part, month: '2027-01', total: '150.00' }] })
 }
 const routes = (over: Record<string, (call: MockCall) => unknown> = {}) => ({
   'GET /goals': () => ({ month: '2026-12', goals: [] }),
@@ -96,6 +98,9 @@ describe('importar plano anual', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: /APORTES/ }), 'skip')
     const confirm = screen.getByRole('button', { name: 'Criar metas' })
     await vi.waitFor(() => expect(confirm).toBeEnabled())
+    // Só libera com o resumo da última escolha: nada pode sobrar sem destino.
+    expect(text(january)).toContain('De fora R$ 50,00')
+    expect(text(january)).toContain('Sem destino R$ 0,00')
     await user.click(confirm)
 
     expect(await screen.findByText(/2 metas criadas com o plano de 2027/)).toBeInTheDocument()
@@ -150,7 +155,7 @@ describe('importar plano anual', () => {
     expect(screen.queryByText('SUPERMERCADO')).not.toBeInTheDocument()
   })
 
-  it('uma confirmação que termina depois não descarta o arquivo escolhido em seguida', async () => {
+  it('não deixa trocar de arquivo enquanto grava, e depois o campo volta vazio', async () => {
     let finish: (result: PlanImport) => void = () => {}
     mockApi(routes({ 'POST /plan-imports': () => new Promise<PlanImport>((resolve) => (finish = resolve)) }))
     const user = userEvent.setup()
@@ -161,12 +166,39 @@ describe('importar plano anual', () => {
     await vi.waitFor(() => expect(confirm).toBeEnabled())
     await user.click(confirm)
 
-    await user.upload(screen.getByLabelText('Planilha do plano (.xlsx)'), file('outro.xlsx', 'outro'))
-    await user.selectOptions(await screen.findByRole('combobox', { name: /SUPERMERCADO/ }), 'skip')
+    const input = () => screen.getByLabelText<HTMLInputElement>('Planilha do plano (.xlsx)')
+    await vi.waitFor(() => expect(input()).toBeDisabled())
     finish(imported)
 
     expect(await screen.findByText(/2 metas criadas com o plano de 2027/)).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: /SUPERMERCADO/ })).toHaveValue('skip')
+    expect(input()).toBeEnabled()
+    expect(input().files).toHaveLength(0)
+  })
+
+  it('desfazer libera o destino mesmo com a prévia ainda chegando', async () => {
+    let answerOld: (result: PlanPreview) => void = () => {}
+    let undone = false
+    mockApi(
+      routes({
+        'GET /plan-imports': () => (undone ? [] : [imported]),
+        'DELETE /plan-imports/p1': () => {
+          undone = true
+          return { removed: 2, kept: 0 }
+        },
+        'POST /plan-imports/preview': () =>
+          undone ? preview({ blocked_category_ids: [] }) : new Promise<PlanPreview>((resolve) => (answerOld = resolve)),
+      }),
+    )
+    const user = userEvent.setup()
+    await openWith(user)
+    await user.click(await screen.findByRole('button', { name: 'Desfazer plano.xlsx' }))
+    await user.click(screen.getByRole('button', { name: 'Sim, desfazer' }))
+    await screen.findByText(/Plano desfeito/)
+    answerOld(preview({ blocked_category_ids: ['c1'] }))
+
+    const market = await screen.findByRole('combobox', { name: /SUPERMERCADO/ })
+    await vi.waitFor(() => expect(within(market).getByRole('option', { name: 'Alimentação' })).toBeEnabled())
+    expect(screen.queryByText('Planos importados')).not.toBeInTheDocument()
   })
 
   it('tenta de novo quando a prévia falha', async () => {

@@ -12,9 +12,12 @@ export function PlanHistory() {
   const imports = useQuery({ queryKey: queryKeys.planImports, queryFn: fetchPlanImports })
   const undo = useMutation({
     mutationFn: undoPlanImport,
-    onSettled: () => {
+    onSettled: async () => {
       void client.invalidateQueries({ queryKey: queryKeys.goalsAll })
-      void client.invalidateQueries({ queryKey: queryKeys.planPreviewAll }) // libera os destinos
+      // Libera os destinos na prévia aberta. Uma resposta pedida antes de desfazer já nasceu velha:
+      // sem cancelar, ela chegaria depois e ficaria valendo.
+      await client.cancelQueries({ queryKey: queryKeys.planPreviewAll })
+      void client.invalidateQueries({ queryKey: queryKeys.planPreviewAll })
       return client.invalidateQueries({ queryKey: queryKeys.planImports })
     },
   })

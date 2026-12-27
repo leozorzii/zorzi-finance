@@ -182,7 +182,7 @@ Cada lançamento tem um hash, único por conta no banco.
 `Decimal` no Python, `NUMERIC(12, 2)` no banco e string decimal na API (`"144.90"`). Como o SQLite
 guarda `NUMERIC` como ponto flutuante, o dashboard soma em **centavos inteiros**. O frontend converte
 para número para exibir, desenhar os gráficos e somar os totais de conferência da prévia; o que é
-gravado vem do backend, em `Decimal`.
+gravado vem do backend, em `Decimal`. No plano anual, nem a prévia soma no frontend: a conta é a mesma da gravação.
 
 ### Regras reversíveis
 
@@ -392,7 +392,7 @@ zorzi-finance/
 │   │   ├── main.py
 │   │   ├── models/        # contas, lançamentos, categorias, regras, metas, gastos fixos, investimentos
 │   │   ├── schemas/       # Pydantic: entrada e saída da API
-│   │   ├── importers/     # um parser por formato de CSV (+ detecção)
+│   │   ├── importers/     # um parser por formato de CSV (+ detecção) e o do plano anual
 │   │   ├── services/      # importação, painel, parcelas, metas, gastos fixos, rendimento do CDI…
 │   │   ├── routers/       # endpoints FastAPI
 │   │   ├── seed.py        # categorias e regras iniciais

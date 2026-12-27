@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { controlClass, Field, ghostButtonClass, primaryButtonClass, StateMessage } from '@/components/field'
 import { confirmPlan, previewPlan } from '@/lib/api-client'
@@ -15,12 +15,15 @@ const MAX_BYTES = 5 * 1024 * 1024
 // uma planilha apareceria com as linhas da outra.
 let lastFileId = 0
 
+const CONFIRM_KEY = ['plan-confirm']
+
 /** Escolher a planilha, conferir a prévia e criar as metas; embaixo, os planos já importados. */
 export function PlanImportPanel({ categories, onClose }: { categories: Category[]; onClose: () => void }) {
   const id = useId()
   const [chosen, setChosen] = useState<{ id: number; file: File } | null>(null)
   const [error, setError] = useState('')
   const [created, setCreated] = useState<PlanImport | null>(null)
+  const saving = useIsMutating({ mutationKey: CONFIRM_KEY }) > 0
   const latest = useRef(0) // a leitura de um arquivo trocado no meio do caminho é ignorada
 
   async function onFileChange(next: File | undefined) {
@@ -58,8 +61,10 @@ export function PlanImportPanel({ categories, onClose }: { categories: Category[
       </div>
       <Field label="Planilha do plano (.xlsx)" htmlFor={`${id}-file`}>
         <input
+          key={created?.id} // depois de importar, o campo volta vazio e aceita o mesmo arquivo de novo
           id={`${id}-file`}
           type="file"
+          disabled={saving}
           accept=".xlsx"
           className={cn(controlClass, 'py-2')}
           onChange={(event) => void onFileChange(event.target.files?.[0])}
@@ -80,8 +85,7 @@ export function PlanImportPanel({ categories, onClose }: { categories: Category[
           file={chosen.file}
           categories={categories}
           onCreated={(result) => {
-            // Outro arquivo pode ter sido escolhido enquanto este era gravado.
-            setChosen((current) => (current?.id === chosen.id ? null : current))
+            setChosen(null)
             setCreated(result)
           }}
         />
@@ -120,14 +124,15 @@ function Preview({
     staleTime: Infinity,
   })
   const confirm = useMutation({
+    mutationKey: CONFIRM_KEY,
     mutationFn: () => confirmPlan(file, choices),
-    onSuccess: (result) => {
+    onSuccess: onCreated,
+    // Mesmo com erro: a conexão pode ter caído depois de gravar, ou um destino ganhou meta.
+    onSettled: () => {
       void client.invalidateQueries({ queryKey: queryKeys.goalsAll })
       void client.invalidateQueries({ queryKey: queryKeys.planImports })
-      onCreated(result)
+      return client.invalidateQueries({ queryKey: queryKeys.planPreviewAll })
     },
-    // Dando certo ou não, os destinos bloqueados podem ter mudado desde a prévia.
-    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.planPreviewAll }),
   })
 
   if (base.isPending) return <StateMessage>Lendo a planilha…</StateMessage>
@@ -136,10 +141,12 @@ function Preview({
   const { lines, year } = base.data
   const missing = lines.filter((line) => !choices[line.row]).length
   const allSkipped = lines.every((line) => choices[line.row] === 'skip')
+  // Cada resposta traz os bloqueios do momento: vale a mais nova.
+  const latest = split.data ?? base.data
   const isBlocked = (destination: string | undefined) =>
     destination === 'saving'
-      ? base.data.saving_blocked
-      : base.data.blocked_category_ids.some((category) => category === destination)
+      ? latest.saving_blocked
+      : latest.blocked_category_ids.some((category) => category === destination)
   const taken = lines.some((line) => isBlocked(choices[line.row]))
   const updating = split.isPlaceholderData || split.isPending
 
@@ -154,7 +161,7 @@ function Preview({
       </div>
 
       <LinesTable
-        preview={base.data}
+        preview={latest}
         categories={categories}
         choices={choices}
         disabled={confirm.isPending}
