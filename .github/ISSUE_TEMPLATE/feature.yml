@@ -1,0 +1,34 @@
+name: Funcionalidade
+description: Ideia ou melhoria
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema
+      description: O que hoje é difícil ou impossível? Comece pelo problema, não pela solução.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de aceite
+      description: Como saber que ficou pronto. Cada item deve poder virar um teste.
+      placeholder: |
+        - [ ] Dado ..., quando ..., então ...
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Fora do escopo
+  - type: checkboxes
+    id: spec
+    attributes:
+      label: Precisa de spec?
+      description: Se marcar algum item, escreva a spec antes do código (docs/specs/README.md).
+      options:
+        - label: Cria ou altera tabela, coluna ou dado já gravado
+        - label: Muda como dinheiro, data de caixa ou "o que é gasto" são calculados
+        - label: Cria ou muda um endpoint da API
+        - label: Lê um formato de arquivo novo ou fala com um serviço externo
