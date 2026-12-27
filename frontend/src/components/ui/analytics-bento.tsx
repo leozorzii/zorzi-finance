@@ -12,11 +12,13 @@
  *   - um terceiro conjunto opcional de ondas (`extra`), para contas de outras instituições;
  *   - mês com um dia só (dia 1º) desenha o ponto, e período sem gasto diz isso no treemap;
  *   - o radar parte do zero (o original partia do menor mês, e zero parecia quase metade);
+ *   - o radar liga só meses com dado, por retas (o original interpolava e fechava a volta);
+ *   - as curvas não passam dos valores (nada abaixo de zero, o acumulado nunca cai);
  *   - acessibilidade: tiles do treemap são texto de verdade, seletor de ano é radiogroup.
  * Nenhum cálculo financeiro acontece aqui: o componente só formata e desenha o que recebe.
  */
 import * as React from 'react'
-import { smoothPath } from '@/lib/chart-paths'
+import { RADAR_HOLE, radarPath, radarPoints, smoothPath } from '@/lib/chart-paths'
 import { deltaSemantics, makeFormatters, type Formatters } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -880,23 +882,6 @@ function Treemap({
 /*  D: radar de sazonalidade                                           */
 /* ------------------------------------------------------------------ */
 
-/** Meses sem dado (null) são preenchidos por interpolação só para fechar a curva; o tooltip diz "sem dados". */
-function fillGaps(values: (number | null)[]): number[] {
-  const known = values.map((v, i) => (v === null ? -1 : i)).filter((i) => i >= 0)
-  if (!known.length) return values.map(() => 0)
-  const n = values.length
-  return values.map((v, i) => {
-    if (v !== null) return v
-    let prev = i
-    while (values[prev] === null) prev = (prev - 1 + n) % n
-    let next = i
-    while (values[next] === null) next = (next + 1) % n
-    const spanPrev = (i - prev + n) % n
-    const spanAll = (next - prev + n) % n || 1
-    return (values[prev] as number) + ((values[next] as number) - (values[prev] as number)) * (spanPrev / spanAll)
-  })
-}
-
 function Radar({
   values,
   axis,
@@ -921,73 +906,37 @@ function Radar({
   const line = React.useRef<SVGPathElement>(null)
   const cur = React.useRef<number[] | null>(null)
   const [hover, setHover] = React.useState<number | null>(null)
-  const filled = React.useMemo(() => fillGaps(values), [values])
   const N = values.length
   const S = Math.min(w, 420)
   const R = S / 2 - 34
   const C = S / 2
   const ang = (i: number) => -Math.PI / 2 + (i / N) * Math.PI * 2
 
-  /* Um ajuste de Fourier de baixa ordem mantém os lóbulos redondos e uniformes. */
-  // A distância do centro é proporcional ao gasto, a partir do zero: mês sem gasto fica no centro.
-  const norm = (v: number[]) => {
-    const hi = Math.max(...v)
-    return v.map((x) => x / (hi || 1))
-  }
-  const fit = (v: number[]) => {
-    const K = Math.min(5, Math.floor(N / 2))
-    const co: [number, number][] = []
-    for (let k = 0; k <= K; k++) {
-      let a = 0
-      let b = 0
-      v.forEach((x, i) => {
-        const th = (i / N) * Math.PI * 2
-        a += x * Math.cos(k * th)
-        b += x * Math.sin(k * th)
-      })
-      co.push([(a * (k ? 2 : 1)) / N, (b * (k ? 2 : 1)) / N])
-    }
-    return (th: number) => co.reduce((r, [a, b], k) => r + a * Math.cos(k * th) + b * Math.sin(k * th), 0)
-  }
-  const at = (fn: (t: number) => number, th: number): [number, number] => {
-    const v = Math.max(0.05, fn(th))
-    const a = -Math.PI / 2 + th
-    return [C + Math.cos(a) * (R * 0.2 + v * R * 0.8), C + Math.sin(a) * (R * 0.2 + v * R * 0.8)]
-  }
-  const shape = (v: number[]) => {
-    const fn = fit(norm(v))
-    let d = ''
-    for (let j = 0; j <= 180; j++) {
-      const p = at(fn, (j / 180) * Math.PI * 2)
-      d += (j ? 'L' : 'M') + p[0].toFixed(2) + ',' + p[1].toFixed(2)
-    }
-    return d + 'Z'
-  }
-  const point = (v: number[], i: number) => at(fit(norm(v)), (i / N) * Math.PI * 2)
+  const geometry = React.useMemo(() => ({ center: C, radius: R }), [C, R])
+  const points = radarPoints(values, geometry)
 
+  // A linha desliza dos valores anteriores para os novos; mês sem dado fica de fora do desenho.
   React.useEffect(() => {
     if (!S) return
-    const from = cur.current ?? filled.map(() => 1)
-    const to = filled
+    const from = cur.current ?? values.map(() => 0)
     const t0 = performance.now()
     let raf = 0
     const step = (now: number) => {
       const t = reduced ? 1 : ease(Math.min(1, (now - t0) / 900))
-      cur.current = from.map((v, i) => v + (to[i] - v) * t)
-      line.current?.setAttribute('d', shape(cur.current))
+      const shown = values.map((value, i) => (value === null ? null : from[i] + (value - from[i]) * t))
+      cur.current = shown.map((value) => value ?? 0)
+      line.current?.setAttribute('d', radarPath(radarPoints(shown, geometry)))
       if (t < 1) raf = requestAnimationFrame(step)
     }
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
-    // shape depende de S/R/C, que derivam de S.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filled, S, reduced])
+  }, [values, geometry, S, reduced])
 
   const move = (e: React.PointerEvent) => {
     const r = (e.currentTarget as SVGRectElement).ownerSVGElement!.getBoundingClientRect()
     const x = e.clientX - r.left - C
     const y = e.clientY - r.top - C
-    if (Math.hypot(x, y) < R * 0.2) {
+    if (Math.hypot(x, y) < R * RADAR_HOLE) {
       setHover(null)
       tip.current?.hide()
       return
@@ -995,15 +944,16 @@ function Radar({
     let a = Math.atan2(y, x) + Math.PI / 2
     if (a < 0) a += Math.PI * 2
     const i = Math.round((a / (Math.PI * 2)) * N) % N
-    const p = point(filled, i)
+    const p = points[i]
     const v = values[i]
     setHover(v === null ? null : i)
-    tip.current?.show(r.left + p[0], r.top + p[1], {
+    // Mês sem dado não tem ponto no desenho: a dica aparece junto do ponteiro.
+    tip.current?.show(p ? r.left + p[0] : e.clientX, p ? r.top + p[1] : e.clientY, {
       title: `${axis[i]} ${year}`,
       rows: [{ label: labels.spent, value: v === null ? labels.noData : f.moneyExact(v), color }],
     })
   }
-  const hp = hover !== null ? point(filled, hover) : null
+  const hp = hover !== null ? points[hover] : null
 
   return (
     <div ref={ref} className="mx-auto mt-1.5 w-full max-w-[420px]" style={{ height: S || 300 }}>
@@ -1015,8 +965,8 @@ function Radar({
           {axis.map((m, i) => (
             <g key={m}>
               <line
-                x1={C + Math.cos(ang(i)) * R * 0.2}
-                y1={C + Math.sin(ang(i)) * R * 0.2}
+                x1={C + Math.cos(ang(i)) * R * RADAR_HOLE}
+                y1={C + Math.sin(ang(i)) * R * RADAR_HOLE}
                 x2={C + Math.cos(ang(i)) * R}
                 y2={C + Math.sin(ang(i)) * R}
                 className="stroke-border"
@@ -1036,7 +986,9 @@ function Radar({
             </g>
           ))}
           <path ref={line} fill="none" strokeWidth={2.5} strokeLinejoin="round" style={{ stroke: color }} />
-          <circle cx={C} cy={C} r={R * 0.2} className="fill-card stroke-border" strokeWidth={1} />
+          {/* Um ponto por mês com dado: um mês isolado não forma linha. */}
+          {points.map((p, i) => p && <circle key={axis[i]} cx={p[0]} cy={p[1]} r={2.5} style={{ fill: color }} />)}
+          <circle cx={C} cy={C} r={R * RADAR_HOLE} className="fill-card stroke-border" strokeWidth={1} />
           <g transform={`translate(${C - 11} ${C - 11})`} fill="none" className="stroke-muted-foreground" strokeWidth={1.4} strokeLinejoin="round">
             <path d="M11 1.5l8.5 5v9L11 20.5l-8.5-5v-9z M11 1.5v19 M2.5 6.5L19.5 15.5 M19.5 6.5L2.5 15.5" />
           </g>

@@ -18,3 +18,36 @@ export function smoothPath(points: [number, number][]) {
   }
   return d
 }
+
+/** Miolo do radar (fração do raio): é onde fica o zero. */
+export const RADAR_HOLE = 0.2
+
+/**
+ * Posição de cada mês no radar, a partir das 12h no sentido horário. A distância do centro é
+ * proporcional ao gasto, a partir do zero. Mês sem dado (null) não tem posição.
+ */
+export function radarPoints(
+  values: (number | null)[],
+  { center, radius }: { center: number; radius: number },
+): ([number, number] | null)[] {
+  const max = Math.max(0, ...values.map((value) => value ?? 0)) || 1
+  return values.map((value, i) => {
+    if (value === null) return null
+    const angle = -Math.PI / 2 + (i / values.length) * Math.PI * 2
+    const distance = radius * (RADAR_HOLE + (Math.max(0, value) / max) * (1 - RADAR_HOLE))
+    return [center + Math.cos(angle) * distance, center + Math.sin(angle) * distance]
+  })
+}
+
+/**
+ * Linhas retas só entre meses vizinhos que têm dado. A volta só fecha quando todos têm: senão o
+ * desenho passaria por cima de meses que ainda não chegaram.
+ */
+export function radarPath(points: ([number, number] | null)[]): string {
+  let d = ''
+  points.forEach((point, i) => {
+    if (!point) return
+    d += `${i > 0 && points[i - 1] ? 'L' : 'M'}${point[0]},${point[1]}`
+  })
+  return points.every(Boolean) && points.length > 1 ? `${d}Z` : d
+}
