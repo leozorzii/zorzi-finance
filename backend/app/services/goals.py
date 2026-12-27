@@ -17,7 +17,7 @@ from collections.abc import Sequence
 from datetime import date, timedelta
 from decimal import ROUND_DOWN, Decimal
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -27,7 +27,9 @@ from app.schemas.goal import (
     GoalProgressRead,
     GoalRead,
     GoalsRead,
+    GoalVersionRead,
 )
+from app.services.clock import today_in_sao_paulo
 from app.services.dashboard import load_net_spending, selected_banks
 from app.services.reports_scope import is_bill_payment
 
@@ -104,6 +106,18 @@ def target_for(versions: Sequence[GoalVersion], start: date) -> Decimal | None:
             break
         amount = version.amount
     return amount
+
+
+def is_ended(goal: Goal, today: date) -> bool:
+    """Encerrada = não vale no período de hoje e não tem valor em nenhum período futuro.
+
+    Olhar só a última versão não serve: o plano anual termina numa versão vazia, e a meta pareceria
+    encerrada o ano inteiro.
+    """
+    start = period_start(today, goal.period)
+    return target_for(goal.versions, start) is None and not any(
+        version.amount is not None and version.starts_on > start for version in goal.versions
+    )
 
 
 def _progress(
@@ -183,7 +197,7 @@ def list_goals(session: Session, *, year: int, month: int, today: date) -> Goals
             # Vendo um mês futuro, o período de hoje não entra: ainda não dá para saber o resultado.
             if progress and progress.closed:
                 history.append(progress)
-        ended = goal.versions[-1].amount is None
+        ended = is_ended(goal, today)
         # Encerrada sem passado para mostrar neste mês: some da lista.
         if ended and not current and not history:
             continue
@@ -199,6 +213,10 @@ def list_goals(session: Session, *, year: int, month: int, today: date) -> Goals
                 ended=ended,
                 current=current,
                 history=history,
+                this_period=period_start(today, goal.period),
+                versions=[
+                    GoalVersionRead(starts_on=v.starts_on, amount=v.amount) for v in goal.versions
+                ],
             )
         )
     order = {"total": 0, "saving": 1, "category": 2}
@@ -219,6 +237,21 @@ def find_goal(
     return session.scalar(select(Goal).where(Goal.scope == scope_of(kind, period, category_id)))
 
 
+def is_scope_taken(error: IntegrityError) -> bool:
+    """Outra gravação criou a mesma meta (`goals.scope` é único nos dois bancos)."""
+    return "scope" in str(error.orig)
+
+
+def lock_goal(session: Session, goal_id: uuid.UUID) -> Goal | None:
+    """A meta, reservada para esta gravação até o commit. `None` se ela não existe (mais).
+
+    A escrita que não muda nada vem antes da leitura: outra gravação na mesma meta, como desfazer um
+    plano, espera por esta ou esta por ela, tanto no SQLite quanto no Postgres.
+    """
+    found = session.execute(update(Goal).where(Goal.id == goal_id).values(kind=Goal.kind)).rowcount
+    return session.get(Goal, goal_id) if found else None
+
+
 def set_amount(goal: Goal, amount: Decimal | None, start: date) -> None:
     """A partir de `start` vale `amount`: versões posteriores deixam de existir."""
     start = period_start(start, goal.period)
@@ -230,16 +263,7 @@ def set_amount(goal: Goal, amount: Decimal | None, start: date) -> None:
         goal.versions.append(GoalVersion(starts_on=start, amount=amount))
 
 
-def create_goal(
-    session: Session,
-    *,
-    kind: str,
-    period: str,
-    category_id: uuid.UUID | None,
-    amount: Decimal,
-    starts_on: date,
-) -> Goal:
-    """Cria a meta, ou volta com uma que tinha sido encerrada (mantendo o histórico)."""
+def _check_goal(session: Session, kind: str, period: str, category_id: uuid.UUID | None) -> None:
     if kind != "category" and period != "month":
         raise GoalError("O total do mês e o aporte só têm meta mensal.")
     if (kind == "category") != (category_id is not None):
@@ -249,24 +273,50 @@ def create_goal(
         if category is None or category.kind != "expense":
             raise GoalError("Escolha uma categoria de gasto.")
 
+
+def new_goal(session: Session, *, kind: str, period: str, category_id: uuid.UUID | None) -> Goal:
+    """Confere e monta a meta na sessão, ainda sem valor e **sem confirmar** a transação.
+
+    Quem chama decide quando confirmar: `create_goal` confirma uma meta, e a importação do plano
+    anual confirma todas de uma vez, para valer tudo ou nada.
+    """
+    _check_goal(session, kind, period, category_id)
+    goal = Goal(
+        scope=scope_of(kind, period, category_id),
+        kind=kind,
+        period=period,
+        category_id=category_id,
+    )
+    session.add(goal)
+    return goal
+
+
+def create_goal(
+    session: Session,
+    *,
+    kind: str,
+    period: str,
+    category_id: uuid.UUID | None,
+    amount: Decimal,
+    starts_on: date,
+    today: date | None = None,
+) -> Goal:
+    """Cria a meta, ou volta com uma que tinha sido encerrada (mantendo o histórico)."""
+    today = today or today_in_sao_paulo()
+    _check_goal(session, kind, period, category_id)
     goal = find_goal(session, kind, period, category_id)
+    if goal is not None:
+        goal = lock_goal(session, goal.id)
     if goal is None:
-        goal = Goal(
-            scope=scope_of(kind, period, category_id),
-            kind=kind,
-            period=period,
-            category_id=category_id,
-        )
-        session.add(goal)
-    elif goal.versions[-1].amount is not None:
+        goal = new_goal(session, kind=kind, period=period, category_id=category_id)
+    elif not is_ended(goal, today):
         raise GoalExistsError
     set_amount(goal, amount, starts_on)
     try:
         session.commit()
-    except IntegrityError:
+    except IntegrityError as error:
         session.rollback()
-        existing = find_goal(session, kind, period, category_id)
-        if existing is None or existing.versions[-1].amount is None:
-            raise
-        raise GoalExistsError from None
+        if is_scope_taken(error):
+            raise GoalExistsError from None
+        raise
     return goal

@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { primaryButtonClass, StateMessage } from '@/components/field'
+import { ghostButtonClass, primaryButtonClass, StateMessage } from '@/components/field'
 import { GoalCard } from '@/components/goals/goal-card'
 import { GoalForm } from '@/components/goals/goal-form'
+import { PlanImportPanel } from '@/components/goals/plan-import'
 import { MonthPicker } from '@/components/month-picker'
 import { useCategories } from '@/hooks/use-reference-data'
 import { createGoal, endGoal, fetchGoals, updateGoal } from '@/lib/api-client'
@@ -16,7 +17,8 @@ export function GoalsPage() {
   const [params, setParams] = useSearchParams()
   const monthParam = params.get('mes')
   const month = monthParam && monthRange(monthParam) ? monthParam : null
-  const [creating, setCreating] = useState(false)
+  const [open, setOpen] = useState<'create' | 'import' | null>(null)
+  const close = () => setOpen(null)
   const client = useQueryClient()
   const goals = useQuery({ queryKey: queryKeys.goals(month), queryFn: () => fetchGoals(month) })
   const categories = useCategories()
@@ -44,25 +46,27 @@ export function GoalsPage() {
         />
       </header>
 
-      {creating ? (
+      {open === 'import' ? (
+        <PlanImportPanel categories={categories.data ?? []} onClose={close} />
+      ) : open === 'create' ? (
         <section className="rounded-[28px] border border-border bg-card p-5">
           <GoalForm
             title="Nova meta"
             categories={categories.data ?? []}
             busy={change.isPending}
             onSubmit={(data: GoalInput) =>
-              void run(() => createGoal(data)).then(
-                () => setCreating(false),
-                () => {},
-              )
+              void run(() => createGoal(data)).then(close, () => {})
             }
-            onCancel={() => setCreating(false)}
+            onCancel={close}
           />
         </section>
       ) : (
-        <div>
-          <button type="button" className={primaryButtonClass} onClick={() => setCreating(true)}>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={primaryButtonClass} onClick={() => setOpen('create')}>
             Nova meta
+          </button>
+          <button type="button" className={ghostButtonClass} onClick={() => setOpen('import')}>
+            Importar plano anual
           </button>
         </div>
       )}

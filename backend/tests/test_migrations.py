@@ -341,3 +341,47 @@ def test_auth_migration_goes_down_and_up_with_data(empty_db: Engine, config: Con
     assert not tables & {"users", "sessions", "login_attempts"}
     command.upgrade(config, "head")
     assert {"users", "sessions", "login_attempts"} <= set(inspect(empty_db).get_table_names())
+
+
+def test_plan_imports_migration_keeps_the_goals_when_it_goes_down(
+    empty_db: Engine, config: Config
+) -> None:
+    command.upgrade(config, "head")
+    goal_id, plan_id = uuid.uuid4().hex, uuid.uuid4().hex
+    with empty_db.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO goals (id, scope, kind, period, created_at) "
+                "VALUES (:id, 'saving:month:', 'saving', 'month', '2026-12-01 10:00:00')"
+            ),
+            {"id": goal_id},
+        )
+        c.execute(
+            text(
+                "INSERT INTO goal_versions (goal_id, starts_on, amount) "
+                "VALUES (:id, '2027-01-01', 10)"
+            ),
+            {"id": goal_id},
+        )
+        c.execute(
+            text(
+                "INSERT INTO plan_imports (id, filename, year, created_at) "
+                "VALUES (:id, 'plano.xlsx', 2027, '2026-12-01 10:00:00')"
+            ),
+            {"id": plan_id},
+        )
+        c.execute(
+            text(
+                "INSERT INTO plan_import_goals (plan_import_id, goal_id, versions) "
+                "VALUES (:plan, :goal, '[]')"
+            ),
+            {"plan": plan_id, "goal": goal_id},
+        )
+
+    command.downgrade(config, "0011")
+    assert not {"plan_imports", "plan_import_goals"} & set(inspect(empty_db).get_table_names())
+    with empty_db.connect() as c:
+        assert c.scalar(text("SELECT count(*) FROM goals")) == 1
+        assert c.scalar(text("SELECT count(*) FROM goal_versions")) == 1
+    command.upgrade(config, "head")
+    assert "plan_import_goals" in inspect(empty_db).get_table_names()

@@ -36,6 +36,10 @@ Regras no histórico, contas, relatório CSV e correções de regras e busca ent
 - [x] README de portfólio, com capturas do modo demo e diagramas de arquitetura e de dados (issue #11)
 - [ ] Desenhar no dashboard o que ainda vai cair (parcelas futuras; ver Fase 3)
 - [x] Metas com progresso e histórico: limite por categoria ou do mês e meta de aporte (`services/goals.py`, tela `/metas`, PR #25)
+- [x] Importar o plano anual de uma planilha `.xlsx` como metas, com prévia e desfazer (`services/plan_imports.py`, issue #63)
+- [ ] Rodar `app.plan_check` na planilha original (a leitura só foi testada com a versão fictícia)
+- [ ] Criar categorias pela interface: sem Moradia, Transporte e Dívidas, boa parte do plano fica de fora (issue #64)
+- [ ] Plano do ano seguinte numa meta que já existe (em aberto na spec 0063; decidir antes de janeiro de 2028)
 
 ## Fase 3: importers do Inter, gastos fixos, parcelas futuras, transferências internas
 
@@ -43,7 +47,7 @@ Regras no histórico, contas, relatório CSV e correções de regras e busca ent
 - [ ] Confirmar com uma fatura real qual data o Nubank põe nas parcelas 2+ (afeta o `effective_date`)
 - [ ] Importer do Banco Inter, conta e cartão (issue #14, aguarda CSV de exemplo)
 - [x] Gastos fixos fora da fatura: tela `/gastos-fixos`, marcação de pago e lançamento sugerido (issue #12, PR #35)
-- [ ] Importação de planilhas .xlsx (pandas + openpyxl), com mapeamento de colunas na prévia
+- [ ] Importação de lançamentos em planilhas .xlsx (openpyxl), com mapeamento de colunas na prévia
 - [ ] Regras de categorização por nome do destinatário do Pix
 
 ## Fase 4: investimentos com CDI, IR e projeção de reserva

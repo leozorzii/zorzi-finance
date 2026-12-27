@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { toNumber } from '@/lib/format'
 import type { Goal, GoalInput, GoalProgress } from '@/types/api'
 import { GoalForm } from './goal-form'
-import { goalName, money, outcome, periodLabel, remainingText, STATUS } from './labels'
+import { goalName, money, nextVersion, outcome, periodLabel, remainingText, startLabel, STATUS } from './labels'
 
 export function GoalCard({
   goal,
@@ -23,6 +23,7 @@ export function GoalCard({
   const [editing, setEditing] = useState(false)
   const name = goalName(goal)
   const { current } = goal
+  const planned = nextVersion(goal.versions, goal.this_period)
 
   return (
     <article aria-labelledby={titleId} className="flex min-w-0 flex-col gap-3 rounded-[28px] border border-border bg-card p-5">
@@ -37,7 +38,7 @@ export function GoalCard({
         <Progress goal={goal} progress={current} />
       ) : (
         <p className="text-sm text-muted-foreground">
-          {goal.ended ? 'Meta encerrada.' : 'Esta meta não valia neste período.'}
+          {goal.ended ? 'Meta encerrada.' : 'Esta meta não vale neste período.'}
         </p>
       )}
 
@@ -56,7 +57,7 @@ export function GoalCard({
         <GoalForm
           title={`Editar ${name}`}
           initialAmount={current?.target.replace('.', ',')}
-          period={goal.period}
+          goal={goal}
           busy={busy}
           onSubmit={(data) =>
             // Só fecha se salvou; o erro aparece no alto da página e o que foi digitado fica.
@@ -83,7 +84,11 @@ export function GoalCard({
             <ConfirmButton
               label="Encerrar"
               ariaLabel={`Encerrar ${name}`}
-              question="Encerrar a partir do período atual?"
+              question={
+                planned
+                  ? `Encerrar a partir do período atual? As mudanças planejadas desde ${startLabel(goal.period, planned.starts_on)} também serão apagadas.`
+                  : 'Encerrar a partir do período atual?'
+              }
               confirmLabel="Sim, encerrar"
               disabled={busy}
               onConfirm={onEnd}

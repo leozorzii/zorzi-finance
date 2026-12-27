@@ -1,7 +1,8 @@
 import { useId, useState, type FormEvent } from 'react'
 import { controlClass, Field, ghostButtonClass, primaryButtonClass } from '@/components/field'
 import { parseAmount } from '@/lib/money-input'
-import type { Category, GoalInput, GoalKind, GoalPeriod } from '@/types/api'
+import type { Category, Goal, GoalInput, GoalKind, GoalPeriod } from '@/types/api'
+import { nextVersion, periodStart, startLabel } from './labels'
 
 const KINDS: { value: GoalKind; label: string }[] = [
   { value: 'category', label: 'Limite por categoria' },
@@ -17,7 +18,7 @@ export function GoalForm({
   title,
   categories,
   initialAmount = '',
-  period: fixedPeriod,
+  goal,
   busy,
   onSubmit,
   onCancel,
@@ -26,7 +27,8 @@ export function GoalForm({
   /** Só na criação: liga os campos de tipo, categoria e período. */
   categories?: Category[]
   initialAmount?: string
-  period?: GoalPeriod
+  /** Só na edição. */
+  goal?: Goal
   busy: boolean
   onSubmit: (data: GoalInput) => void
   onCancel: () => void
@@ -39,7 +41,9 @@ export function GoalForm({
   const [startsOn, setStartsOn] = useState('')
   const [error, setError] = useState('')
   const creating = categories !== undefined
-  const period = fixedPeriod ?? (kind === 'category' ? chosenPeriod : 'month')
+  const period = goal?.period ?? (kind === 'category' ? chosenPeriod : 'month')
+  const start = startsOn ? periodStart(period, toDate(startsOn)) : goal?.this_period
+  const erased = goal && start && nextVersion(goal.versions, start)
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -136,6 +140,12 @@ export function GoalForm({
         Sem data, vale a partir {period === 'week' ? 'desta semana' : 'deste mês'}. Dali em diante, este valor substitui os que já
         existiam; os períodos anteriores continuam como estavam.
       </p>
+      {erased && (
+        <p role="status" className="text-sm font-medium text-warning">
+          Esta meta já tem mudanças planejadas a partir de {startLabel(period, erased.starts_on)}. Ao salvar, elas são
+          apagadas, e este valor passa a valer de {startLabel(period, start)} em diante.
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-sm text-negative">
           {error}

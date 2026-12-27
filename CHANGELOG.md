@@ -20,9 +20,13 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 - Tela de login, sair e trocar a senha; a sessão expira sozinha e os dados somem da tela (#15)
 - Investimentos: caixinhas atreladas ao CDI, com aportes e resgates ligados ao extrato e rendimento bruto e líquido
   de IOF e IR, como estimativa. Para isso o app busca a taxa do CDI no Banco Central (#13)
+- Metas: importar o plano anual de uma planilha `.xlsx`, escolhendo o destino de cada linha, com prévia mês a mês do
+  que vira limite, do que vira aporte e do que fica de fora, e com desfazer (#63)
+- Metas: editar ou encerrar uma meta com valores marcados para os próximos meses avisa que eles serão apagados (#63)
 
 ### Corrigido
 
+- Metas: uma meta que termina no futuro continua ativa até lá, em vez de aparecer como encerrada (#63)
 - Login: uma falha de rede ou do servidor ao conferir a sessão esconde a tela sem perder o formulário pela metade, também
   durante a troca de senha (#66)
 - Metas: criar a mesma meta duas vezes ao mesmo tempo mostra aviso em vez de erro (#59)

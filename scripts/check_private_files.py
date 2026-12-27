@@ -19,7 +19,7 @@ from pathlib import PurePosixPath
 FIXTURES = PurePosixPath("backend/tests/fixtures")
 # Extratos, planilhas, bancos e chaves.
 PRIVATE_SUFFIXES = {
-    ".csv", ".xls", ".xlsx", ".ofx", ".pdf",
+    ".csv", ".xls", ".xlsx", ".xlsm", ".ofx", ".pdf",
     ".db", ".sqlite", ".sqlite3", ".dump",
     ".pem", ".key", ".p12", ".pfx",
 }  # fmt: skip

@@ -50,6 +50,11 @@ class GoalProgressRead(BaseModel):
     closed: bool  # o período já terminou
 
 
+class GoalVersionRead(BaseModel):
+    starts_on: date
+    amount: Money | None  # None: a meta para de valer
+
+
 class GoalRead(BaseModel):
     id: uuid.UUID
     kind: GoalKind
@@ -58,6 +63,10 @@ class GoalRead(BaseModel):
     ended: bool
     current: GoalProgressRead | None  # None: a meta não vale no período escolhido
     history: list[GoalProgressRead]  # períodos anteriores, do mais recente ao mais antigo
+    # Editar ou encerrar apaga as versões depois do período escolhido (sem escolha, o de hoje): com
+    # estes dois campos a tela avisa antes.
+    this_period: date
+    versions: list[GoalVersionRead]
 
 
 class GoalsRead(BaseModel):

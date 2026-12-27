@@ -66,7 +66,7 @@ são inventados.
 | 🔎 | **Transações** com filtros por mês (pela data da compra ou de caixa), conta, categoria, texto e "fora dos relatórios", mais nota por lançamento | ✅ pronto |
 | 📊 | **Dashboard** por categoria, dia e mês, por data da compra ou de caixa, com tema por cartão (claro e escuro) | ✅ pronto |
 | 🧮 | **Relatório mensal** de gastos, com download em CSV para planilha | ✅ pronto |
-| 🎯 | **Metas**: limite por categoria (semana ou mês), limite total do mês e meta de aporte, com histórico | ✅ pronto |
+| 🎯 | **Metas**: limite por categoria (semana ou mês), limite total do mês e meta de aporte, com histórico. Dá para importar o plano do ano de uma planilha `.xlsx` | ✅ pronto |
 | 🗓️ | **Parcelas** futuras: o que ainda vai cair em cada fatura, a partir do que foi importado | ✅ pronto |
 | 🧾 | **Gastos fixos** fora da fatura, com vencimento, marcação de pago e lançamento sugerido | ✅ pronto |
 | ↩️ | **Reembolsos** marcados pelo banco abatem o gasto da categoria | ✅ pronto |
@@ -182,7 +182,7 @@ Cada lançamento tem um hash, único por conta no banco.
 `Decimal` no Python, `NUMERIC(12, 2)` no banco e string decimal na API (`"144.90"`). Como o SQLite
 guarda `NUMERIC` como ponto flutuante, o dashboard soma em **centavos inteiros**. O frontend converte
 para número para exibir, desenhar os gráficos e somar os totais de conferência da prévia; o que é
-gravado vem do backend, em `Decimal`.
+gravado vem do backend, em `Decimal`. No plano anual, nem a prévia soma no frontend: a conta é a mesma da gravação.
 
 ### Regras reversíveis
 
@@ -464,7 +464,7 @@ zorzi-finance/
 │   │   ├── main.py
 │   │   ├── models/        # contas, lançamentos, categorias, regras, metas, gastos fixos, investimentos
 │   │   ├── schemas/       # Pydantic: entrada e saída da API
-│   │   ├── importers/     # um parser por formato de CSV (+ detecção)
+│   │   ├── importers/     # um parser por formato de CSV (+ detecção) e o do plano anual
 │   │   ├── services/      # importação, painel, parcelas, metas, gastos fixos, rendimento do CDI…
 │   │   ├── routers/       # endpoints FastAPI
 │   │   ├── seed.py        # categorias e regras iniciais
@@ -487,6 +487,8 @@ zorzi-finance/
 
 - **Banco Inter não tem importador.** Falta um CSV de exemplo; o cartão "Inter" do dashboard fica sem
   dados. Só há CSV do Nubank (fatura e extrato): nada de PDF, planilha ou Open Finance.
+- **O `.xlsx` do plano anual vira metas, nunca lançamentos**, e só um formato é aceito: a aba `ANUAL` descrita na
+  [spec 0063](docs/specs/0063-importar-plano-anual.md).
 - **Data das parcelas no cartão não confirmada.** Ainda não se sabe, com uma fatura real, se o Nubank
   data a parcela no mês da cobrança ou repete a data da compra. Se repetir, o `effective_date` das
   parcelas 2 em diante (e o dashboard por data de caixa) fica errado. O modo demo assume o mês da

@@ -15,7 +15,7 @@ router = APIRouter(prefix="/goals", tags=["goals"])
 
 
 def _get_goal(session: Session, goal_id: uuid.UUID) -> Goal:
-    goal = session.get(Goal, goal_id)
+    goal = service.lock_goal(session, goal_id)
     if goal is None:
         raise HTTPException(status_code=404, detail="Meta não encontrada.")
     return goal
@@ -46,6 +46,7 @@ def create_goal(
             category_id=data.category_id,
             amount=data.amount,
             starts_on=data.starts_on or today,
+            today=today,
         )
     except service.GoalExistsError as error:
         raise HTTPException(status_code=409, detail=str(error)) from None

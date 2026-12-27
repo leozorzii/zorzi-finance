@@ -263,6 +263,15 @@ export interface Goal {
   ended: boolean
   current: GoalProgress | null
   history: GoalProgress[]
+  /** Começo do período de hoje (dia 1 ou segunda-feira): é dali que vale uma edição sem data. */
+  this_period: string
+  versions: GoalVersion[]
+}
+
+export interface GoalVersion {
+  starts_on: string
+  /** null = a meta para de valer */
+  amount: Money | null
 }
 
 export interface Goals {
@@ -277,6 +286,45 @@ export interface GoalInput {
   category_id?: string
   amount: Money
   starts_on?: string
+}
+
+/* ---------- Plano anual (espelha backend/app/schemas/plan_import.py) ---------- */
+
+export interface PlanLine {
+  /** Número da linha na planilha; é a chave das escolhas. */
+  row: number
+  name: string
+  group: string
+  total: Money
+}
+
+/** Para onde vai o dinheiro. As quatro partes somam `total`. */
+export interface PlanSplit {
+  limits: Money
+  saving: Money
+  skipped: Money
+  pending: Money
+  total: Money
+}
+
+export interface PlanPreview {
+  year: number
+  lines: PlanLine[]
+  months: (PlanSplit & { month: string })[]
+  year_total: PlanSplit
+  blocked_category_ids: string[]
+  saving_blocked: boolean
+}
+
+/** Linha da planilha -> id da categoria, "saving" ou "skip". */
+export type PlanChoices = Record<string, string>
+
+export interface PlanImport {
+  id: string
+  filename: string
+  year: number
+  created_at: string
+  goals: number
 }
 
 export type FixedStatus = 'expected' | 'overdue' | 'paid'
