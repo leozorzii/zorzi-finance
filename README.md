@@ -332,6 +332,7 @@ publicar na internet serão necessários autenticação, HTTPS, CORS restrito e 
 
 ## Documentação
 
+- [CHANGELOG.md](CHANGELOG.md): o que mudou em cada versão ([como publicar](docs/RELEASE.md))
 - [docs/ROADMAP.md](docs/ROADMAP.md): fases, tarefas e o que já foi feito
 - [docs/OPEN_FINANCE.md](docs/OPEN_FINANCE.md): planejamento da integração com a Pluggy
 - [docs/REFERENCIAS.md](docs/REFERENCIAS.md): ideias aproveitadas de projetos de referência
