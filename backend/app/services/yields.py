@@ -4,6 +4,7 @@ Convenções (o resultado é sempre uma estimativa):
 
 - Dia útil é o dia que tem taxa na série 12 do Banco Central. Não há calendário de feriados.
 - O aporte rende do dia da aplicação (inclusive) ao dia do resgate (exclusive).
+- Os lançamentos não têm hora: no mesmo dia, o que desempata é a ordem de registro (`order`).
 - IOF e IR usam dias corridos. O IOF incide sobre o rendimento; o IR, sobre o rendimento menos o
   IOF.
 - A capitalização não arredonda no meio. O dinheiro é arredondado para centavos (meio para cima)
@@ -40,6 +41,7 @@ class Lot:
     key: object
     date: date
     principal: Decimal
+    order: int = 0  # posição na ordem de registro
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,7 @@ class Redemption:
     date: date
     amount: Decimal
     full: bool = False  # zerou a caixinha
+    order: int = 0
 
 
 @dataclass(frozen=True)
@@ -118,14 +121,24 @@ def replay(
 
     Num resgate parcial sai do principal a mesma fração que o resgate representa do líquido do
     aporte: os tributos são proporcionais ao rendimento, então a proporção se mantém.
+
+    "Zerou a caixinha" poupa o aporte do mesmo dia registrado depois do resgate, desde que haja
+    outro anterior para ele consumir. Sem outro, o usuário só registrou o resgate primeiro.
     """
-    remaining = sorted(lots, key=lambda lot: lot.date)
+    remaining = sorted(lots, key=lambda lot: (lot.date, lot.order))
     shortfalls: dict[object, Decimal] = {}
-    for redemption in sorted(redemptions, key=lambda item: item.date):
+    for redemption in sorted(redemptions, key=lambda item: (item.date, item.order)):
         need = redemption.amount
         left: list[Lot] = []
+        moment = (redemption.date, redemption.order)
+        spare_later = redemption.full and any((lot.date, lot.order) <= moment for lot in remaining)
         for lot in remaining:
-            if lot.date > redemption.date or (not redemption.full and need <= 0):
+            registered_later = (lot.date, lot.order) > moment
+            if (
+                lot.date > redemption.date
+                or (spare_later and registered_later)
+                or (not redemption.full and need <= 0)
+            ):
                 left.append(lot)
                 continue
             net = value(lot.principal, lot.date, redemption.date, rates, cdi_percent).net

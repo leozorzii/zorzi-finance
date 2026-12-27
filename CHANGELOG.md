@@ -12,6 +12,7 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Corrigido
 
+- Investimentos: aportar de novo no mesmo dia em que a caixinha foi zerada não apaga mais o aporte novo (#48)
 - Metas: pagamento de fatura posto numa categoria de investimento não conta mais como aporte (#46)
 - Parcelas: um estorno numerado como parcela não apaga mais a previsão da parcela de outra compra (#44)
 

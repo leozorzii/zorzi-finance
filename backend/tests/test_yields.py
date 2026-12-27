@@ -129,3 +129,27 @@ def test_same_day_contribution_is_available_and_later_ones_are_not():
     result = yields.replay(lots, [Redemption("r", date(2026, 3, 10), D("150.00"))], [], D(100))
     assert result.remaining == [Lot("later", date(2026, 3, 11), D("9.00"))]
     assert result.shortfalls == {"r": D("50.00")}
+
+
+@pytest.mark.parametrize("full", [True, False], ids=["zerou", "parcial"])
+def test_contribution_registered_after_a_same_day_redemption_survives(full: bool):
+    day = date(2026, 3, 10)
+    lots = [Lot("old", day, Decimal("100.00"), order=0), Lot("new", day, Decimal("50.00"), order=2)]
+    redemption = Redemption("r", day, Decimal("100.00"), full, order=1)
+
+    result = yields.replay(lots, [redemption], [], Decimal("100"))
+
+    assert [(lot.key, lot.principal) for lot in result.remaining] == [("new", Decimal("50.00"))]
+    assert result.shortfalls == {}
+
+
+@pytest.mark.parametrize("full", [True, False], ids=["zerou", "parcial"])
+def test_redemption_linked_before_its_same_day_contribution_still_consumes_it(full: bool):
+    day = date(2026, 3, 10)
+    lots = [Lot("only", day, Decimal("100.00"), order=1)]
+    redemption = Redemption("r", day, Decimal("100.00"), full, order=0)
+
+    result = yields.replay(lots, [redemption], [], Decimal("100"))
+
+    assert result.remaining == []
+    assert result.shortfalls == {}
