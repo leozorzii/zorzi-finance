@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Field, StateMessage, controlClass, ghostButtonClass, primaryButtonClass } from '@/components/field'
 import { ImportHistory } from '@/components/import/import-history'
@@ -14,6 +14,13 @@ import type { ImportConfirm, ImportPreview } from '@/types/api'
 
 const MAX_BYTES = 5 * 1024 * 1024
 
+/** De onde veio uma prévia: o que foi enviado e em que "geração" da tela o pedido saiu. */
+interface PreviewRequest {
+  accountId: string
+  file: File
+  generation: number
+}
+
 export function ImportPage() {
   const queryClient = useQueryClient()
   const accounts = useAccounts()
@@ -24,9 +31,15 @@ export function ImportPage() {
   const [fileKind, setFileKind] = useState<AccountKind | null>(null)
   const [file, setFile] = useState<File | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
-  const [preview, setPreview] = useState<ImportPreview | null>(null)
+  const [readingFile, setReadingFile] = useState(false) // a conta sugerida ainda pode mudar
+  const [shown, setShown] = useState<(PreviewRequest & { data: ImportPreview }) | null>(null)
   const [chosen, setChosen] = useState<Record<number, string>>({})
   const [result, setResult] = useState<ImportConfirm | null>(null)
+
+  // Sobe toda vez que a prévia deixa de valer (outra conta, outro arquivo, cancelar, confirmar).
+  // Uma resposta que chega depois, de um pedido anterior, é ignorada.
+  const generation = useRef(0)
+  const preview = shown?.data ?? null
 
   // O tipo do CSV (fatura do cartão ou extrato) decide a conta sugerida; escolher à mão vence.
   const accountList = accounts.data ?? []
@@ -36,41 +49,55 @@ export function ImportPage() {
   const missingAccount = fileKind !== null && !accountList.some((account) => account.type === fileKind)
   const mismatch = fileKind !== null && selectedType !== undefined && selectedType !== fileKind
 
+  const request = ({ accountId, file }: PreviewRequest) => previewImport(accountId, file)
+  const isCurrent = (asked: PreviewRequest) => asked.generation === generation.current
+
   const previewMutation = useMutation({
-    mutationFn: () => previewImport(selectedAccount, file as File),
-    onSuccess: (data) => {
-      setPreview(data)
+    mutationFn: request,
+    onSuccess: (data, asked) => {
+      if (!isCurrent(asked)) return
+      setShown({ ...asked, data })
       setChosen({})
       setResult(null)
     },
   })
 
   const confirmMutation = useMutation({
-    mutationFn: () =>
-      confirmImport(selectedAccount, file as File, buildCategoryOverrides(preview?.rows ?? [], chosen)),
+    // Envia a conta e o arquivo da prévia na tela, nunca o que está selecionado agora.
+    mutationFn: ({ accountId, file, data }: PreviewRequest & { data: ImportPreview }) =>
+      confirmImport(accountId, file, buildCategoryOverrides(data.rows, chosen)),
     onSuccess: (data) => {
+      invalidatePreview()
       setResult(data)
-      setPreview(null)
-      setChosen({})
       invalidateTransactionData(queryClient)
     },
   })
 
   // Depois de criar uma regra: refaz a prévia e mantém as correções já feitas à mão.
   const refreshMutation = useMutation({
-    mutationFn: () => previewImport(selectedAccount, file as File),
-    onSuccess: setPreview,
+    mutationFn: request,
+    onSuccess: (data, asked) => {
+      if (isCurrent(asked)) setShown({ ...asked, data })
+    },
   })
 
   const canPreview =
-    Boolean(selectedAccount && file && !fileError && !mismatch) && !previewMutation.isPending
+    Boolean(selectedAccount && file && !fileError && !mismatch) && !readingFile && !previewMutation.isPending
 
-  function onFileChange(next: File | null) {
-    setPreview(null)
-    setResult(null)
+  /** Descarta a prévia, as escolhas feitas nela e qualquer pedido ainda em andamento. */
+  function invalidatePreview() {
+    generation.current += 1
+    setShown(null)
+    setChosen({})
     previewMutation.reset()
     refreshMutation.reset()
     confirmMutation.reset()
+  }
+
+  function onFileChange(next: File | null) {
+    invalidatePreview()
+    setResult(null)
+    setReadingFile(false)
     if (next && next.size > MAX_BYTES) {
       setFile(null)
       setFileError('Arquivo maior que 5 MB.')
@@ -80,14 +107,16 @@ export function ImportPage() {
     setFile(next)
     setChosenAccountId(null)
     setFileKind(null)
-    if (next) void readHead(next).then((head) => setFileKind(accountKindForCsv(head)))
-  }
-
-  function cancelPreview() {
-    setPreview(null)
-    setChosen({})
-    refreshMutation.reset()
-    confirmMutation.reset()
+    if (!next) return
+    setReadingFile(true)
+    const asked = generation.current
+    void readHead(next)
+      .then((head) => {
+        if (asked === generation.current) setFileKind(accountKindForCsv(head))
+      })
+      .finally(() => {
+        if (asked === generation.current) setReadingFile(false)
+      })
   }
 
   return (
@@ -103,7 +132,9 @@ export function ImportPage() {
         className="flex flex-col gap-4 rounded-[28px] border border-border bg-card p-6"
         onSubmit={(event) => {
           event.preventDefault()
-          previewMutation.mutate()
+          if (!file) return
+          invalidatePreview()
+          previewMutation.mutate({ accountId: selectedAccount, file, generation: generation.current })
         }}
       >
         {accounts.isError && <StateMessage tone="error">{accounts.error.message}</StateMessage>}
@@ -122,8 +153,11 @@ export function ImportPage() {
               id="import-account"
               className={controlClass}
               value={selectedAccount}
-              disabled={accounts.isPending || !accounts.data?.length}
-              onChange={(event) => setChosenAccountId(event.target.value)}
+              disabled={accounts.isPending || !accounts.data?.length || confirmMutation.isPending}
+              onChange={(event) => {
+                invalidatePreview()
+                setChosenAccountId(event.target.value)
+              }}
             >
               {accounts.data?.map((account) => (
                 <option key={account.id} value={account.id}>
@@ -137,6 +171,7 @@ export function ImportPage() {
               id="import-file"
               type="file"
               accept=".csv,text/csv"
+              disabled={confirmMutation.isPending}
               className={controlClass + ' py-2'}
               onChange={(event) => onFileChange(event.target.files?.[0] ?? null)}
             />
@@ -183,7 +218,7 @@ export function ImportPage() {
         </StateMessage>
       )}
 
-      {preview && (
+      {shown && preview && (
         <section aria-labelledby="previa" className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -195,14 +230,19 @@ export function ImportPage() {
               </p>
             </div>
             <div className="flex gap-2">
-              <button type="button" className={ghostButtonClass} onClick={cancelPreview}>
+              <button
+                type="button"
+                className={ghostButtonClass}
+                disabled={confirmMutation.isPending}
+                onClick={invalidatePreview}
+              >
                 Cancelar
               </button>
               <button
                 type="button"
                 className={primaryButtonClass}
                 disabled={confirmMutation.isPending || preview.new_count === 0}
-                onClick={() => confirmMutation.mutate()}
+                onClick={() => confirmMutation.mutate(shown)}
               >
                 {confirmMutation.isPending ? 'Importando…' : 'Confirmar importação'}
               </button>
@@ -226,7 +266,8 @@ export function ImportPage() {
             onChoose={(index, categoryId) => setChosen((current) => ({ ...current, [index]: categoryId }))}
             onRuleCreated={() => {
               void queryClient.invalidateQueries({ queryKey: queryKeys.rules })
-              refreshMutation.mutate()
+              // O formulário da regra pode terminar depois de a conta ou o arquivo terem mudado.
+              if (isCurrent(shown)) refreshMutation.mutate(shown)
             }}
           />
         </section>

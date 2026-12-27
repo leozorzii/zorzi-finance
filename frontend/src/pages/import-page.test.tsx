@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockApi } from '@/test/fetch-mock'
@@ -236,5 +236,70 @@ describe('escolha feita à mão', () => {
     const confirm = calls.find((call) => call.method === 'POST' && call.url === '/api/imports')
     const form = confirm?.body as FormData
     expect(JSON.parse(String(form.get('category_overrides')))).toEqual({ '0': 'cat-app' })
+  })
+})
+
+describe('prévia de outra conta ou de outro arquivo', () => {
+  const second = { ...card, id: 'acc-2', name: 'Cartão Reserva' }
+  const csv = (name: string) => new File(['date,title,amount\n'], name, { type: 'text/csv' })
+
+  /** Resposta que só chega quando o teste mandar. */
+  function deferred() {
+    let release = () => {}
+    const response = new Promise<ImportPreview>((resolve) => {
+      release = () => resolve(preview)
+    })
+    return { response, release }
+  }
+
+  async function openPage(previewHandler: () => unknown) {
+    const calls = mockApi({
+      'GET /accounts': () => [card, second],
+      'GET /categories': () => categories,
+      'GET /imports': () => [],
+      'POST /imports/preview': previewHandler,
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('option', { name: /Nubank Cartão/ })
+    await user.upload(screen.getByLabelText('Arquivo CSV'), csv('um.csv'))
+    await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
+    return { user, calls }
+  }
+
+  /** Deixa a resposta atrasada ser lida e processada pela tela. */
+  const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
+
+  it('some ao trocar a conta', async () => {
+    const { user } = await openPage(() => preview)
+    await screen.findByRole('button', { name: 'Confirmar importação' })
+
+    await user.selectOptions(screen.getByLabelText('Conta'), 'acc-2')
+
+    expect(screen.queryByRole('button', { name: 'Confirmar importação' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Categoria de Corrida Teste')).not.toBeInTheDocument()
+  })
+
+  it('ignora a resposta de uma prévia pedida para a conta anterior', async () => {
+    const slow = deferred()
+    const { user } = await openPage(() => slow.response)
+
+    await user.selectOptions(screen.getByLabelText('Conta'), 'acc-2')
+    slow.release()
+    await settle()
+
+    expect(screen.queryByRole('button', { name: 'Confirmar importação' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Gerar prévia' })).toBeEnabled()
+  })
+
+  it('ignora a resposta de uma prévia pedida para o arquivo anterior', async () => {
+    const slow = deferred()
+    const { user } = await openPage(() => slow.response)
+
+    await user.upload(screen.getByLabelText('Arquivo CSV'), csv('dois.csv'))
+    slow.release()
+    await settle()
+
+    expect(screen.queryByRole('button', { name: 'Confirmar importação' })).not.toBeInTheDocument()
   })
 })
