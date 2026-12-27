@@ -1,10 +1,9 @@
-import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { chooseFile, confirmImport, createAccount, deleteAccount, undoImport } from './helpers.ts'
 import { logIn } from './login.ts'
 
 // Fixture anonimizada: 11 lançamentos de janeiro de 2025.
 const FILE = 'nubank_card_sample.csv'
-const FIXTURE = path.resolve(import.meta.dirname, '../../backend/tests/fixtures', FILE)
 const ACCOUNT = 'Cartão Regras'
 
 // O banco é o mesmo para todos os arquivos de teste, então este desfaz tudo o que cria.
@@ -13,23 +12,15 @@ test.beforeEach(({ page }) => logIn(page))
 test('reimportar não duplica, e reaplicar regras respeita a escolha manual e pode ser desfeito', async ({ page }) => {
   await test.step('criar o cartão e importar a fatura', async () => {
     await page.goto('/contas')
-    await page.getByRole('button', { name: 'Nova conta' }).click()
-    const form = page.getByRole('form', { name: 'Nova conta' })
-    await form.getByLabel('Nome', { exact: true }).fill(ACCOUNT)
-    await form.getByLabel('Tipo', { exact: true }).selectOption({ label: 'Cartão de crédito' })
-    await form.getByLabel('Dia do fechamento da fatura').selectOption('3')
-    await form.getByLabel('Dia do vencimento da fatura').selectOption('10')
-    await form.getByRole('button', { name: 'Salvar conta' }).click()
-    await expect(page.getByRole('heading', { name: ACCOUNT })).toBeVisible()
+    await createAccount(page, { name: ACCOUNT, type: 'Cartão de crédito', closingDay: '3', dueDay: '10' })
 
-    await generatePreview(page)
-    await expect(page.getByText('11 nova(s) · 0 já importada(s)')).toBeVisible()
-    await page.getByRole('button', { name: 'Confirmar importação' }).click()
-    await expect(page.getByText('11 lançamento(s) importado(s)')).toBeVisible()
+    await chooseAccountFile(page)
+    await confirmImport(page, 11)
   })
 
   await test.step('importar o mesmo arquivo de novo não traz nada', async () => {
-    await generatePreview(page)
+    await chooseAccountFile(page)
+    await page.getByRole('button', { name: 'Gerar prévia' }).click()
     await expect(page.getByText('0 nova(s) · 11 já importada(s)')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Confirmar importação' })).toBeDisabled()
   })
@@ -83,24 +74,18 @@ test('reimportar não duplica, e reaplicar regras respeita a escolha manual e po
     await expect(rule).toHaveCount(0)
 
     await page.goto('/importar')
-    const entry = page.getByRole('listitem').filter({ hasText: FILE })
-    await entry.getByRole('button', { name: 'Desfazer' }).click()
-    await entry.getByRole('button', { name: 'Sim, desfazer' }).click()
-    await expect(entry).toHaveCount(0)
+    await undoImport(page, FILE, 11)
 
     await page.goto('/contas')
-    await page.getByRole('button', { name: `Excluir ${ACCOUNT}` }).click()
-    await page.getByRole('button', { name: 'Sim, excluir' }).click()
-    await expect(page.getByRole('heading', { name: ACCOUNT })).toHaveCount(0)
+    await deleteAccount(page, ACCOUNT)
   })
 })
 
-async function generatePreview(page: Page) {
+async function chooseAccountFile(page: Page) {
   await page.goto('/importar')
-  await page.getByLabel('Arquivo CSV').setInputFiles(FIXTURE)
-  // Outro arquivo de teste pode ter deixado um cartão: escolhe este pelo nome.
+  await chooseFile(page, FILE)
+  // Se outro arquivo de teste falhar antes de limpar, sobra um cartão: escolhe este pelo nome.
   await page.getByLabel('Conta', { exact: true }).selectOption({ label: `${ACCOUNT} · cartão` })
-  await page.getByRole('button', { name: 'Gerar prévia' }).click()
 }
 
 async function openTransactions(page: Page) {
