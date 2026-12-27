@@ -21,6 +21,7 @@ from app.demo_load import load_demo
 from app.importers.detect import parse_file
 from app.models import Category, ImportLog, Transaction
 from app.seed import KNOWN_PEOPLE_RULE
+from app.services import investments
 from app.services.fixed_expenses import list_month
 from app.services.goals import list_goals
 
@@ -171,6 +172,20 @@ def test_loading_later_only_completes_what_was_missing(session: Session):
 # --- A trava ----------------------------------------------------------------------------------
 
 
+def test_demo_has_an_investment_with_yield_and_a_pending_link(session: Session):
+    today = date(2026, 12, 27)
+    load_demo(session, today)
+    load_demo(session, today)
+
+    data = investments.overview(session, today)
+    (box,) = data.items
+    assert box.missing_rates is False
+    assert box.gross > box.net > box.principal > 0
+    assert {lot.income_tax_percent for lot in box.lots} >= {"17.5", "22.5"}
+    assert all(m.shortfall is None for m in box.movements)
+    assert any(p.kind == "contribution" for p in data.pending)
+
+
 @pytest.mark.parametrize("name", ["finance.db", "demo.db", "sub/other.db"])
 def test_refuses_anything_inside_data(name):
     with pytest.raises(DemoRefusedError, match="data"):
@@ -260,6 +275,7 @@ def test_the_api_started_by_the_demo_cannot_see_personal_settings(
     monkeypatch.setenv("SEED_FILE", "seed.json")
 
     _point_app_to(tmp_path / "demo.db")
+    assert os.environ["CDI_FETCH_ENABLED"] == "false"
 
     assert os.environ["DATABASE_URL"].endswith("/demo.db")
     assert not Path(os.environ["SEED_FILE"]).exists()

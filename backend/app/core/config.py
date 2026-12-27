@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     debug: bool = False
     # Dados pessoais do seed (pessoas conhecidas etc.); fica em data/, fora do git.
     seed_file: Path = REPO_ROOT / "data" / "seed.json"
+    # Busca as taxas do CDI no Banco Central. A demo e o e2e desligam: nada de rede.
+    cdi_fetch_enabled: bool = True
     # Origens autorizadas a chamar a API (CORS). Em produção, só o domínio do front.
     cors_origins: list[str] = ["http://localhost:5173"]
 

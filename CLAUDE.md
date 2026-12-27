@@ -148,7 +148,7 @@ Fluxo: **upload → detectar formato → parser → normalizar → deduplicar �
 - Toda regra nova de parser começa com um **teste usando fixture** (TDD).
 - Ao confirmar, crie o `ImportLog` e associe todas as transações a ele. Desfazer = apagar as transações daquele `import_id`.
 
-Hoje **não há detecção** de transferências entre contas (`transfer_pair_id` é só a coluna): ficam fora o pagamento de fatura, RDB, o boleto ao Banco Inter e o que for categorizado como transferência.
+Hoje **não há detecção automática** de transferências entre contas (`transfer_pair_id` só é preenchido pela ligação da fatura, confirmada pelo usuário): ficam fora o pagamento de fatura, RDB, o boleto ao Banco Inter e o que for categorizado como transferência.
 
 ## Parcelas
 
@@ -218,16 +218,19 @@ Hoje **não há detecção** de transferências entre contas (`transfer_pair_id`
 
 ## Investimentos (CDI)
 
-- Taxa CDI oficial pela API SGS do Banco Central: série **12** (CDI diário, % a.d.) e **4389** (CDI anualizado, base 252). Faça cache local e só busque datas que faltam.
-- Rendimento da caixinha: capitalização diária em **dias úteis**, aplicando o percentual do CDI configurado (ex.: 100%).
-- IR regressivo por aporte (cada aporte tem sua própria data):
+- **Taxas** (`services/cdi_rates.py`): API SGS do Banco Central, série **12** (CDI % a.d., é a que capitaliza) e **4389** (% a.a., base 252, só para exibir). Ficam em cache (`cdi_rates`); só as datas que faltam são pedidas (`cdi_coverage` guarda desde quando; o fim é a última taxa recebida, nunca "hoje"). Janelas de no máximo 10 anos; HTTP 404 quer dizer "sem valores no período". Usa `urllib`, sem dependência nova. `CDI_FETCH_ENABLED=false` desliga a rede (demo e e2e); testes nunca usam rede.
+- `GET /investments` só lê o cache; `POST /investments/rates/refresh` busca no Banco Central. A tela abre com o BC fora do ar e mostra até que data as taxas vão.
+- **Cálculo** (`services/yields.py`, puro, `Decimal` com 34 dígitos): dia útil é o dia que tem taxa na série 12 (sem calendário de feriados); rende da aplicação (inclusive) ao resgate (exclusive). Arredonda só o dinheiro, meio para cima, por aporte; o líquido sai por subtração e os totais são a soma dos aportes.
+- **IOF** sobre o rendimento, regressivo, do 1º ao 29º dia (Decreto 6.306/2007, anexo); zero do 30º em diante.
+- **IR** sobre rendimento − IOF, por aporte, em dias corridos (Lei 11.033/2004):
   - até 180 dias: 22,5%
   - 181 a 360 dias: 20%
   - 361 a 720 dias: 17,5%
   - acima de 720 dias: 15%
-- IOF regressivo nos resgates feitos nos primeiros 30 dias.
+- **Caixinhas** (`Investment`) e seus aportes e resgates (`InvestmentMovement`): os lançamentos RDB não dizem a caixinha nem o aporte, então o app só os lista como pendentes e o usuário confirma o vínculo (também dá para registrar à mão). Desfazer a importação apaga o movimento ligado.
+- **Resgate**: o valor é o que caiu na conta (líquido) e consome os aportes mais antigos primeiro (FIFO); no parcial sai a mesma fração do principal. O consumo não é gravado, é recalculado na leitura. Se passar do saldo estimado, zera os aportes e mostra a diferença; "Zerou a caixinha" consome tudo.
+- Mudar o percentual do CDI recalcula a caixinha desde o primeiro aporte.
 - Mostre sempre bruto **e** líquido, e deixe claro que é uma estimativa.
-- Isole os cálculos em `services/` com testes cobrindo as faixas de IR.
 
 ## Testes
 
@@ -251,7 +254,7 @@ Hoje **não há detecção** de transferências entre contas (`transfer_pair_id`
 - **Nome legível:** `lib/display-name.ts` tira CNPJ, agência e conta só para exibir; o texto original do banco nunca é alterado (fica no tooltip) e, se a descrição vier vazia, o nome é o tipo do lançamento (`bank_type`). Nada aparece sem nome nem sem categoria.
 - **Busca:** a prévia de importação busca no cliente (nome, tipo, categoria, valor e data; sem acento; ignora números de CNPJ/conta) e filtra por categoria e movimento, mostrando totais de entradas e saídas para conferir com o banco. Transações busca no servidor (`q`, em descrição, tipo e nota).
 - **Conta sugerida:** `lib/file-kind.ts` lê o cabeçalho do CSV e escolhe a conta do tipo certo (cartão ou conta corrente); o backend continua sendo quem valida.
-- **Rotas e dados da API:** `react-router` (`/`, `/transacoes`, `/importar`, `/parcelas`, `/regras`, `/contas`, `/metas`, navbar em `components/app-nav.tsx`; abaixo de `lg` as páginas menos usadas ficam no menu "Mais") e TanStack Query nas páginas Importar e Transações. Chamadas HTTP só por `lib/api-client.ts` (usa `lib/api.ts`, que lança `ApiError` com a mensagem pt-BR do backend); chaves de cache em `lib/query-keys.ts`. No dev o Vite repassa `/api` para `http://localhost:8000` (sem CORS). O backend não tem filtro por mês: `lib/month-range.ts` converte o mês em `date_from`/`date_to`, e `GET /transactions` aceita `basis=date|effective_date` (padrão: data da compra), que vale para o período e a ordem; na tela é o mesmo `?visao=caixa` do painel (`lib/date-basis.ts`).
+- **Rotas e dados da API:** `react-router` (`/`, `/transacoes`, `/importar`, `/parcelas`, `/regras`, `/contas`, `/metas`, `/investimentos`, `/gastos-fixos`, `/faturas`, navbar em `components/app-nav.tsx`; abaixo de `lg` as páginas menos usadas ficam no menu "Mais") e TanStack Query nas páginas Importar e Transações. Chamadas HTTP só por `lib/api-client.ts` (usa `lib/api.ts`, que lança `ApiError` com a mensagem pt-BR do backend); chaves de cache em `lib/query-keys.ts`. No dev o Vite repassa `/api` para `http://localhost:8000` (sem CORS). O backend não tem filtro por mês: `lib/month-range.ts` converte o mês em `date_from`/`date_to`, e `GET /transactions` aceita `basis=date|effective_date` (padrão: data da compra), que vale para o período e a ordem; na tela é o mesmo `?visao=caixa` do painel (`lib/date-basis.ts`).
 - **Testes de tela:** arquivos `.test.tsx` com `// @vitest-environment jsdom` na primeira linha, Testing Library e `fetch` mockado por `src/test/fetch-mock.ts`. Testes de lógica pura continuam em node.
 - **Dados do dashboard:** `hooks/use-dashboard.ts` (TanStack Query) → `lib/dashboard-api.ts`. Mês e visão ficam no endereço (`?mes=2026-11&visao=caixa`). `types/dashboard.ts` espelha `backend/app/schemas/dashboard.py`. Nos testes, use `test/dashboard-fixture.ts`.
 - **Depois de mudar lançamentos**, chame `invalidateTransactionData` (`lib/query-keys.ts`): lista, dashboard, histórico, contas e reaplicações dependem deles.

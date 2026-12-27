@@ -1,17 +1,26 @@
 """Grava os dados do modo demo pelo mesmo caminho de uma importação feita na tela."""
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.demo_data import CLOSING_DAY, DUE_DAY, demo_files, first_day_of_window
-from app.models import Account, Category, FixedExpense
+from app.models import (
+    Account,
+    Category,
+    CdiCoverage,
+    CdiRate,
+    FixedExpense,
+    Investment,
+)
 from app.seed import seed_defaults
 from app.services import fixed_expenses as fixed_service
 from app.services import goals as goals_service
+from app.services import investments as investments_service
+from app.services.cdi_rates import ANNUAL, DAILY
 from app.services.importing import confirm_import
 
 # Ids fixos: a deduplicação do cartão inclui o id da conta, e é por eles que o comando reconhece
@@ -104,6 +113,62 @@ def _load_fixed_expenses(session: Session, today: date) -> None:
             month = date(month.year + month.month // 12, month.month % 12 + 1, 1)
 
 
+_DEMO_BOX = "Reserva de emergência (demo)"
+# Taxas FICTÍCIAS e constantes: (série, valor).
+_DEMO_RATES = [(DAILY, "0.050000"), (ANNUAL, "13.42")]
+
+
+def _load_investments(session: Session, today: date) -> None:
+    """Uma caixinha com um aporte antigo (outra faixa de IR) e os RDB do extrato da demo.
+
+    A aplicação mais recente fica sem vínculo, para a tela mostrar a confirmação.
+    """
+    old_day = first_day_of_window(today) - timedelta(days=400)
+    start = old_day - timedelta(days=10)
+    # Refeito a cada carga: rodando outro dia, as taxas avançam junto.
+    for series, value in _DEMO_RATES:
+        known = set(session.scalars(select(CdiRate.date).where(CdiRate.series == series)))
+        day = start
+        while day < today:
+            if day.weekday() < 5 and day not in known:
+                session.add(CdiRate(series=series, date=day, value=Decimal(value)))
+            day += timedelta(days=1)
+        if session.get(CdiCoverage, series) is None:
+            session.add(CdiCoverage(series=series, covered_from=start))
+    session.commit()
+
+    if session.scalar(select(Investment).where(Investment.name == _DEMO_BOX)):
+        return
+    box = investments_service.create(session, name=_DEMO_BOX, cdi_percent=Decimal("100"))
+    investments_service.add_movement(
+        session,
+        box,
+        kind="contribution",
+        transaction_id=None,
+        day=old_day,
+        amount=Decimal("2000.00"),
+        closes_all=False,
+        today=today,
+    )
+    pending = investments_service.overview(session, today).pending
+    newest = max(
+        (p for p in pending if p.kind == "contribution"), key=lambda p: p.date, default=None
+    )
+    for item in pending:
+        if item is newest:
+            continue
+        investments_service.add_movement(
+            session,
+            box,
+            kind=item.kind,
+            transaction_id=item.transaction_id,
+            day=None,
+            amount=None,
+            closes_all=False,
+            today=today,
+        )
+
+
 def load_demo(session: Session, today: date) -> int:
     """Cria o que falta e devolve quantos lançamentos novos entraram. Idempotente."""
     seed_defaults(session)  # categorias e regras padrão, sem dados pessoais
@@ -125,4 +190,5 @@ def load_demo(session: Session, today: date) -> int:
         imported += result.imported
     _load_goals(session, today)
     _load_fixed_expenses(session, today)
+    _load_investments(session, today)
     return imported

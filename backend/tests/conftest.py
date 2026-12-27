@@ -20,8 +20,19 @@ from sqlalchemy.pool import StaticPool
 import app.models  # noqa: F401  (registra as tabelas em Base.metadata)
 from app.core.database import Base, enable_sqlite_foreign_keys, get_session, make_engine
 from app.main import app
+from app.services import cdi_rates
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Teste nenhum consulta o Banco Central de verdade."""
+
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("o teste tentou usar a rede")
+
+    monkeypatch.setattr(cdi_rates, "urlopen", refuse)
 
 
 @pytest.fixture(scope="session")

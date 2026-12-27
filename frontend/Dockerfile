@@ -7,7 +7,7 @@ COPY . .
 RUN npm run build
 
 # 2ª etapa: nginx que já roda sem root (por isso a porta 8080, e não a 80).
-FROM nginxinc/nginx-unprivileged:1.29-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /srv/frontend/dist /usr/share/nginx/html
 EXPOSE 8080

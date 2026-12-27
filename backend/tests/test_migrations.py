@@ -128,6 +128,32 @@ def test_downgrade_goes_all_the_way_back_with_data(empty_db: Engine, config: Con
     assert set(inspect(empty_db).get_table_names()) <= {"alembic_version"}
 
 
+def test_investments_migration_goes_down_and_up_with_data(empty_db: Engine, config: Config) -> None:
+    command.upgrade(config, "head")
+    investment_id = uuid.uuid4().hex
+    with empty_db.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO investments (id, name, cdi_percent, created_at) "
+                "VALUES (:id, 'Reserva', 100, '2026-12-01 10:00:00')"
+            ),
+            {"id": investment_id},
+        )
+        c.execute(
+            text(
+                "INSERT INTO investment_movements (id, investment_id, kind, date, amount, "
+                "closes_all, created_at) VALUES (:id, :box, 'contribution', '2026-12-01', 10, "
+                "false, '2026-12-01 10:00:00')"
+            ),
+            {"id": uuid.uuid4().hex, "box": investment_id},
+        )
+
+    command.downgrade(config, "0009")
+    assert "investments" not in inspect(empty_db).get_table_names()
+    command.upgrade(config, "head")
+    assert "cdi_rates" in inspect(empty_db).get_table_names()
+
+
 def assert_constraints_and_indexes_survived(engine: Engine) -> None:
     """Mudar o tipo de uma coluna no SQLite recria a tabela: nada pode se perder no caminho."""
     inspector = inspect(engine)

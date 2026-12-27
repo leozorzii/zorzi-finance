@@ -41,6 +41,8 @@ export default defineConfig({
         DATABASE_URL: `sqlite:///${dataDir}/e2e.db`,
         // Arquivo que não existe: os testes nunca leem o data/seed.json pessoal.
         SEED_FILE: `${dataDir}/seed.json`,
+        // Os testes nunca consultam o Banco Central.
+        CDI_FETCH_ENABLED: 'false',
       },
     },
     {

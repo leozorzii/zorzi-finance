@@ -9,6 +9,7 @@ from app.models.fixed_expense import (
 )
 from app.models.goal import Goal, GoalVersion
 from app.models.import_log import ImportLog
+from app.models.investment import CdiCoverage, CdiRate, Investment, InvestmentMovement
 from app.models.rule import Rule
 from app.models.rule_run import RuleRun, RuleRunChange
 from app.models.transaction import Transaction
@@ -16,12 +17,16 @@ from app.models.transaction import Transaction
 __all__ = [
     "Account",
     "Category",
+    "CdiCoverage",
+    "CdiRate",
     "FixedExpense",
     "FixedExpensePayment",
     "FixedExpenseVersion",
     "Goal",
     "GoalVersion",
     "ImportLog",
+    "Investment",
+    "InvestmentMovement",
     "Rule",
     "RuleRun",
     "RuleRunChange",

@@ -11,6 +11,9 @@ export const queryKeys = {
   goals: (month: string | null) => ['goals', month] as const,
   fixedExpensesAll: ['fixed-expenses'] as const,
   fixedExpenses: (month: string | null) => ['fixed-expenses', month] as const,
+  investmentsAll: ['investments'] as const,
+  investments: ['investments', 'list'] as const,
+  cdiRates: ['investments', 'rates'] as const,
   imports: ['imports'] as const,
   installments: ['installments'] as const,
   billPayments: ['bill-payments'] as const,
@@ -34,6 +37,7 @@ export function invalidateTransactionData(client: QueryClient): void {
     queryKeys.goalsAll,
     queryKeys.fixedExpensesAll,
     queryKeys.imports,
+    queryKeys.investmentsAll,
     queryKeys.installments,
     queryKeys.billPayments,
     queryKeys.accounts, // quantidade de lançamentos por conta
