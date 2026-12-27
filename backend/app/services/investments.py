@@ -160,12 +160,13 @@ def _pending(session: Session) -> list[PendingRead]:
 def _summary(
     investment: Investment, rates: yields.Rates, covered: date | None, today: date
 ) -> InvestmentRead:
-    movements = investment.movements
+    movements = investment.movements  # por data e ordem de registro (ver o relationship)
+    ordered = list(enumerate(movements))
     replay = yields.replay(
-        [yields.Lot(m.id, m.date, m.amount) for m in movements if m.kind == "contribution"],
+        [yields.Lot(m.id, m.date, m.amount, i) for i, m in ordered if m.kind == "contribution"],
         [
-            yields.Redemption(m.id, m.date, m.amount, m.closes_all)
-            for m in movements
+            yields.Redemption(m.id, m.date, m.amount, m.closes_all, i)
+            for i, m in ordered
             if m.kind == "redemption"
         ],
         rates,
