@@ -1,4 +1,4 @@
-import { API_BASE, request } from '@/lib/api'
+import { API_BASE, request, requestBlob } from '@/lib/api'
 import type { Bank } from '@/types/bank'
 import type { DashboardResponse, DateBasis } from '@/types/dashboard'
 
@@ -15,7 +15,21 @@ export function fetchDashboard(
 }
 
 /** Link do CSV do mesmo período, conta e visão da resposta que está na tela. */
-export function monthlyReportUrl({ bank, basis, period }: DashboardResponse): string {
+function monthlyReportPath({ bank, basis, period }: DashboardResponse): string {
   const month = `${period.year}-${String(period.month).padStart(2, '0')}`
-  return `${API_BASE}/reports/monthly.csv?${new URLSearchParams({ bank, basis, month })}`
+  return `/reports/monthly.csv?${new URLSearchParams({ bank, basis, month })}`
+}
+
+export const monthlyReportUrl = (data: DashboardResponse) => `${API_BASE}${monthlyReportPath(data)}`
+
+/** Baixa o CSV passando pelo tratamento de erros, com o nome de arquivo que a API usaria. */
+export async function downloadMonthlyReport(data: DashboardResponse): Promise<void> {
+  const blob = await requestBlob(monthlyReportPath(data))
+  const { bank, basis, period } = data
+  const view = basis === 'date' ? 'compra' : 'caixa'
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = `gastos-${period.year}-${String(period.month).padStart(2, '0')}-${bank}-${view}.csv`
+  link.click()
+  URL.revokeObjectURL(link.href)
 }

@@ -53,10 +53,12 @@ def user(session: Session) -> User:
 
 
 @pytest.fixture
-def api(client: TestClient, clock: Clock, user: User) -> TestClient:
+def api(
+    anonymous_client: TestClient, clock: Clock, user: User, monkeypatch: pytest.MonkeyPatch
+) -> TestClient:
     app.dependency_overrides[get_now] = clock
-    client.base_url = BASE_URL
-    return client
+    monkeypatch.setitem(app.state._state, "clock", clock)  # o relógio do middleware
+    return anonymous_client
 
 
 def login(api: TestClient, password: str = PASSWORD, username: str = "dona", **headers):
@@ -332,7 +334,9 @@ def test_invalid_real_ip_falls_back_to_the_peer(
 
 
 @pytest.fixture
-def concurrent_api(concurrent_engine: Engine) -> Iterator[sessionmaker[Session]]:
+def concurrent_api(
+    concurrent_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[sessionmaker[Session]]:
     make_session = sessionmaker(bind=concurrent_engine, expire_on_commit=False)
     with make_session() as session:
         session.add(User(name="dona", password_hash=passwords.hash_password(PASSWORD)))
@@ -343,6 +347,7 @@ def concurrent_api(concurrent_engine: Engine) -> Iterator[sessionmaker[Session]]
             yield session
 
     app.dependency_overrides[get_session] = override
+    monkeypatch.setitem(app.state._state, "session_factory", make_session)
     yield make_session
     app.dependency_overrides.clear()
 
@@ -456,7 +461,6 @@ def test_auth_responses_are_never_cached(api: TestClient) -> None:
 
     assert [r.status_code for r in responses] == [401, 422, 200, 429]
     assert [r.headers["cache-control"] for r in responses] == ["no-store"] * 4
-    assert "cache-control" not in api.get("/health").headers
 
 
 @pytest.mark.parametrize(

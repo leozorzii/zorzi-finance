@@ -98,8 +98,17 @@ jobs:
         run: |
           echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > .env
           docker compose up --build --detach --wait --wait-timeout 180
-      - run: curl --fail --silent --show-error http://127.0.0.1:8000/ready
-      - run: curl --fail --silent --show-error http://127.0.0.1:5173/api/categories
+      - run: curl --fail --silent --show-error http://127.0.0.1:5173/api/ready
+      - name: Sem sessão a API responde 401; com o login, responde
+        run: |
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:5173/api/categories)
+          test "$status" = 401
+          password=$(openssl rand -hex 16) # usuário descartável, só existe durante este job
+          printf '%s' "$password" | docker compose exec -T api python -m app.auth create-user --username ci --password-stdin
+          curl --fail --silent --show-error --cookie-jar cookies.txt --header 'Content-Type: application/json' \
+            --header 'Origin: http://127.0.0.1:5173' --data "{\"username\":\"ci\",\"password\":\"$password\"}" \
+            http://127.0.0.1:5173/api/auth/login
+          curl --fail --silent --show-error --cookie cookies.txt http://127.0.0.1:5173/api/categories
       - if: failure()
         run: docker compose logs
 

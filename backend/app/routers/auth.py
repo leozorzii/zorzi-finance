@@ -13,12 +13,12 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_session
+from app.core.gate import NO_SESSION
 from app.models import User
 from app.schemas.auth import LoginInput, PasswordChangeInput, UserRead
 from app.services import login_attempts, login_sessions, passwords
 
 BAD_CREDENTIALS = "Usuário ou senha incorretos."
-NO_SESSION = "Sessão ausente ou expirada. Entre de novo."
 
 
 class _NoEchoRoute(APIRoute):

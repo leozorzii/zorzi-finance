@@ -7,6 +7,7 @@ no momento do import, então primeiro é preciso apontar as variáveis de ambien
 """
 
 import argparse
+import json
 import os
 import sqlite3
 import subprocess
@@ -61,6 +62,15 @@ def _point_app_to(path: Path) -> None:
     os.environ["SEED_FILE"] = str(path.with_name("demo-sem-seed-pessoal.json"))
     # As taxas da demo são inventadas e já vêm no banco: nada de consultar o Banco Central.
     os.environ["CDI_FETCH_ENABLED"] = "false"
+    # Cookie com outro nome: portas não isolam cookies, e a demo não pode derrubar o seu login.
+    os.environ["SESSION_COOKIE_NAME"] = "zorzi_demo_session"
+    os.environ["SESSION_COOKIE_SECURE"] = "false"  # HTTP local
+    os.environ["TRUST_PROXY"] = "false"
+    # A 5174 é a porta que o Vite usa quando a 5173 está ocupada pelo app de verdade.
+    os.environ.setdefault(
+        "APP_ORIGINS",
+        json.dumps([f"http://{h}:{p}" for h in ("localhost", "127.0.0.1") for p in (5173, 5174)]),
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -91,12 +101,13 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     from app.core.database import SessionLocal, engine
-    from app.demo_load import load_demo
+    from app.demo_load import DEMO_LOGIN_TEXT, DEMO_USER, load_demo
     from app.services.clock import today_in_sao_paulo
 
     with SessionLocal() as session:
         imported = load_demo(session, today_in_sao_paulo())
     print(f"Demo pronta em {path}: {imported} lançamentos novos.", flush=True)
+    print(f"Entre no app com o usuário {DEMO_USER} e a senha: {DEMO_LOGIN_TEXT}", flush=True)
 
     if args.serve:
         import uvicorn
@@ -105,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"API com os dados fictícios em {url}")
         print("Em outro terminal, na pasta frontend (PowerShell):")
         print(f'  $env:API_PROXY_TARGET = "{url}"; npm run dev', flush=True)
-        uvicorn.run("app.main:app", host="127.0.0.1", port=args.port)
+        uvicorn.run("app.main:app", host="127.0.0.1", port=args.port, proxy_headers=False)
     engine.dispose()
     return 0
 

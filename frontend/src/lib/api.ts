@@ -27,7 +27,29 @@ export function messageFromDetail(body: unknown, status: number): string {
     : 'Não foi possível concluir o pedido.'
 }
 
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/*
+ * Sessão: um 401 de qualquer chamada avisa o app, que apaga os dados em cache e mostra o login.
+ * Cada login ou troca de senha abre uma "época"; a resposta de um pedido feito antes não vale.
+ */
+let epoch = 0
+let sessionLost: (() => void) | null = null
+
+export const sessionEpoch = () => epoch
+
+export function startSessionEpoch(): void {
+  epoch += 1
+}
+
+export function onSessionLost(handler: () => void): () => void {
+  sessionLost = handler
+  return () => {
+    if (sessionLost === handler) sessionLost = null
+  }
+}
+
+/** Faz o pedido e transforma qualquer falha em `ApiError`. */
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  const startedIn = epoch
   let response: Response
   try {
     response = await fetch(`${API_BASE}${path}`, init)
@@ -41,8 +63,20 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // corpo vazio ou não-JSON: cai na mensagem padrão
     }
+    // No login, 401 é "usuário ou senha errados", e não uma sessão encerrada.
+    if (response.status === 401 && path !== '/auth/login' && startedIn === epoch) sessionLost?.()
     throw new ApiError(messageFromDetail(body, response.status), response.status)
   }
+  return response
+}
+
+/** Baixa um arquivo da API (um link comum mostraria o JSON do erro se a sessão expirasse). */
+export async function requestBlob(path: string): Promise<Blob> {
+  return (await send(path)).blob()
+}
+
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await send(path, init)
   // 204 (excluir): deu certo e não há corpo para ler.
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
