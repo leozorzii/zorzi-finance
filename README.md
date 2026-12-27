@@ -4,7 +4,7 @@
 
 **Finanças pessoais que rodam no seu computador: importe os extratos do banco, categorize e veja para onde o dinheiro vai.**
 
-![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0-D71F00?logo=sqlalchemy&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
@@ -235,7 +235,7 @@ campos próprios, e a linha original fica guardada em `raw_data`).
 
 | Camada | Tecnologias |
 |---|---|
-| **Backend** | Python 3.12+, FastAPI, SQLAlchemy 2 (síncrono), Alembic, Pydantic v2 e pydantic-settings |
+| **Backend** | Python 3.14, FastAPI, SQLAlchemy 2 (síncrono), Alembic, Pydantic v2 e pydantic-settings |
 | **Banco** | SQLite em desenvolvimento, Postgres 16 no Docker (os mesmos testes rodam nos dois) |
 | **Frontend** | Vite, React 19, TypeScript (strict), Tailwind 4, TanStack Query, React Router, componentes no estilo shadcn/ui |
 | **Testes e qualidade** | pytest (SQLite em memória e Postgres), Vitest + Testing Library, Playwright, ruff, oxlint, `tsc` |
@@ -287,7 +287,7 @@ primeiro terminal mostrou (`demo`). A API da demo usa a porta
 
 ## Como rodar
 
-Pré-requisitos: [uv](https://docs.astral.sh/uv/), Node.js 22.12 ou mais novo (o recomendado está em `.nvmrc`) e Git. O projeto foi desenvolvido no Windows com PowerShell.
+Pré-requisitos: [uv](https://docs.astral.sh/uv/), Node.js 22.12 ou mais novo (o recomendado está em `.nvmrc`) e Git. O projeto foi desenvolvido no Windows com PowerShell. No Windows, instale antes o Python 3.14 do [python.org](https://www.python.org/downloads/): sem ele o `uv` baixa um, e o login fica bem mais lento.
 
 ```bash
 # Backend (API em http://localhost:8000)
