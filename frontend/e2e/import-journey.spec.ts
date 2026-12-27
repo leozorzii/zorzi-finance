@@ -41,6 +41,19 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
     await expect(reportLine(november, 'Reembolsos abatidos')).toContainText(/R\$\s20,93/)
   })
 
+  await test.step('criar uma meta e ver o realizado do mês', async () => {
+    await page.goto('/metas?mes=2026-11')
+    await page.getByRole('button', { name: 'Nova meta' }).click()
+    const form = page.getByRole('form', { name: 'Nova meta' })
+    await form.getByLabel('Tipo', { exact: true }).selectOption({ label: 'Limite total do mês' })
+    await form.getByLabel('Valor (R$)').fill('6.000,00')
+    await form.getByLabel(/Vale a partir de/).fill('2026-11')
+    await form.getByRole('button', { name: 'Salvar meta' }).click()
+    const card = page.getByRole('article', { name: 'Total do mês' })
+    // O mesmo total líquido do painel. O estado não é conferido: depende de o mês já ter acabado.
+    await expect(card).toContainText(/R\$\s5\.615,37\s*de R\$\s6\.000,00/)
+  })
+
   await test.step('desfazer as importações', async () => {
     await page.getByRole('link', { name: 'Importar' }).click()
     await undoImport(page, CARD_FILE, 11)
@@ -49,6 +62,21 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
     await page.goto('/?mes=2026-11')
     await expect(page.getByRole('heading', { name: 'Ainda não há gastos até este mês' })).toBeVisible()
   })
+})
+
+test('no celular, o menu "Mais" leva às outras páginas', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 })
+  await page.goto('/metas')
+  const more = page.getByRole('button', { name: 'Mais' })
+  await expect(page.getByRole('link', { name: 'Regras' })).toBeHidden()
+
+  await more.click()
+  await page.getByRole('link', { name: 'Regras' }).click()
+
+  await expect(page).toHaveURL(/\/regras$/)
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
+  // Sem rolagem lateral na tela estreita.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
 })
 
 async function createAccount(

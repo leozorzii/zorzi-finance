@@ -2,6 +2,7 @@
 
 from app.models.account import Account
 from app.models.category import Category
+from app.models.goal import Goal, GoalVersion
 from app.models.import_log import ImportLog
 from app.models.rule import Rule
 from app.models.rule_run import RuleRun, RuleRunChange
@@ -10,6 +11,8 @@ from app.models.transaction import Transaction
 __all__ = [
     "Account",
     "Category",
+    "Goal",
+    "GoalVersion",
     "ImportLog",
     "Rule",
     "RuleRun",

@@ -177,7 +177,7 @@ def test_bank_text_columns_are_widened_and_narrowed_back(empty_db: Engine, confi
 def test_downgrade_refuses_to_cut_long_bank_texts(empty_db: Engine, config: Config) -> None:
     command.upgrade(config, "0003")
     insert_old_data(empty_db)
-    command.upgrade(config, "head")
+    command.upgrade(config, "0007")
     long_text = "x" * 501
     with empty_db.begin() as c:
         c.execute(text("UPDATE transactions SET description = :text"), {"text": long_text})
@@ -213,3 +213,28 @@ def test_undo_history_survives_the_table_being_recreated(empty_db: Engine, confi
         move(config, revision)
         with empty_db.connect() as c:
             assert c.scalar(text("SELECT count(*) FROM rule_run_changes")) == 1, revision
+
+
+def test_goals_migration_goes_down_and_up_with_data(empty_db: Engine, config: Config) -> None:
+    command.upgrade(config, "head")
+    goal_id = uuid.uuid4().hex
+    with empty_db.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO goals (id, scope, kind, period, created_at) "
+                "VALUES (:id, 'total:month:', 'total', 'month', '2026-12-01 10:00:00')"
+            ),
+            {"id": goal_id},
+        )
+        c.execute(
+            text(
+                "INSERT INTO goal_versions (goal_id, starts_on, amount) "
+                "VALUES (:id, '2026-12-01', 10)"
+            ),
+            {"id": goal_id},
+        )
+
+    command.downgrade(config, "0007")
+    assert "goals" not in inspect(empty_db).get_table_names()
+    command.upgrade(config, "head")
+    assert "goal_versions" in inspect(empty_db).get_table_names()
