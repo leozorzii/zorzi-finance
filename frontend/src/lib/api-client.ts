@@ -6,6 +6,9 @@ import type {
   AccountUpdate,
   AccountUpdated,
   Category,
+  FixedExpenseInput,
+  FixedExpenses,
+  PaymentInput,
   GoalInput,
   Goals,
   ImportConfirm,
@@ -130,3 +133,25 @@ export const createGoal = (data: GoalInput) => sendJson<{ id: string }>('POST', 
 export const updateGoal = (id: string, data: GoalInput) => sendJson<{ id: string }>('PUT', `/goals/${id}`, data)
 
 export const endGoal = (id: string) => request<void>(`/goals/${id}`, { method: 'DELETE' })
+
+/* ---------- Gastos fixos ---------- */
+
+export const fetchFixedExpenses = (month: string | null) =>
+  request<FixedExpenses>(month ? `/fixed-expenses?month=${month}` : '/fixed-expenses')
+
+export const createFixedExpense = (data: FixedExpenseInput) =>
+  sendJson<{ id: string }>('POST', '/fixed-expenses', data)
+
+export const updateFixedExpense = (id: string, data: FixedExpenseInput) =>
+  sendJson<{ id: string }>('PUT', `/fixed-expenses/${id}`, data)
+
+export const endFixedExpense = (id: string) => request<void>(`/fixed-expenses/${id}`, { method: 'DELETE' })
+
+export const payFixedExpense = (id: string, month: string, data: PaymentInput) =>
+  sendJson<void>('PUT', `/fixed-expenses/${id}/months/${month}/payment`, data)
+
+export const linkFixedPayment = (id: string, month: string, transactionId: string) =>
+  sendJson<void>('PUT', `/fixed-expenses/${id}/months/${month}/link`, { transaction_id: transactionId })
+
+export const unpayFixedExpense = (id: string, month: string) =>
+  request<void>(`/fixed-expenses/${id}/months/${month}/payment`, { method: 'DELETE' })

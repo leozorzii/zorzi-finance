@@ -208,6 +208,14 @@ Hoje **não há detecção** de transferências entre contas (`transfer_pair_id`
 - Semana de segunda a domingo. Ao escolher um mês passado, a meta semanal mostra a última semana cuja segunda cai nele; no mês atual, a semana de hoje. Histórico: os 6 períodos anteriores.
 - Total do mês e aporte são só mensais.
 
+## Gastos fixos
+
+- Despesas que se repetem **fora da fatura** (`services/fixed_expenses.py`, tela `/gastos-fixos`). A recorrência tem nome e categoria de gasto (valem para todos os meses); valor previsto e dia de vencimento ficam em `fixed_expense_versions` (`starts_on` = dia 1), com a mesma vigência das metas: mudar vale do mês atual em diante (ou de `starts_on`), encerrar grava uma versão sem valor, a partir do primeiro mês ainda não pago. Renomear sem mudar valor nem vencimento não mexe nas versões.
+- **Ocorrências não são gravadas**: saem da versão vigente no mês. Estados `expected`/`overdue` (só depois do vencimento)/`paid`. Dia 29–31 em mês curto vence no último dia.
+- Só o pagamento é gravado (`fixed_expense_payments`, com cópia do valor). Marcar como pago **nunca cria lançamento**; o gasto realizado continua vindo só dos importados, então nada conta em dobro.
+- **Lançamento vinculado**: sugerido e confirmado pelo usuário. Candidatos: saída de **conta corrente** (cartão é fatura), categoria de gasto, sem categoria ou "A confirmar", até 10 dias do vencimento e 20% do valor previsto; nome e categoria só ordenam. Um lançamento paga no máximo uma ocorrência (único no banco).
+- **Desfazer a importação** apaga o lançamento e, por `ON DELETE CASCADE`, o pagamento vinculado: o mês volta a ficar em aberto. Pagamentos marcados sem lançamento ficam.
+
 ## Investimentos (CDI)
 
 - Taxa CDI oficial pela API SGS do Banco Central: série **12** (CDI diário, % a.d.) e **4389** (CDI anualizado, base 252). Faça cache local e só busque datas que faltam.

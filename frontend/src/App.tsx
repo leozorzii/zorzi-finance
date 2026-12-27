@@ -5,6 +5,7 @@ import { AppShell } from '@/components/app-shell'
 import { AccountsPage } from '@/pages/accounts-page'
 import { BillPaymentsPage } from '@/pages/bill-payments-page'
 import { DashboardPage } from '@/pages/dashboard-page'
+import { FixedExpensesPage } from '@/pages/fixed-expenses-page'
 import { GoalsPage } from '@/pages/goals-page'
 import { ImportPage } from '@/pages/import-page'
 import { InstallmentsPage } from '@/pages/installments-page'
@@ -30,6 +31,7 @@ export default function App() {
                 <Route path="/transacoes" element={<TransactionsPage />} />
                 <Route path="/faturas" element={<BillPaymentsPage />} />
                 <Route path="/metas" element={<GoalsPage />} />
+                <Route path="/gastos-fixos" element={<FixedExpensesPage />} />
                 <Route path="/parcelas" element={<InstallmentsPage />} />
                 <Route path="/regras" element={<RulesPage />} />
                 <Route path="/contas" element={<AccountsPage />} />

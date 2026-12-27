@@ -1,0 +1,31 @@
+name: Release
+
+# Publica a versão quando uma tag vX.Y.Z chega. Passo a passo em docs/RELEASE.md.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  release:
+    name: Publicar
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # criar a release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: A tag precisa estar na main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - run: python3 scripts/release_notes.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -253,6 +253,14 @@ O arquivo `data/seed.json` fica **fora do git** e guarda o que é só seu, como 
 
 ### Testes e qualidade
 
+Tudo de uma vez, em paralelo (PowerShell, na raiz; `-E2E` inclui os testes de ponta a ponta):
+
+```powershell
+.\scripts\check.ps1
+```
+
+Ou por partes:
+
 ```bash
 # backend
 cd backend
@@ -324,9 +332,13 @@ publicar na internet serão necessários autenticação, HTTPS, CORS restrito e 
 
 ## Documentação
 
+- [CHANGELOG.md](CHANGELOG.md): o que mudou em cada versão ([como publicar](docs/RELEASE.md))
 - [docs/ROADMAP.md](docs/ROADMAP.md): fases, tarefas e o que já foi feito
 - [docs/OPEN_FINANCE.md](docs/OPEN_FINANCE.md): planejamento da integração com a Pluggy
 - [docs/REFERENCIAS.md](docs/REFERENCIAS.md): ideias aproveitadas de projetos de referência
+- [CONTRIBUTING.md](CONTRIBUTING.md): fluxo de trabalho, branches, commits e regras da `main`
+- [docs/specs/](docs/specs/README.md): specs das mudanças maiores
+- [SECURITY.md](SECURITY.md): como avisar de uma falha
 - [CLAUDE.md](CLAUDE.md): regras e contexto para trabalhar no repositório com o Claude Code
 
 ## Licença

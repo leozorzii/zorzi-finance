@@ -147,13 +147,38 @@ jobs:
           rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
           -color
 
-  # O único check exigido pela regra da main. Os nomes dos outros jobs mudam com a matriz (banco,
+  repo:
+    name: Repositório (dados privados e scripts)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # a conferência olha cada commit do PR, não só o resultado
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --frozen --project backend
+      - name: Nenhum dado real versionado
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -n "$BASE" ]; then
+            uv run --project backend python scripts/check_private_files.py --range "$BASE..$HEAD"
+          else
+            uv run --project backend python scripts/check_private_files.py
+          fi
+      - run: uv run --project backend ruff check --config backend/pyproject.toml scripts
+      - run: uv run --project backend ruff format --check --config backend/pyproject.toml scripts
+      - run: uv run --project backend pytest scripts
+
+  # O check que resume o CI, exigido pela regra da main. Os nomes dos outros jobs mudam com a matriz (banco,
   # versão do Node); este fica estável. Job novo só passa a ser obrigatório se entrar em `needs`.
   ci-success:
     name: CI Success
     # Sem o always(), uma falha acima deixaria este job "skipped", e o GitHub aceita skipped como verde.
     if: always()
-    needs: [backend, frontend, docker, e2e, workflows]
+    needs: [backend, frontend, docker, e2e, workflows, repo]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

@@ -278,3 +278,49 @@ export interface GoalInput {
   amount: Money
   starts_on?: string
 }
+
+export type FixedStatus = 'expected' | 'overdue' | 'paid'
+
+export interface LinkedTransaction {
+  id: string
+  description: string
+  bank_type: string | null
+  date: string
+  amount: Money
+  account_name: string
+}
+
+export interface FixedOccurrence {
+  expense_id: string
+  name: string
+  category: { id: string; name: string; color: string | null }
+  due_day: number
+  due_date: string
+  expected: Money
+  status: FixedStatus
+  ended: boolean
+  payment: { paid_on: string; amount: Money; transaction: LinkedTransaction | null } | null
+  suggestions: LinkedTransaction[]
+}
+
+export interface FixedExpenses {
+  month: string
+  closed: boolean
+  expected_total: Money
+  paid_total: Money
+  open_total: Money
+  items: FixedOccurrence[]
+}
+
+export interface FixedExpenseInput {
+  name: string
+  category_id: string
+  amount: Money
+  due_day: number
+  starts_on?: string
+}
+
+export interface PaymentInput {
+  amount?: Money
+  paid_on?: string
+}
