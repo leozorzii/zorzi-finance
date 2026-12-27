@@ -323,6 +323,20 @@ Dá para trocar a senha e sair pelo botão da conta, no topo. A sessão dura 12 
 - Abriu o front em outra porta ou endereço? Inclua-o em `APP_ORIGINS` (lista JSON, em `backend/.env`), senão o
   login é recusado.
 
+### No celular e em outros aparelhos (Tailscale)
+
+O [Tailscale](https://tailscale.com/) cria uma rede privada entre os seus aparelhos, com HTTPS e sem abrir o app para
+a internet. O app continua rodando no seu computador, que precisa estar ligado.
+
+1. Instale o Tailscale no computador (`winget install Tailscale.Tailscale`) e no celular, com a mesma conta.
+2. Com a API rodando, em `frontend/`: `npm run build` e `npm run preview -- --port 5173 --strictPort`.
+3. Em outro terminal: `tailscale serve --bg http://localhost:5173`. Na primeira vez ele pede para ligar o HTTPS da sua
+   rede e mostra o endereço, do tipo `https://nome-do-pc.sua-rede.ts.net`.
+4. Em `backend/.env`, aceite esse endereço e reinicie a API:
+   `APP_ORIGINS=["http://localhost:5173","http://127.0.0.1:5173","https://nome-do-pc.sua-rede.ts.net"]`
+
+Para desligar: `tailscale serve reset`. Não use `tailscale funnel`, que publica o app para qualquer pessoa.
+
 ### Backup, restauração e atualização
 
 Dentro de `backend/`:

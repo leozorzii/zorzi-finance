@@ -14,6 +14,7 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Adicionado
 
+- Dá para usar o app no celular e em outros aparelhos seus pelo Tailscale, com HTTPS e sem publicar na internet
 - Backup e restauração do banco: `uv run python -m app.backup create` e `restore` (no Docker, com `--docker`). Faça o
   backup antes de atualizar (#15)
 - Tela de login, sair e trocar a senha; a sessão expira sozinha e os dados somem da tela (#15)
