@@ -23,6 +23,8 @@ PRIVATE_SUFFIXES = {
     ".db", ".sqlite", ".sqlite3", ".dump",
     ".pem", ".key", ".p12", ".pfx",
 }  # fmt: skip
+# Arquivos que o SQLite deixa ao lado do banco (finance.db-wal): também têm dados.
+SQLITE_LEFTOVERS = ("-journal", "-wal", "-shm")
 _CPF = re.compile(r"(?<![\d.])(\d{3})\.(\d{3})\.(\d{3})-(\d{2})(?!\d)")
 
 
@@ -37,6 +39,8 @@ def path_problem(path: str) -> str | None:
     if (name == ".env" or name.startswith(".env.")) and name != ".env.example":
         return "arquivos .env guardam senhas; versione só o .env.example"
     suffix = file.suffix.lower()
+    if suffix.endswith(SQLITE_LEFTOVERS):
+        return "arquivos auxiliares do SQLite têm dados do banco"
     if suffix in PRIVATE_SUFFIXES and not (suffix == ".csv" and file.parent == FIXTURES):
         return f"arquivos {suffix} podem ter dados reais; CSV só em {FIXTURES}/, anonimizado"
     return None
