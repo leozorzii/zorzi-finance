@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { logIn } from './login.ts'
 
 // Fixture anonimizada: 11 lançamentos de janeiro de 2025.
 const FILE = 'nubank_card_sample.csv'
@@ -7,6 +8,8 @@ const FIXTURE = path.resolve(import.meta.dirname, '../../backend/tests/fixtures'
 const ACCOUNT = 'Cartão Regras'
 
 // O banco é o mesmo para todos os arquivos de teste, então este desfaz tudo o que cria.
+test.beforeEach(({ page }) => logIn(page))
+
 test('reimportar não duplica, e reaplicar regras respeita a escolha manual e pode ser desfeito', async ({ page }) => {
   await test.step('criar o cartão e importar a fatura', async () => {
     await page.goto('/contas')

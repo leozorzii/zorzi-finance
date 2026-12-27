@@ -15,13 +15,14 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings
 from app.demo import REPO_ROOT, DemoRefusedError, _point_app_to, check_target
 from app.demo_data import demo_files, first_day_of_window
-from app.demo_load import load_demo
+from app.demo_load import DEMO_LOGIN_TEXT, DEMO_USER, load_demo
 from app.importers.detect import parse_file
-from app.models import Category, ImportLog, Transaction
+from app.models import Category, ImportLog, Transaction, User
 from app.seed import KNOWN_PEOPLE_RULE
-from app.services import investments
+from app.services import investments, passwords
 from app.services.fixed_expenses import list_month
 from app.services.goals import list_goals
 
@@ -31,6 +32,12 @@ TODAY = date(2026, 12, 27)
 
 def parsed(today: date):
     return [(f.account, row) for f in demo_files(today) for row in parse_file(f.content)[1]]
+
+
+@pytest.fixture
+def isolated_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`_point_app_to` grava no ambiente: cada teste que o chama trabalha numa cópia."""
+    monkeypatch.setattr(os, "environ", dict(os.environ))
 
 
 def snapshot(session: Session) -> list[tuple]:
@@ -210,6 +217,27 @@ def test_refuses_existing_files_that_are_not_the_demo(tmp_path: Path, content: b
     assert target.read_bytes() == content
 
 
+@pytest.mark.parametrize("name", ["real%20x.db", "real%2Ex.db", "real?x.db", "real%x.db"])
+def test_refuses_a_path_the_engine_would_open_as_another_file(tmp_path: Path, name: str):
+    """O SQLAlchemy decodifica `%XX` e corta no `?`: o conferido não seria o aberto."""
+    with pytest.raises(DemoRefusedError, match="caracter"):
+        check_target(tmp_path / name)
+
+
+def test_an_encoded_path_never_changes_the_database_it_decodes_to(tmp_path: Path):
+    real = tmp_path / "real x.db"
+    make_other_database(real)
+    before = real.read_bytes()
+
+    result = run_demo(
+        "--db", str(tmp_path / "real%20x.db"), env=os.environ | {"PYTHONIOENCODING": "utf-8"}
+    )
+
+    assert result.returncode == 1
+    assert "Recusado" in result.stderr
+    assert real.read_bytes() == before
+
+
 def test_refuses_a_database_with_other_accounts_without_touching_it(tmp_path: Path):
     target = tmp_path / "real.db"
     make_other_database(target)
@@ -268,11 +296,9 @@ def test_command_ignores_the_personal_seed_file(tmp_path: Path):
     assert KNOWN_PEOPLE_RULE not in names
 
 
-def test_the_api_started_by_the_demo_cannot_see_personal_settings(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
-    monkeypatch.setenv("DATABASE_URL", "sqlite:///outro.db")  # o monkeypatch restaura no fim
-    monkeypatch.setenv("SEED_FILE", "seed.json")
+def test_the_api_started_by_the_demo_cannot_see_personal_settings(tmp_path: Path, isolated_env):
+    os.environ["DATABASE_URL"] = "sqlite:///outro.db"
+    os.environ["SEED_FILE"] = "seed.json"
 
     _point_app_to(tmp_path / "demo.db")
     assert os.environ["CDI_FETCH_ENABLED"] == "false"
@@ -367,3 +393,69 @@ def test_the_command_and_its_api_never_reach_the_default_database_or_seed(tmp_pa
     lines = log.read_text(encoding="utf-8").splitlines()
     assert lines.count("espiao ligado") >= 2  # o comando e o Alembic
     assert [line for line in lines if line.startswith("TOCOU")] == []
+
+
+# --- Login da demo ----------------------------------------------------------------------------
+
+
+def test_the_demo_user_is_created_once_and_its_phrase_keeps_working(session: Session):
+    load_demo(session, TODAY)
+    first = session.scalars(select(User)).one()
+    original_hash = first.password_hash
+
+    load_demo(session, TODAY)
+
+    user = session.scalars(select(User)).one()
+    assert user.name == DEMO_USER
+    assert user.password_hash == original_hash
+    assert passwords.verify_password(DEMO_LOGIN_TEXT, user.password_hash)
+
+
+def test_reloading_the_demo_restores_a_changed_phrase(session: Session):
+    load_demo(session, TODAY)
+    user = session.scalars(select(User)).one()
+    user.password_hash = passwords.hash_password("outra frase secreta comprida")
+    session.commit()
+
+    load_demo(session, TODAY)
+
+    assert passwords.verify_password(
+        DEMO_LOGIN_TEXT, session.scalars(select(User)).one().password_hash
+    )
+
+
+def test_the_demo_points_the_login_to_its_own_settings(tmp_path: Path, isolated_env):
+    os.environ["SESSION_COOKIE_SECURE"] = "true"
+    os.environ["TRUST_PROXY"] = "true"
+    os.environ.pop("APP_ORIGINS", None)
+
+    _point_app_to(tmp_path / "demo.db")
+
+    assert os.environ["SESSION_COOKIE_NAME"] == "zorzi_demo_session"
+    assert os.environ["SESSION_COOKIE_SECURE"] == "false"
+    assert os.environ["TRUST_PROXY"] == "false"
+    config = Settings()
+    assert "http://localhost:5173" in config.app_origins
+    assert "http://127.0.0.1:5174" in config.app_origins
+
+
+def test_the_command_shows_how_to_log_in(tmp_path: Path):
+    env = os.environ | {"PYTHONIOENCODING": "utf-8"}
+
+    result = run_demo("--db", str(tmp_path / "demo.db"), env=env)
+
+    assert result.returncode == 0, result.stderr
+    assert DEMO_USER in result.stdout
+    assert DEMO_LOGIN_TEXT in result.stdout
+
+
+def test_the_demo_never_takes_over_another_user(session: Session):
+    load_demo(session, TODAY)
+    user = session.scalars(select(User)).one()
+    user.name, user.password_hash = "dona", "hash-de-outra-pessoa"
+    session.commit()
+
+    load_demo(session, TODAY)
+
+    user = session.scalars(select(User)).one()
+    assert (user.name, user.password_hash) == ("dona", "hash-de-outra-pessoa")

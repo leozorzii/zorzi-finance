@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { logIn } from './login.ts'
 
 // As mesmas fixtures anonimizadas dos testes do backend. Os valores esperados abaixo saem delas.
 const FIXTURES = path.resolve(import.meta.dirname, '../../backend/tests/fixtures')
@@ -8,6 +9,8 @@ const STATEMENT_FILE = 'nubank_statement_sample.csv' // 78 linhas, novembro de 2
 
 // Um débito do extrato de novembro (FARMACIA BEM ESTAR 12, dia 9).
 const FIXED = { name: 'Farmácia', amount: '23,17', day: '9' }
+
+test.beforeEach(({ page }) => logIn(page))
 
 test('criar contas, importar, corrigir categoria, ver o painel e desfazer', async ({ page }) => {
   await test.step('criar uma conta de cartão e uma conta corrente', async () => {

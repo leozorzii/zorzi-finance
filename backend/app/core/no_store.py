@@ -1,16 +1,15 @@
-"""`Cache-Control: no-store` nas respostas de `/auth`, inclusive nas de erro."""
+"""`Cache-Control: no-store` em todas as respostas da API, inclusive nas de erro."""
 
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 
 class NoStoreMiddleware:
-    def __init__(self, app: ASGIApp, prefix: str) -> None:
+    def __init__(self, app: ASGIApp) -> None:
         self.app = app
-        self.prefix = prefix
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or not scope["path"].startswith(self.prefix):
+        if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
 

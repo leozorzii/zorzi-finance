@@ -53,10 +53,12 @@ def user(session: Session) -> User:
 
 
 @pytest.fixture
-def api(client: TestClient, clock: Clock, user: User) -> TestClient:
+def api(
+    anonymous_client: TestClient, clock: Clock, user: User, monkeypatch: pytest.MonkeyPatch
+) -> TestClient:
     app.dependency_overrides[get_now] = clock
-    client.base_url = BASE_URL
-    return client
+    monkeypatch.setitem(app.state._state, "clock", clock)  # o relógio do middleware
+    return anonymous_client
 
 
 def login(api: TestClient, password: str = PASSWORD, username: str = "dona", **headers):
@@ -178,9 +180,9 @@ def test_session_expires_after_12_hours_without_use(api: TestClient, clock: Cloc
     login(api)
 
     clock.advance(hours=11, minutes=59)
-    assert api.get("/auth/me").status_code == 200
+    assert api.get("/accounts").status_code == 200
     clock.advance(hours=12)
-    assert api.get("/auth/me").status_code == 401
+    assert api.get("/accounts").status_code == 401
 
 
 def test_session_expires_7_days_after_login_even_in_use(api: TestClient, clock: Clock) -> None:
@@ -188,9 +190,9 @@ def test_session_expires_7_days_after_login_even_in_use(api: TestClient, clock: 
 
     for _ in range(16):  # 16 × 10 h = 6 dias e 16 h
         clock.advance(hours=10)
-        assert api.get("/auth/me").status_code == 200
+        assert api.get("/accounts").status_code == 200
     clock.advance(hours=8)
-    assert api.get("/auth/me").status_code == 401
+    assert api.get("/accounts").status_code == 401
 
 
 def test_last_use_is_written_at_most_every_5_minutes(
@@ -203,11 +205,11 @@ def test_last_use_is_written_at_most_every_5_minutes(
 
     login(api)
     clock.advance(minutes=4, seconds=59)
-    api.get("/auth/me")
+    api.get("/accounts")
     assert last_used() == START
 
     clock.advance(seconds=1)
-    api.get("/auth/me")
+    api.get("/accounts")
     assert last_used() == START + timedelta(minutes=5)
 
 
@@ -332,7 +334,9 @@ def test_invalid_real_ip_falls_back_to_the_peer(
 
 
 @pytest.fixture
-def concurrent_api(concurrent_engine: Engine) -> Iterator[sessionmaker[Session]]:
+def concurrent_api(
+    concurrent_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[sessionmaker[Session]]:
     make_session = sessionmaker(bind=concurrent_engine, expire_on_commit=False)
     with make_session() as session:
         session.add(User(name="dona", password_hash=passwords.hash_password(PASSWORD)))
@@ -343,6 +347,7 @@ def concurrent_api(concurrent_engine: Engine) -> Iterator[sessionmaker[Session]]
             yield session
 
     app.dependency_overrides[get_session] = override
+    monkeypatch.setitem(app.state._state, "session_factory", make_session)
     yield make_session
     app.dependency_overrides.clear()
 
@@ -446,6 +451,66 @@ def test_a_slower_request_does_not_move_last_use_backwards(
     assert real(stored) == newer
 
 
+def test_checking_the_session_does_not_keep_it_alive(
+    api: TestClient, clock: Clock, session: Session
+) -> None:
+    """A tela consulta `/auth/me` de tempos em tempos: se isso renovasse, nunca expiraria."""
+    login(api)
+
+    clock.advance(hours=11)
+    assert api.get("/auth/me").status_code == 200
+    assert session.scalar(select(LoginSession.last_used_at)).hour == START.hour
+    clock.advance(hours=1)
+    assert api.get("/auth/me").status_code == 401
+
+
+# Corridas entre sair e trocar a senha
+
+
+def test_a_password_change_does_not_revive_a_session_closed_meanwhile(
+    api: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    login(api)
+    old_hash = session.scalar(select(User.password_hash))
+    real = passwords.hash_password
+
+    def logout_during_the_hash(password: str) -> str:
+        session.execute(delete(LoginSession))
+        session.commit()
+        return real(password)
+
+    monkeypatch.setattr(passwords, "hash_password", logout_during_the_hash)
+
+    response = api.post(
+        "/auth/password", json={"current_password": PASSWORD, "new_password": NEW_PASSWORD}
+    )
+
+    assert response.status_code == 401
+    assert "set-cookie" not in response.headers
+    assert count(session, LoginSession) == 0
+    assert count(session, LoginAttempt) == 0
+    assert session.scalar(select(User.password_hash)) == old_hash
+
+
+def test_logout_also_ends_the_session_that_replaced_this_one(
+    api: TestClient, session: Session, user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A troca de senha terminou entre a conferência do cookie e o `logout`."""
+    login(api)
+    real = login_sessions.close
+
+    def rotate_then_close(db: Session, token: str) -> bool:
+        db.execute(delete(LoginSession))
+        login_sessions.open_session(db, user.id, START)
+        db.commit()
+        return real(db, token)
+
+    monkeypatch.setattr(login_sessions, "close", rotate_then_close)
+
+    assert api.post("/auth/logout").status_code == 204
+    assert count(session, LoginSession) == 0
+
+
 # Respostas e log
 
 
@@ -456,7 +521,6 @@ def test_auth_responses_are_never_cached(api: TestClient) -> None:
 
     assert [r.status_code for r in responses] == [401, 422, 200, 429]
     assert [r.headers["cache-control"] for r in responses] == ["no-store"] * 4
-    assert "cache-control" not in api.get("/health").headers
 
 
 @pytest.mark.parametrize(

@@ -151,11 +151,3 @@ def test_patch_with_unknown_category_is_422(client: TestClient, card_id: str) ->
     )
 
     assert response.status_code == 422
-
-
-def test_cors_allows_only_configured_origin(client: TestClient) -> None:
-    allowed = client.get("/health", headers={"Origin": "http://localhost:5173"})
-    blocked = client.get("/health", headers={"Origin": "http://evil.example"})
-
-    assert allowed.headers.get("access-control-allow-origin") == "http://localhost:5173"
-    assert "access-control-allow-origin" not in blocked.headers

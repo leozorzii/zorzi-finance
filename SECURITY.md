@@ -15,8 +15,10 @@ Só a `main` e a última versão publicada recebem correção.
 
 ## Limites conhecidos
 
-- **O app não tem login.** Ele foi feito para rodar no seu computador, e o Docker Compose publica as
-  portas só em `127.0.0.1`. Quem alcança a porta vê e altera tudo: não o exponha na internet nem na rede.
+- **Não exponha o app na internet nem na rede.** Há login (um usuário, por senha), mas faltam HTTPS e segundo
+  fator. Ele foi feito para rodar no seu computador, e o Docker Compose publica a porta só em `127.0.0.1`.
+- O limite de tentativas de login tem um teto global: quem alcança o app pode bloquear a entrada por 15 minutos.
+  `python -m app.auth reset-password` destrava.
 - O banco não é criptografado. Quem lê os arquivos do seu computador lê os seus dados.
 
 O que falta para publicar está na issue [#15](https://github.com/leozorzii/zorzi-finance/issues/15).

@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
+import { E2E_PASSWORD, E2E_USER } from './e2e/login.ts'
 
 // Testes de ponta a ponta: sobem a API real, com um banco SQLite novo, e o front apontando para ela.
 // Portas próprias, para não esbarrar (nem reaproveitar) o que você já tem rodando no dev.
@@ -18,6 +19,8 @@ export default defineConfig({
   // Um banco só para a execução toda: um teste por vez, e sem repetir o que falhou
   // (a repetição começaria com o banco sujo e ainda esconderia instabilidade).
   workers: 1,
+  // Cada teste começa com um login, que sozinho pode levar alguns segundos.
+  timeout: 90_000,
   retries: 0,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
@@ -32,7 +35,11 @@ export default defineConfig({
   webServer: [
     {
       name: 'API',
-      command: 'uv run alembic upgrade head && uv run uvicorn app.main:app --host 127.0.0.1 --port 8012',
+      // O usuário é criado antes de a API subir. Sem aspas nem espaço antes do `|`: vale no cmd e no sh.
+      command:
+        'uv run alembic upgrade head' +
+        ` && echo ${E2E_PASSWORD}| uv run python -m app.auth create-user --username ${E2E_USER} --password-stdin` +
+        ' && uv run uvicorn app.main:app --host 127.0.0.1 --port 8012 --no-proxy-headers',
       cwd: '../backend',
       url: `${API_URL}/ready`,
       reuseExistingServer: false,
@@ -43,6 +50,10 @@ export default defineConfig({
         SEED_FILE: `${dataDir}/seed.json`,
         // Os testes nunca consultam o Banco Central.
         CDI_FETCH_ENABLED: 'false',
+        // O front do e2e é HTTP local, em outra porta.
+        APP_ORIGINS: JSON.stringify([WEB_URL]),
+        SESSION_COOKIE_SECURE: 'false',
+        TRUST_PROXY: 'false',
       },
     },
     {
