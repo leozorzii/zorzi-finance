@@ -199,7 +199,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
               new_password: newPassword,
             })
           } catch (error) {
-            sessionOver = error instanceof ApiError && error.status === 401
+            sessionOver =
+              error instanceof SessionEndedError || (error instanceof ApiError && error.status === 401)
             // A sessão acabou enquanto a troca rodava, e a troca abriu outra: encerra essa também.
             if (error instanceof SessionEndedError) {
               void request('/auth/logout', { method: 'POST' }).catch(() => {})
