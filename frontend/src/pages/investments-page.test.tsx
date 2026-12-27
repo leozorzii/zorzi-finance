@@ -119,6 +119,17 @@ describe('InvestmentsPage', () => {
     await vi.waitFor(() => expect(body(calls, '/api/investments')).toEqual({ name: 'Viagem', cdi_percent: '100' }))
   })
 
+  it('não espera o Banco Central para terminar de salvar', async () => {
+    mockApi({ ...routes(data({ pending: [] })), 'POST /investments/rates/refresh': () => new Promise(() => {}) })
+    const user = userEvent.setup()
+    renderApp(<InvestmentsPage />)
+    await user.click(await screen.findByRole('button', { name: 'Registrar movimento em Reserva' }))
+    await user.type(screen.getByLabelText('Valor (R$)'), '10')
+    await user.type(screen.getByLabelText('Data'), '2026-12-01')
+    await user.click(screen.getByRole('button', { name: 'Salvar movimento' }))
+    expect(await screen.findByRole('button', { name: 'Registrar movimento em Reserva' })).toBeEnabled()
+  })
+
   it('mostra o erro de carregamento com opção de tentar de novo', async () => {
     mockApi({
       'GET /investments': () => new Response(JSON.stringify({ detail: 'Falhou.' }), { status: 500 }),

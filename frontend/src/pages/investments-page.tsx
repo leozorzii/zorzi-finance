@@ -33,8 +33,12 @@ export function InvestmentsPage() {
   })
   const change = useMutation({
     mutationFn: (action: () => Promise<unknown>) => action(),
-    // Um aporte mais antigo pede taxas novas: relê as duas coisas, mesmo depois de um erro.
-    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.investmentsAll }),
+    // Também depois de um erro. Um aporte mais antigo pede taxas novas, mas sem esperar por elas:
+    // o Banco Central lento não pode travar os botões.
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.cdiRates })
+      return client.invalidateQueries({ queryKey: queryKeys.investments })
+    },
   })
   const run = (action: () => Promise<unknown>) => change.mutateAsync(action)
 

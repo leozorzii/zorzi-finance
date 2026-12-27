@@ -131,7 +131,8 @@ def test_fetch_reads_the_sgs_format_as_decimal(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_no_values_in_the_period_is_an_empty_list(monkeypatch: pytest.MonkeyPatch):
-    answer(monkeypatch, HTTPError("url", 404, "Not Found", {}, None))
+    body = io.BytesIO(b'{"erro":{"statusCode":404,"detail":"Value(s) not found"}}')
+    answer(monkeypatch, HTTPError("url", 404, "Not Found", {}, body))
     assert cdi_rates.fetch_sgs(DAILY, TODAY, TODAY) == []
 
 
@@ -141,6 +142,7 @@ def test_no_values_in_the_period_is_an_empty_list(monkeypatch: pytest.MonkeyPatc
         URLError("sem internet"),
         TimeoutError(),
         HTTPError("url", 502, "Bad Gateway", {}, None),
+        HTTPError("url", 404, "Not Found", {}, io.BytesIO(b"<html>fora do ar</html>")),
         b"<html>manutencao</html>",
         b'{"error":"x"}',
         b'[{"data":"ontem","valor":"1"}]',

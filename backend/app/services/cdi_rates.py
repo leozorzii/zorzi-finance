@@ -58,7 +58,9 @@ def fetch_sgs(series: int, start: date, end: date) -> list[tuple[date, Decimal]]
             for item in body
         ]
     except HTTPError as error:
-        if error.code == 404:  # é como o SGS diz "não há valores neste período"
+        # Só este 404 quer dizer "sem valores no período". Outro (proxy, manutenção) marcaria o
+        # trecho como coberto sem ter taxa nenhuma.
+        if error.code == 404 and b"Value(s) not found" in error.read():
             return []
         raise RatesUnavailable(f"HTTP {error.code}") from error
     except (OSError, HTTPException, ValueError, KeyError, TypeError, InvalidOperation) as error:
@@ -127,14 +129,14 @@ def refresh(session: Session, fetch: Fetcher, *, since: date, now: datetime) -> 
 
 
 def _store(session: Session, series: int, start: date, rows: list[tuple[date, Decimal]]) -> None:
-    for day, rate in rows:
-        session.merge(CdiRate(series=series, date=day, value=rate))
-    coverage = session.get(CdiCoverage, series)
-    if coverage is None:
-        session.add(CdiCoverage(series=series, covered_from=start))
-    elif start < coverage.covered_from:
-        coverage.covered_from = start
     try:
+        for day, rate in rows:
+            session.merge(CdiRate(series=series, date=day, value=rate))
+        coverage = session.get(CdiCoverage, series)
+        if coverage is None:
+            session.add(CdiCoverage(series=series, covered_from=start))
+        elif start < coverage.covered_from:
+            coverage.covered_from = start
         session.commit()
     except IntegrityError:
         session.rollback()  # outra atualização gravou o mesmo trecho agora há pouco
