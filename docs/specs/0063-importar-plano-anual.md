@@ -63,7 +63,8 @@ no meio dos grupos.
 4. Os subtotais dos grupos têm P vazia e numeração de dois níveis no **resultado** do rótulo (`3.1 MORADIA`; as
    contas têm três, `3.1.1`). Cada subtotal tem de ser igual à soma das linhas abaixo dele, até o próximo. Assim, um
    valor digitado direto num subtotal não some.
-5. O arquivo é aberto duas vezes: com fórmulas e com os resultados guardados. O app **não calcula fórmulas**: a
+5. O `openpyxl` lê só os resultados guardados; quais células vêm de uma fórmula sai da conferência do XML, sem
+   expandi-las. O app **não calcula fórmulas**: a
    garantia vale para os resultados guardados. Se o cálculo automático do Excel estiver desligado, eles podem estar
    velhos, e o app não tem como saber.
 6. O `openpyxl` devolve `float`. A conversão é imediata, por `Decimal(str(valor))`. Nenhuma soma é feita em `float`.
