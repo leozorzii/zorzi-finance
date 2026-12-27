@@ -336,6 +336,9 @@ publicar na internet serão necessários autenticação, HTTPS, CORS restrito e 
 - [docs/ROADMAP.md](docs/ROADMAP.md): fases, tarefas e o que já foi feito
 - [docs/OPEN_FINANCE.md](docs/OPEN_FINANCE.md): planejamento da integração com a Pluggy
 - [docs/REFERENCIAS.md](docs/REFERENCIAS.md): ideias aproveitadas de projetos de referência
+- [CONTRIBUTING.md](CONTRIBUTING.md): fluxo de trabalho, branches, commits e regras da `main`
+- [docs/specs/](docs/specs/README.md): specs das mudanças maiores
+- [SECURITY.md](SECURITY.md): como avisar de uma falha
 - [CLAUDE.md](CLAUDE.md): regras e contexto para trabalhar no repositório com o Claude Code
 
 ## Licença

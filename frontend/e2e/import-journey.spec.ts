@@ -6,6 +6,9 @@ const FIXTURES = path.resolve(import.meta.dirname, '../../backend/tests/fixtures
 const CARD_FILE = 'nubank_card_sample.csv' // 11 linhas, compras de janeiro de 2025
 const STATEMENT_FILE = 'nubank_statement_sample.csv' // 78 linhas, novembro de 2026
 
+// Um débito do extrato de novembro (FARMACIA BEM ESTAR 12, dia 9).
+const FIXED = { name: 'Farmácia', amount: '23,17', day: '9' }
+
 test('criar contas, importar, corrigir categoria, ver o painel e desfazer', async ({ page }) => {
   await test.step('criar uma conta de cartão e uma conta corrente', async () => {
     await page.goto('/contas')
@@ -61,6 +64,22 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
     await expect(card).toContainText(/R\$\s5\.615,37\s*de R\$\s6\.000,00/)
   })
 
+  await test.step('cadastrar um gasto fixo e vincular o lançamento sugerido', async () => {
+    await page.goto('/gastos-fixos?mes=2026-11')
+    await page.getByRole('button', { name: 'Novo gasto fixo' }).click()
+    const form = page.getByRole('form', { name: 'Novo gasto fixo' })
+    // Os valores saem de um débito da fixture do extrato.
+    await form.getByLabel('Nome').fill(FIXED.name)
+    await form.getByLabel('Categoria').selectOption({ label: 'Outros' })
+    await form.getByLabel('Valor previsto (R$)').fill(FIXED.amount)
+    await form.getByLabel('Dia do vencimento').fill(FIXED.day)
+    await form.getByLabel('Vale a partir de (mês)').fill('2026-11')
+    await form.getByRole('button', { name: 'Salvar gasto fixo' }).click()
+    const card = page.getByRole('article', { name: FIXED.name })
+    await card.getByRole('button', { name: /^Confirmar lançamento/ }).first().click()
+    await expect(card.getByText('Pago', { exact: true })).toBeVisible()
+  })
+
   await test.step('desfazer as importações', async () => {
     await page.getByRole('link', { name: 'Importar' }).click()
     await undoImport(page, CARD_FILE, 11)
@@ -68,6 +87,12 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
 
     await page.goto('/?mes=2026-11')
     await expect(page.getByRole('heading', { name: 'Ainda não há gastos até este mês' })).toBeVisible()
+
+    // Sem o lançamento, o gasto fixo volta a ficar em aberto.
+    await page.goto('/gastos-fixos?mes=2026-11')
+    const card = page.getByRole('article', { name: FIXED.name })
+    await expect(card.getByRole('button', { name: /como pago$/ })).toBeVisible()
+    await expect(card.getByRole('button', { name: /^Desmarcar/ })).toHaveCount(0)
   })
 })
 

@@ -1,4 +1,4 @@
-import { CalendarClock, ChartPie, Ellipsis, FileUp, ListChecks, ReceiptText, Target, WalletCards } from 'lucide-react'
+import { CalendarClock, ChartPie, Ellipsis, FileUp, ListChecks, ReceiptText, Repeat, Target, WalletCards } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router'
@@ -19,6 +19,7 @@ const MAIN: NavItem[] = [
 ]
 
 const MORE: NavItem[] = [
+  { to: '/gastos-fixos', label: 'Gastos fixos', short: 'Fixos', icon: Repeat },
   { to: '/parcelas', label: 'Parcelas', short: 'Parcelas', icon: CalendarClock },
   { to: '/regras', label: 'Regras', short: 'Regras', icon: ListChecks },
   { to: '/contas', label: 'Contas', short: 'Contas', icon: WalletCards },
@@ -50,7 +51,7 @@ function Item({ to, label, short, icon: Icon, onClick }: NavItem & { onClick: ()
 
 /**
  * No computador, os links ficam na barra do topo; no celular, numa barra fixa no rodapé, ao alcance
- * do polegar. Como não cabem todos em telas estreitas, os três últimos ficam atrás de "Mais" (abaixo
+ * do polegar. Como não cabem todos em telas estreitas, os demais ficam atrás de "Mais" (abaixo
  * de `lg`). É a mesma lista de links em qualquer tela: o CSS decide se o grupo aparece solto
  * (`lg:contents`) ou como um painel que abre e fecha.
  */
