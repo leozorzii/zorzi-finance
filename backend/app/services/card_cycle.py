@@ -22,22 +22,33 @@ def _check_day(name: str, value: int) -> None:
         raise ValueError(f"{name} deve estar entre 1 e 31")
 
 
-def bill_due_date(purchase_date: date, closing_day: int, due_day: int) -> date:
-    """Vencimento da fatura em que a compra cai."""
+def closing_month(purchase_date: date, closing_day: int) -> tuple[int, int]:
+    """(ano, mês) do fechamento da fatura em que a compra cai. Há uma fatura por mês."""
+    _check_day("closing_day", closing_day)
+
+    year, month = purchase_date.year, purchase_date.month
+    if purchase_date >= _clamped(year, month, closing_day):  # fechou (ou fecha hoje): a próxima
+        return _next_month(year, month)
+    return year, month
+
+
+def due_date_of_bill(year: int, month: int, closing_day: int, due_day: int) -> date:
+    """Vencimento da fatura que fecha no mês informado."""
     _check_day("closing_day", closing_day)
     _check_day("due_day", due_day)
 
-    year, month = purchase_date.year, purchase_date.month
     closing = _clamped(year, month, closing_day)
-    if purchase_date >= closing:  # fechamento deste mês já passou (ou é hoje): próxima fatura
-        year, month = _next_month(year, month)
-        closing = _clamped(year, month, closing_day)
-
     due = _clamped(closing.year, closing.month, due_day)
     if due <= closing:  # vencimento só pode ser depois do fechamento
         year, month = _next_month(closing.year, closing.month)
         due = _clamped(year, month, due_day)
     return due
+
+
+def bill_due_date(purchase_date: date, closing_day: int, due_day: int) -> date:
+    """Vencimento da fatura em que a compra cai."""
+    year, month = closing_month(purchase_date, closing_day)
+    return due_date_of_bill(year, month, closing_day, due_day)
 
 
 def effective_date_for(
