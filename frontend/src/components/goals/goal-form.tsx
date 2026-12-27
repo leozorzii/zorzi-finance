@@ -133,8 +133,8 @@ export function GoalForm({
         </Field>
       </div>
       <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-        Sem data, vale a partir {period === 'week' ? 'desta semana' : 'deste mês'}. Os períodos anteriores continuam com o
-        valor que tinham.
+        Sem data, vale a partir {period === 'week' ? 'desta semana' : 'deste mês'}. Dali em diante, este valor substitui os que já
+        existiam; os períodos anteriores continuam como estavam.
       </p>
       {error && (
         <p role="alert" className="text-sm text-negative">

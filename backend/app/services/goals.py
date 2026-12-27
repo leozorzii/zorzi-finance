@@ -174,7 +174,8 @@ def list_goals(session: Session, *, year: int, month: int, today: date) -> Goals
         for _ in range(HISTORY_PERIODS):
             start = previous_start(start, goal.period)
             progress = _progress(goal, start, movements, today)
-            if progress:
+            # Vendo um mês futuro, o período de hoje não entra: ainda não dá para saber o resultado.
+            if progress and progress.closed:
                 history.append(progress)
         ended = goal.versions[-1].amount is None
         # Encerrada sem passado para mostrar neste mês: some da lista.

@@ -128,6 +128,15 @@ describe('GoalsPage', () => {
     expect(calls.some((call) => call.method === 'PUT')).toBe(false)
   })
 
+  it('não oferece editar nem encerrar ao ver um período que já terminou', async () => {
+    mockApi(routes({ month: '2026-11', goals: [{ ...delivery, current: progress({ closed: true }) }] }))
+    renderApp(<GoalsPage />)
+
+    const card = await screen.findByRole('article', { name: /Delivery/ })
+
+    expect(within(card).queryByRole('button', { name: /^(Editar|Encerrar)/ })).not.toBeInTheDocument()
+  })
+
   it('edita a partir de um mês escolhido e encerra com confirmação', async () => {
     const calls = mockApi(routes())
     const user = userEvent.setup()

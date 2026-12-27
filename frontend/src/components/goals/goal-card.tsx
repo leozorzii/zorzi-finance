@@ -68,7 +68,9 @@ export function GoalCard({
           onCancel={() => setEditing(false)}
         />
       ) : (
-        !goal.ended && (
+        // Num período terminado não há botões: a mudança valeria a partir de hoje, e não dele.
+        !goal.ended &&
+        !current?.closed && (
           <div className="mt-auto flex flex-wrap gap-2">
             <button
               type="button"
@@ -81,7 +83,7 @@ export function GoalCard({
             <ConfirmButton
               label="Encerrar"
               ariaLabel={`Encerrar ${name}`}
-              question="Encerrar a partir deste período?"
+              question="Encerrar a partir do período atual?"
               confirmLabel="Sim, encerrar"
               disabled={busy}
               onConfirm={onEnd}

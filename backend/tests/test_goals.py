@@ -222,6 +222,14 @@ def test_changing_in_december_keeps_november(client, add):
     assert listing(client, "2026-10")[0]["current"] is None  # antes de a meta existir
 
 
+def test_history_only_has_finished_periods(client):
+    create(client, kind="total", period="month", amount="100.00", starts_on="2026-11-01")
+
+    [january] = listing(client, "2027-01")
+
+    assert [p["start"] for p in january["history"]] == ["2026-11-01"]  # dezembro não acabou
+
+
 def test_retroactive_correction_changes_the_past(client, add, categories, session):
     row = add(date(2026, 11, 5), "-90.00", "Lazer")
     delivery = str(categories["Delivery"].id)
