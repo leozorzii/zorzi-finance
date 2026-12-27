@@ -1,5 +1,6 @@
 """N1h e N1i: a escolha do usuário manda, e os relatórios acompanham a categoria."""
 
+import uuid
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Account, Category, Transaction
 from app.seed import seed_defaults
-from app.services.importing import confirm_import
+from app.services.importing import build_preview, confirm_import
 
 STATEMENT = (Path(__file__).parent / "fixtures" / "nubank_statement_sample.csv").read_bytes()
 
@@ -71,3 +72,20 @@ def test_category_color_and_kind_edited_by_the_user_survive_the_seed(session: Se
     assert categories["Delivery"].color == "tag-12"
     assert categories["Delivery"].kind == "expense"
     assert categories["Repasse"].kind == "expense"
+
+
+def test_a_choice_equal_to_the_suggestion_is_still_recorded_as_the_users(
+    client: TestClient, session: Session
+) -> None:
+    seed_defaults(session)
+    account = Account(name="Conta", type="checking", institution="nubank")
+    session.add(account)
+    session.commit()
+    suggested = build_preview(session, account, STATEMENT).rows[0].category_id
+
+    confirm_import(session, account, "extrato.csv", STATEMENT, {0: uuid.UUID(suggested)})
+
+    chosen = session.scalars(
+        select(Transaction).where(Transaction.category_chosen_by_user.is_(True))
+    ).one()
+    assert str(chosen.category_id) == suggested

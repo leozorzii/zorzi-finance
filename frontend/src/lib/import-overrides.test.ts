@@ -22,10 +22,10 @@ function row(partial: Partial<ImportPreviewRow>): ImportPreviewRow {
 }
 
 describe('buildCategoryOverrides', () => {
-  it('inclui só linhas novas com categoria diferente da sugerida', () => {
+  it('envia toda escolha feita à mão em linhas novas, mesmo igual à sugestão', () => {
     const rows = [row({ index: 0 }), row({ index: 1 }), row({ index: 2, status: 'duplicate' })]
     const result = buildCategoryOverrides(rows, { 0: 'cat-a', 1: 'cat-b', 2: 'cat-c' })
-    expect(result).toEqual({ '1': 'cat-b' })
+    expect(result).toEqual({ '0': 'cat-a', '1': 'cat-b' })
   })
 
   it('aceita linha sem categoria sugerida', () => {

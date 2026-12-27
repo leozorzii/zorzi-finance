@@ -203,3 +203,38 @@ describe('correção que vira regra', () => {
     })
   })
 })
+
+describe('escolha feita à mão', () => {
+  it('continua sendo enviada quando a regra criada faz a sugestão coincidir com ela', async () => {
+    let previews = 0
+    const calls = mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /imports': () => [],
+      'POST /imports/preview': () => {
+        previews += 1
+        if (previews === 1) return preview
+        const rows = preview.rows.map((row) => (row.index === 0 ? { ...row, category_id: 'cat-app' } : row))
+        return { ...preview, rows }
+      },
+      'POST /rules': () => ({ id: 'r' }),
+      'POST /imports': () => ({ import_id: 'imp-1', imported: 2, skipped_duplicates: 1, warnings: [] }),
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('option', { name: /Nubank Cartão/ })
+    await user.upload(screen.getByLabelText('Arquivo CSV'), new File(['date,title,amount\n'], 'f.csv', { type: 'text/csv' }))
+    await user.click(screen.getByRole('button', { name: 'Gerar prévia' }))
+
+    await user.selectOptions(await screen.findByLabelText('Categoria de Corrida Teste'), 'cat-app')
+    await user.click(screen.getByRole('button', { name: 'Criar regra a partir de Corrida Teste' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar regra' }))
+    await screen.findByText(/A prévia abaixo já considera a regra nova/)
+    await user.click(screen.getByRole('button', { name: 'Confirmar importação' }))
+
+    await screen.findByText(/2 lançamento\(s\) importado\(s\)/)
+    const confirm = calls.find((call) => call.method === 'POST' && call.url === '/api/imports')
+    const form = confirm?.body as FormData
+    expect(JSON.parse(String(form.get('category_overrides')))).toEqual({ '0': 'cat-app' })
+  })
+})
