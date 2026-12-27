@@ -120,7 +120,8 @@ def project_installments(rows: Sequence[CardRow], cards: Iterable[Card], today: 
 
     last_imported: dict[uuid.UUID, int] = {}
     for row in rows:
-        if (row.installment_number or 0) >= 2:
+        # Só cobrança mostra até onde o cartão já foi: um estorno "2/2" (positivo) não conta.
+        if (row.installment_number or 0) >= 2 and row.amount < 0:
             last_imported[row.card_id] = max(bill_of(row), last_imported.get(row.card_id, 0))
 
     same_name: dict[tuple, list[tuple[int, CardRow]]] = defaultdict(list)
