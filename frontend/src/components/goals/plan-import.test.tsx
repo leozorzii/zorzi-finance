@@ -127,6 +127,90 @@ describe('importar plano anual', () => {
     expect(await screen.findByRole('combobox', { name: /SUPERMERCADO/ })).toHaveValue('')
   })
 
+  it('fechar e abrir com outra planilha não mostra nada da anterior', async () => {
+    const line = (name: string, total: string) => ({ row: 26, name, group: 'G', total })
+    const fileName = (call: MockCall) => ((call.body as FormData).get('file') as File).name
+    const plans: Record<string, PlanPreview> = {
+      'a.xlsx': preview({ lines: [line('SUPERMERCADO', '800.00')], year_total: { ...zero, total: '800.00' } }),
+      'b.xlsx': preview({ lines: [line('ALUGUEL', '1500.00')], year_total: { ...zero, total: '1500.00' } }),
+    }
+    mockApi(routes({ 'POST /plan-imports/preview': (call) => plans[fileName(call)] }))
+    const user = userEvent.setup()
+    await openWith(user, file('a.xlsx'))
+    await user.selectOptions(await screen.findByRole('combobox', { name: /SUPERMERCADO/ }), 'c1')
+
+    await user.click(screen.getByRole('button', { name: 'Fechar' }))
+    await user.click(screen.getByRole('button', { name: 'Importar plano anual' }))
+    await user.upload(screen.getByLabelText('Planilha do plano (.xlsx)'), file('b.xlsx'))
+
+    await user.selectOptions(await screen.findByRole('combobox', { name: /ALUGUEL/ }), 'c1')
+    await vi.waitFor(() =>
+      expect(text(screen.getByRole('row', { name: /Total de 2027/ }))).toContain('R$ 1.500,00'),
+    )
+    expect(screen.queryByText('SUPERMERCADO')).not.toBeInTheDocument()
+  })
+
+  it('uma confirmação que termina depois não descarta o arquivo escolhido em seguida', async () => {
+    let finish: (result: PlanImport) => void = () => {}
+    mockApi(routes({ 'POST /plan-imports': () => new Promise<PlanImport>((resolve) => (finish = resolve)) }))
+    const user = userEvent.setup()
+    await openWith(user)
+    await user.selectOptions(await screen.findByRole('combobox', { name: /SUPERMERCADO/ }), 'c1')
+    await user.selectOptions(screen.getByRole('combobox', { name: /APORTES/ }), 'skip')
+    const confirm = screen.getByRole('button', { name: 'Criar metas' })
+    await vi.waitFor(() => expect(confirm).toBeEnabled())
+    await user.click(confirm)
+
+    await user.upload(screen.getByLabelText('Planilha do plano (.xlsx)'), file('outro.xlsx', 'outro'))
+    await user.selectOptions(await screen.findByRole('combobox', { name: /SUPERMERCADO/ }), 'skip')
+    finish(imported)
+
+    expect(await screen.findByText(/2 metas criadas com o plano de 2027/)).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /SUPERMERCADO/ })).toHaveValue('skip')
+  })
+
+  it('tenta de novo quando a prévia falha', async () => {
+    let online = false
+    mockApi(
+      routes({
+        'POST /plan-imports/preview': (call) =>
+          online ? split(call) : new Response(JSON.stringify({ detail: 'Fora do ar.' }), { status: 503 }),
+      }),
+    )
+    const user = userEvent.setup()
+    await openWith(user)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Fora do ar.')
+
+    online = true
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+
+    expect(await screen.findByRole('combobox', { name: /SUPERMERCADO/ })).toBeInTheDocument()
+  })
+
+  it('não deixa confirmar um destino que passou a ter meta', async () => {
+    let conflict = false
+    mockApi(
+      routes({
+        'POST /plan-imports/preview': (call) =>
+          conflict ? { ...split(call), blocked_category_ids: ['c1', 'c2'] } : split(call),
+        'POST /plan-imports': () => {
+          conflict = true
+          return new Response(JSON.stringify({ detail: 'Um dos destinos já tem uma meta mensal.' }), { status: 409 })
+        },
+      }),
+    )
+    const user = userEvent.setup()
+    await openWith(user)
+    await user.selectOptions(await screen.findByRole('combobox', { name: /SUPERMERCADO/ }), 'c1')
+    await user.selectOptions(screen.getByRole('combobox', { name: /APORTES/ }), 'saving')
+    const confirm = screen.getByRole('button', { name: 'Criar metas' })
+    await vi.waitFor(() => expect(confirm).toBeEnabled())
+    await user.click(confirm)
+
+    expect(await screen.findByText(/Troque os destinos que já têm meta/)).toBeInTheDocument()
+    expect(confirm).toBeDisabled()
+  })
+
   it('mostra o erro da planilha e o conflito ao confirmar, sem perder as escolhas', async () => {
     const error = (status: number, detail: string) => () => new Response(JSON.stringify({ detail }), { status })
     mockApi(routes({ 'POST /plan-imports/preview': error(422, 'A célula F32 não tem um número.') }))

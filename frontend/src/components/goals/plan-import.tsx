@@ -11,6 +11,10 @@ import { PlanHistory } from './plan-history'
 
 const MAX_BYTES = 5 * 1024 * 1024
 
+// Fora do componente: a prévia fica em cache por este número, e se ele recomeçasse ao reabrir o painel,
+// uma planilha apareceria com as linhas da outra.
+let lastFileId = 0
+
 /** Escolher a planilha, conferir a prévia e criar as metas; embaixo, os planos já importados. */
 export function PlanImportPanel({ categories, onClose }: { categories: Category[]; onClose: () => void }) {
   const id = useId()
@@ -20,7 +24,8 @@ export function PlanImportPanel({ categories, onClose }: { categories: Category[
   const latest = useRef(0) // a leitura de um arquivo trocado no meio do caminho é ignorada
 
   async function onFileChange(next: File | undefined) {
-    const fileId = ++latest.current
+    const fileId = ++lastFileId
+    latest.current = fileId
     setChosen(null)
     setCreated(null)
     setError('')
@@ -75,7 +80,8 @@ export function PlanImportPanel({ categories, onClose }: { categories: Category[
           file={chosen.file}
           categories={categories}
           onCreated={(result) => {
-            setChosen(null)
+            // Outro arquivo pode ter sido escolhido enquanto este era gravado.
+            setChosen((current) => (current?.id === chosen.id ? null : current))
             setCreated(result)
           }}
         />
@@ -120,16 +126,21 @@ function Preview({
       void client.invalidateQueries({ queryKey: queryKeys.planImports })
       onCreated(result)
     },
-    // Num conflito, o que está bloqueado mudou desde a prévia.
-    onError: () => client.invalidateQueries({ queryKey: queryKeys.planPreviewAll }),
+    // Dando certo ou não, os destinos bloqueados podem ter mudado desde a prévia.
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.planPreviewAll }),
   })
 
   if (base.isPending) return <StateMessage>Lendo a planilha…</StateMessage>
-  if (base.isError) return <StateMessage tone="error">{base.error.message}</StateMessage>
+  if (base.isError) return <PreviewError query={base} />
 
   const { lines, year } = base.data
   const missing = lines.filter((line) => !choices[line.row]).length
   const allSkipped = lines.every((line) => choices[line.row] === 'skip')
+  const isBlocked = (destination: string | undefined) =>
+    destination === 'saving'
+      ? base.data.saving_blocked
+      : base.data.blocked_category_ids.some((category) => category === destination)
+  const taken = lines.some((line) => isBlocked(choices[line.row]))
   const updating = split.isPlaceholderData || split.isPending
 
   return (
@@ -154,12 +165,7 @@ function Preview({
       />
 
       {split.isError ? (
-        <StateMessage tone="error">
-          {split.error.message}{' '}
-          <button type="button" className="min-h-11 underline" onClick={() => void split.refetch()}>
-            Tentar de novo
-          </button>
-        </StateMessage>
+        <PreviewError query={split} />
       ) : (
         split.data && <SplitTable preview={split.data} updating={updating} />
       )}
@@ -169,7 +175,7 @@ function Preview({
         <button
           type="button"
           className={primaryButtonClass}
-          disabled={missing > 0 || allSkipped || updating || split.isError || confirm.isPending}
+          disabled={missing > 0 || allSkipped || taken || updating || split.isError || confirm.isPending}
           onClick={() => confirm.mutate()}
         >
           {confirm.isPending ? 'Criando metas…' : 'Criar metas'}
@@ -179,10 +185,23 @@ function Preview({
             ? `Falta escolher o destino de ${plural(missing, 'linha', 'linhas')}.`
             : allSkipped
               ? 'Escolha ao menos um limite ou aporte.'
-              : `Cada destino vira uma meta mensal, só para ${year}.`}
+              : taken
+                ? 'Troque os destinos que já têm meta mensal.'
+                : `Cada destino vira uma meta mensal, só para ${year}.`}
         </p>
       </div>
     </div>
+  )
+}
+
+function PreviewError({ query }: { query: { error: Error | null; refetch: () => unknown } }) {
+  return (
+    <StateMessage tone="error">
+      {query.error?.message}{' '}
+      <button type="button" className="min-h-11 underline" onClick={() => void query.refetch()}>
+        Tentar de novo
+      </button>
+    </StateMessage>
   )
 }
 

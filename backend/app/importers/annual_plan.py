@@ -20,7 +20,9 @@ from decimal import ROUND_HALF_UP, Decimal
 from itertools import chain, product
 
 from openpyxl import load_workbook
-from openpyxl.utils import get_column_letter, range_boundaries
+from openpyxl.utils import coordinate_to_tuple, get_column_letter, range_boundaries
+from openpyxl.worksheet._read_only import ReadOnlyWorksheet
+from openpyxl.xml.functions import iterparse
 
 from app.services.text import normalize_text
 
@@ -197,10 +199,6 @@ def _load(content: bytes) -> list[_Row]:
     for number, pair in enumerate(zip(formulas, results, strict=True), start=1):
         row = []
         for column, (formula, result) in enumerate(zip(*pair, strict=True), start=1):
-            # A célula guarda a própria coordenada. O openpyxl a aceita mesmo dentro de outra linha
-            # do XML, e aí o dinheiro mudaria de conta sem mudar total nenhum.
-            if getattr(result, "row", number) != number:
-                raise AnnualPlanError(_CORRUPTED)
             is_formula = formula.data_type == "f" or (number, column) in in_array
             row.append(_Cell(f"{get_column_letter(column)}{number}", is_formula, _result(result)))
         rows.append(row)
@@ -235,9 +233,31 @@ def _read_sheet(content: bytes, *, results: bool) -> list[tuple]:
             raise AnnualPlanError(f"A planilha não tem a aba {SHEET}.")
         # A aba pode declarar um tamanho errado; sem isto, o openpyxl confiaria nele.
         workbook[SHEET].reset_dimensions()
+        if results:
+            _check_coordinates(workbook[SHEET])
         return list(workbook[SHEET].iter_rows(min_row=1, max_row=MAX_ROWS, max_col=_GROUP + 1))
     finally:
         workbook.close()
+
+
+def _check_coordinates(sheet: ReadOnlyWorksheet) -> None:
+    """Cada linha uma vez, em ordem, e cada célula uma vez, dentro da linha dela.
+
+    Num XML corrompido, o openpyxl aceita uma célula repetida (fica a última) ou escrita dentro de
+    outra linha: o dinheiro mudaria de conta sem mudar total nenhum.
+    """
+    previous = 0
+    with sheet._get_source() as source:
+        for _, element in iterparse(source):
+            if not element.tag.endswith("}row"):
+                continue
+            number = int(element.get("r", previous + 1))
+            cells = [cell.get("r") for cell in element if cell.get("r")]
+            in_place = all(coordinate_to_tuple(cell)[0] == number for cell in cells)
+            if number <= previous or len(set(cells)) != len(cells) or not in_place:
+                raise AnnualPlanError(_CORRUPTED)
+            previous = number
+            element.clear()  # já conferida: não acumula a aba inteira na memória
 
 
 def _read_year(header: _Row) -> int:

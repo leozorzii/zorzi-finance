@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from sqlalchemy.orm import Session
 
 from app.core.database import get_session
+from app.core.no_echo import NoEchoRoute
 from app.importers.annual_plan import (
     MAX_FILE_BYTES,
     AnnualPlan,
@@ -25,7 +26,7 @@ from app.schemas.plan_import import (
 )
 from app.services import plan_imports as service
 
-router = APIRouter(prefix="/plan-imports", tags=["plan-imports"])
+router = APIRouter(prefix="/plan-imports", tags=["plan-imports"], route_class=NoEchoRoute)
 
 _ROW = re.compile(r"[1-9][0-9]{0,6}")
 
@@ -127,7 +128,7 @@ def confirm_plan(
         raise _error(413, error) from None
     except (AnnualPlanError, service.PlanChoiceError) as error:
         raise _error(422, error) from None
-    except service.PlanConflictError as error:
+    except (service.PlanConflictError, service.DatabaseBusyError) as error:
         raise _error(409, error) from None
     return _to_read(created)
 
@@ -144,4 +145,6 @@ def undo_plan(plan_import_id: uuid.UUID, session: Session = Depends(get_session)
         removed, kept = service.undo_plan(session, plan_import_id)
     except LookupError as error:
         raise _error(404, error) from None
+    except service.DatabaseBusyError as error:
+        raise _error(409, error) from None
     return PlanUndoRead(removed=removed, kept=kept)

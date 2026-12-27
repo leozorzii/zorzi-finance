@@ -2,18 +2,16 @@
 
 import ipaddress
 import uuid
-from collections.abc import Callable
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.exceptions import RequestValidationError
-from fastapi.routing import APIRoute
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_session
 from app.core.gate import NO_SESSION, PASSIVE_ROUTES
+from app.core.no_echo import NoEchoRoute
 from app.models import User
 from app.schemas.auth import LoginInput, PasswordChangeInput, UserRead
 from app.services import login_attempts, login_sessions, passwords
@@ -21,24 +19,7 @@ from app.services import login_attempts, login_sessions, passwords
 BAD_CREDENTIALS = "Usuário ou senha incorretos."
 
 
-class _NoEchoRoute(APIRoute):
-    """O 422 padrão do FastAPI devolve o que foi enviado, e aqui isso inclui a senha."""
-
-    def get_route_handler(self) -> Callable:
-        handler = super().get_route_handler()
-
-        async def safe_handler(request: Request) -> Response:
-            try:
-                return await handler(request)
-            except RequestValidationError:
-                raise HTTPException(
-                    status_code=422, detail="Dados inválidos. Confira os campos enviados."
-                ) from None
-
-        return safe_handler
-
-
-router = APIRouter(prefix="/auth", tags=["auth"], route_class=_NoEchoRoute)
+router = APIRouter(prefix="/auth", tags=["auth"], route_class=NoEchoRoute)
 
 
 def get_now() -> datetime:

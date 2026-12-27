@@ -33,6 +33,13 @@ class PlanChoiceError(Exception):
     """As escolhas não servem para esta planilha. A mensagem é para o usuário."""
 
 
+class DatabaseBusyError(Exception):
+    """O SQLite desistiu de esperar outra gravação. Nada foi salvo."""
+
+    def __init__(self) -> None:
+        super().__init__("O app está ocupado com outra gravação. Nada mudou. Tente de novo.")
+
+
 class PlanConflictError(Exception):
     """Um dos destinos já tem meta. Nada foi salvo."""
 
@@ -137,16 +144,25 @@ def confirm_plan(session: Session, filename: str, content: bytes, choices: Choic
     try:
         created = _save(session, filename, plan.year, split)
         session.commit()
-    except (IntegrityError, OperationalError) as error:
+    except IntegrityError as error:
         session.rollback()
-        locked = "locked" in str(error.orig)  # SQLite ocupado por outra gravação
-        if locked or blocked_destinations(session) & split.by_goal.keys():
+        # Outra gravação criou a mesma meta. Não adianta procurá-la: ela já pode ter sido desfeita.
+        if goals_service.is_scope_taken(error):
             raise PlanConflictError from None
+        raise
+    except OperationalError as error:
+        session.rollback()
+        if _is_locked(error):
+            raise DatabaseBusyError from None
         raise
     except Exception:
         session.rollback()
         raise
     return created
+
+
+def _is_locked(error: OperationalError) -> bool:
+    return "locked" in str(error.orig)
 
 
 def _save(session: Session, filename: str, year: int, split: Split) -> PlanImport:
@@ -191,6 +207,16 @@ def list_plan_imports(session: Session) -> Sequence[PlanImport]:
 
 def undo_plan(session: Session, plan_import_id: uuid.UUID) -> tuple[int, int]:
     """Apaga as metas criadas e devolve (apagadas, mantidas). As editadas depois ficam."""
+    try:
+        return _undo(session, plan_import_id)
+    except OperationalError as error:
+        session.rollback()
+        if _is_locked(error):
+            raise DatabaseBusyError from None
+        raise
+
+
+def _undo(session: Session, plan_import_id: uuid.UUID) -> tuple[int, int]:
     saved = _saved_versions(session, plan_import_id)
     # Escrever antes de comparar: no SQLite é isto que impede outra gravação no meio do caminho.
     if not session.execute(delete(PlanImport).where(PlanImport.id == plan_import_id)).rowcount:

@@ -237,6 +237,11 @@ def find_goal(
     return session.scalar(select(Goal).where(Goal.scope == scope_of(kind, period, category_id)))
 
 
+def is_scope_taken(error: IntegrityError) -> bool:
+    """Outra gravação criou a mesma meta (`goals.scope` é único nos dois bancos)."""
+    return "scope" in str(error.orig)
+
+
 def lock_goal(session: Session, goal_id: uuid.UUID) -> Goal | None:
     """A meta, reservada para esta gravação até o commit. `None` se ela não existe (mais).
 
@@ -309,9 +314,9 @@ def create_goal(
     set_amount(goal, amount, starts_on)
     try:
         session.commit()
-    except IntegrityError:
+    except IntegrityError as error:
         session.rollback()
-        if find_goal(session, kind, period, category_id) is None:
-            raise
-        raise GoalExistsError from None
+        if is_scope_taken(error):
+            raise GoalExistsError from None
+        raise
     return goal

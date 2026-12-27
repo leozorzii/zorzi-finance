@@ -221,8 +221,8 @@ Regras completas em `docs/specs/0063-importar-plano-anual.md`.
 - `importers/annual_plan.py` (puro, `openpyxl`) lê só a aba `ANUAL`, acha as linhas pelos rótulos e confere subtotais e total **antes** de arredondar. O app **não calcula fórmulas**: sem resultado guardado é erro 422 com a coordenada, nunca zero.
 - `services/plan_imports.py`: `allocate` faz a conta da prévia **e** da gravação. Uma meta mensal por destino, todas na mesma transação; o plano vale só para o ano dele e **nunca altera meta existente**, nem encerrada (409).
 - Toda linha com valor precisa de destino (categoria, `saving` ou `skip`); o que fica de fora aparece na prévia.
-- `plan_imports` guarda a cópia das versões criadas: desfazer apaga só as metas ainda iguais a ela.
-- `uv run python -m app.plan_check CAMINHO` confere a planilha real sem gravar: mostra só `OK` ou a coordenada, **nunca nome nem valor**.
+- `plan_import_goals.versions` guarda a cópia das versões criadas: desfazer apaga só as metas ainda iguais a ela.
+- `uv run python -m app.plan_check CAMINHO` confere a planilha real sem gravar: mostra só `OK` ou o erro (com a coordenada, quando houver), **nunca nome nem valor**.
 - Nenhum `.xlsx` entra no git: os testes geram o deles com `tests/plan_workbook.py`.
 
 ## Gastos fixos
@@ -267,7 +267,7 @@ Regras completas em `docs/specs/0015-login.md`.
 - Usuário único (o banco garante, em `users.singleton`), criado por `python -m app.auth create-user`; `reset-password` apaga sessões e tentativas.
 - A tentativa é gravada e confirmada **antes** de contar, sob um lock do processo (o app roda com um worker só): não troque a ordem, ou pedidos simultâneos furam o limite.
 - Senha atual errada em `POST /auth/password` é **403**: 401 significa "sem sessão".
-- Toda resposta da API leva `no-store`, e o 422 de `/auth` não devolve o que foi enviado (teria a senha).
+- Toda resposta da API leva `no-store`, e o 422 de `/auth` e de `/plan-imports` não devolve o que foi enviado (`core/no_echo.py`): teria a senha ou os valores do plano.
 - O custo do scrypt só muda nos testes (fixture `cheap_scrypt`); não o leia de variável de ambiente.
 
 ## Testes

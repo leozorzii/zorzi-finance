@@ -10,6 +10,7 @@ from decimal import Decimal
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
@@ -457,6 +458,29 @@ def test_two_confirmations_at_the_same_time(make_session, new_client, monkeypatc
         assert count(session, GoalVersion) == 10
 
 
+def test_losing_the_race_to_a_plan_that_is_undone_right_away(client, session, ids, monkeypatch):
+    """Quem perde a corrida é avisado, mesmo que a vencedora já tenha sumido na hora de conferir."""
+    choices = choices_for(ids)
+    confirm(client, choices)
+    monkeypatch.setattr(service, "blocked_destinations", lambda _session: set())
+    assert send(client, "/plan-imports", choices).status_code == 409
+
+    monkeypatch.setattr(goals_service, "find_goal", lambda *_args: None)
+    body = {"kind": "saving", "amount": "10.00"}
+    assert client.post("/goals", json=body).status_code == 409
+    assert count(session, Goal) == 4
+
+
+@pytest.mark.parametrize("path", ["/plan-imports", "/plan-imports/preview"])
+def test_invalid_form_never_echoes_what_was_sent(client, path):
+    """O 422 padrão do FastAPI devolve o conteúdo recebido; aqui ele teria nomes e valores."""
+    response = client.post(path, data={"file": "ALUGUEL PARTICULAR 1987,65", "choices": "{}"})
+
+    assert response.status_code == 422
+    assert "PARTICULAR" not in response.text
+    assert isinstance(response.json()["detail"], str)
+
+
 # --- Histórico e desfazer ---------------------------------------------------------------------
 
 
@@ -560,6 +584,21 @@ def test_edit_during_the_undo_waits_and_is_told(make_session, new_client, monkey
 
     assert response.json() == {"removed": 4, "kept": 0}
     assert statuses == [404]
+
+
+def test_undo_with_the_database_busy(client, session, choices, monkeypatch):
+    """No SQLite, outra gravação demorada faz esta desistir: é um aviso, e nada muda."""
+    created = confirm(client, choices)
+
+    def busy(*_args):
+        raise OperationalError("DELETE", {}, Exception("database is locked"))
+
+    monkeypatch.setattr(service, "_lock_versions", busy)
+    response = client.delete(f"/plan-imports/{created['id']}")
+
+    assert response.status_code == 409
+    assert "Tente de novo" in response.json()["detail"]
+    assert (count(session, PlanImport), count(session, Goal)) == (1, 4)
 
 
 def test_undo_unknown_import(client):

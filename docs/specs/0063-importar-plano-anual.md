@@ -99,7 +99,7 @@ no meio dos grupos.
 | Falha no meio da gravação | Nada é gravado |
 | Desfazer | Apaga as metas criadas. As que foram editadas depois ficam, e a resposta diz quantas |
 | Arquivo acima de 5 MB, ou acima de 50 MB descompactado | 413 |
-| Arquivo que não é `.xlsx`, ou está corrompido (inclusive célula escrita dentro de outra linha) | 422 em pt-BR. Um `.xlsm` tem a mesma estrutura e é lido; macros não rodam |
+| Arquivo que não é `.xlsx`, ou está corrompido (inclusive célula repetida ou escrita dentro de outra linha) | 422 em pt-BR. Um `.xlsm` tem a mesma estrutura e é lido; macros não rodam |
 | `TOTAL DESEMBOLSOS` depois da linha 2000 | 422: o leitor não vai além, para um arquivo malfeito não travar o app |
 | Coluna P mesclada entre várias contas | 422 com a linha: só a primeira célula de uma mesclagem tem o texto |
 

@@ -273,6 +273,33 @@ def test_cell_written_inside_another_row_is_refused():
     assert "corrompido" in error_of(sheet, patch=swap)
 
 
+def test_cell_written_twice_is_refused():
+    """O openpyxl ficaria com a última cópia: duas contas trocariam de valor sem mudar o total."""
+    sheet = plan_sheet()
+    rent, power = sheet.rows["3.1.1 ALUGUEL"], sheet.rows["3.1.2 ENERGIA"]
+
+    def duplicate(xml: str) -> str:
+        rows = {n: re.search(rf'<row r="{n}".*?</row>', xml)[0] for n in (rent, power)}
+        cells = {n: re.search(rf'<c r="B{n}".*?</c>', rows[n])[0] for n in rows}
+        for n, other in ((rent, power), (power, rent)):
+            copy = cells[other].replace(f'r="B{other}"', f'r="B{n}"')
+            xml = xml.replace(rows[n], rows[n].replace("</row>", f"{copy}</row>"))
+        return xml
+
+    assert "corrompido" in error_of(sheet, patch=duplicate)
+
+
+def test_row_written_twice_is_refused():
+    sheet = plan_sheet()
+    row = sheet.rows["3.1.3 IPTU"]
+
+    def duplicate(xml: str) -> str:
+        found = re.search(rf'<row r="{row}".*?</row>', xml)[0]
+        return xml.replace(found, found + found)
+
+    assert "corrompido" in error_of(sheet, patch=duplicate)
+
+
 def test_blank_rows_and_a_wrong_declared_size():
     """O Excel não escreve linhas vazias no XML, e outros programas declaram o tamanho errado."""
     sheet = plan_sheet()
