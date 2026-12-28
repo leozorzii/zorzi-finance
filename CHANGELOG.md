@@ -5,6 +5,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ## [Não lançado]
 
+## [0.2.0] - 2026-12-27
+
 ### Mudou
 
 - **O app agora pede login.** Depois de atualizar, crie o usuário uma vez, em `backend/`:
@@ -75,5 +77,6 @@ Primeira versão marcada. Reúne o que foi feito desde o início do projeto.
 - Sem login: use só no seu computador (#15)
 - Sem importador do Banco Inter (#14)
 
-[Não lançado]: https://github.com/leozorzii/zorzi-finance/compare/v0.1.0...main
+[Não lançado]: https://github.com/leozorzii/zorzi-finance/compare/v0.2.0...main
+[0.2.0]: https://github.com/leozorzii/zorzi-finance/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/leozorzii/zorzi-finance/releases/tag/v0.1.0
