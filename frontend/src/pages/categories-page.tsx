@@ -35,7 +35,10 @@ export function CategoriesPage() {
   })
   const remove = useMutation({
     mutationFn: (category: Category) => deleteCategory(category.id),
-    onSuccess: () => heading.current?.focus(),
+    onSuccess: (_, removed) => {
+      setEditing((current) => (current !== 'new' && current?.id === removed.id ? null : current))
+      heading.current?.focus()
+    },
     onSettled: refresh,
   })
 

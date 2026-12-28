@@ -25,7 +25,7 @@ def _conflict(error: service.CategoryConflictError) -> HTTPException:
 
 @router.get("", response_model=list[CategoryRead])
 def list_categories(session: Session = Depends(get_session)) -> list[Category]:
-    return list(session.scalars(select(Category).order_by(Category.name)))
+    return list(session.scalars(select(Category).order_by(Category.name_key, Category.name)))
 
 
 @router.post("", response_model=CategoryRead, status_code=status.HTTP_201_CREATED)

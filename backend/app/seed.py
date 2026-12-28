@@ -16,7 +16,8 @@ fora do git. As duas chaves são opcionais:
         {"kind": "saving", "amount": "0.00"}
       ]
     }
-Cada meta é criada uma vez só, valendo a partir do período atual; depois quem manda é a tela.
+Cada meta é criada uma vez só, valendo a partir do período atual; depois quem manda é a tela. Uma
+meta que cita uma categoria que não existe mais é pulada, com um aviso no log.
 """
 
 import hashlib

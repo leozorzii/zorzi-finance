@@ -19,6 +19,7 @@ from app.models import (
     Transaction,
 )
 from app.seed import SeedGoal, seed_defaults
+from app.services import categories as service
 from app.services.categorization import categorize, load_rule_set
 from app.services.rule_engine import RuleInput
 
@@ -325,3 +326,28 @@ def test_a_deleted_category_id_is_refused_elsewhere(client, session):
         files={"file": ("a.csv", csv, "text/csv")},
     )
     assert 400 <= response.status_code < 500
+
+
+def test_the_database_refuses_a_duplicate_that_slipped_past_the_check(client, monkeypatch):
+    """Dois pedidos ao mesmo tempo passam pela checagem: o índice único responde."""
+    monkeypatch.setattr(service, "_check_name_is_free", lambda *_args, **_kwargs: None)
+
+    assert create(client, "lazer").status_code == 409
+
+
+def test_the_database_keeps_a_category_used_after_the_check(client, session, monkeypatch):
+    category_id = create(client).json()["id"]
+    transaction = add_transaction(session, by_name(session, "Moradia"))
+    monkeypatch.setattr(service, "_uses", lambda *_args: [])
+
+    assert client.delete(f"/categories/{category_id}").status_code == 409
+
+    session.refresh(transaction)
+    assert str(transaction.category_id) == category_id
+    assert "Moradia" in names(client)
+
+
+def test_the_list_ignores_case_and_accent_in_the_order(client):
+    create(client, "água")
+
+    assert names(client).index("água") < names(client).index("Alimentação")

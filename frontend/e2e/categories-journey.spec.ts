@@ -45,6 +45,23 @@ test('criar uma categoria, usar em regras e metas, renomear e excluir', async ({
   })
 })
 
+test('um nome comprido cabe no celular, inclusive ao excluir', async ({ page }) => {
+  const name = 'Moradia e contas da casa de praia alugada'.slice(0, 40).trim()
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/categorias')
+  await page.getByRole('button', { name: 'Nova categoria' }).click()
+  const form = page.getByRole('form', { name: 'Nova categoria' })
+  await form.getByLabel('Nome').fill(name)
+  await form.getByRole('button', { name: 'Salvar categoria' }).click()
+
+  await page.getByRole('button', { name: `Excluir ${name}` }).click()
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow).toBe(0)
+
+  await page.getByRole('button', { name: 'Sim, excluir' }).click()
+  await expect(page.getByRole('button', { name: `Editar ${name}` })).toHaveCount(0)
+})
+
 test('a tela cabe no celular, e a barra cabe no computador', async ({ page }) => {
   for (const width of [375, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 800 })

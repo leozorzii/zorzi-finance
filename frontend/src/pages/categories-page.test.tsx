@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, screen, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockApi } from '@/test/fetch-mock'
@@ -73,6 +73,18 @@ describe('CategoriesPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Já existe')
     expect(screen.getByLabelText('Nome')).toHaveValue('lazer')
+  })
+
+  it('fecha o formulário da categoria que acabou de ser excluída', async () => {
+    mockApi({ ...base, 'DELETE /categories/c2': () => new Response(null, { status: 204 }) })
+    const user = userEvent.setup()
+    renderApp(<CategoriesPage />)
+
+    await user.click(await screen.findByRole('button', { name: 'Editar Moradia' }))
+    await user.click(screen.getByRole('button', { name: 'Excluir Moradia' }))
+    await user.click(screen.getByRole('button', { name: 'Sim, excluir' }))
+
+    await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
   })
 
   it('diz por que não excluiu', async () => {
