@@ -82,8 +82,11 @@ def test_origin_the_api_would_refuse_is_reported(capsys):
     upgrade("head")
     add_user()
 
-    output = run(capsys, ORIGIN, "https://pc.rede.ts.net")
+    refused = "https://pc.rede.ts.net"
 
-    assert "APP_ORIGINS" in output
-    assert "https://pc.rede.ts.net" in output
-    assert ORIGIN not in output
+    lines = run(capsys, ORIGIN, refused).splitlines()
+
+    assert lines == [
+        f"AVISO: A API vai recusar o login em {refused}: inclua o endereço em APP_ORIGINS "
+        "(backend/.env)."
+    ]
