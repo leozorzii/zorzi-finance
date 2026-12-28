@@ -1,9 +1,9 @@
 import uuid
-from datetime import date, datetime
+from datetime import date
 
 from pydantic import BaseModel, Field
 
-from app.schemas.common import Money
+from app.schemas.common import Money, UtcDateTime
 
 
 class RuleChangeChoice(BaseModel):
@@ -36,7 +36,7 @@ class RuleRunPreviewRead(BaseModel):
 
 class RuleRunRead(BaseModel):
     id: uuid.UUID
-    created_at: datetime
+    created_at: UtcDateTime
     changed: int
 
 
