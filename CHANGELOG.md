@@ -14,6 +14,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Adicionado
 
+- Backup automático do SQLite: um por dia ao subir o app e, se quiser, por uma tarefa do Windows
+  (`.\scripts\schedule-backup.ps1`). Guarda os 14 mais novos sem tocar nos manuais (#79)
 - `.\scripts\start.ps1` sobe o app com um comando, avisa o que falta e, com `-Tailscale`, liga o acesso pelos seus
   aparelhos (#78)
 - Categorias: criar categorias de gasto, renomear e trocar a cor de qualquer uma e excluir as que você criou e que

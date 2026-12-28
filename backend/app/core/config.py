@@ -15,6 +15,8 @@ class Settings(BaseSettings):
 
     database_url: str = f"sqlite:///{DEFAULT_DB_PATH.as_posix()}"
     debug: bool = False
+    # Onde `python -m app.backup` grava quando não recebe um nome.
+    backup_dir: Path = REPO_ROOT / "data" / "backups"
     # Dados pessoais do seed (pessoas conhecidas etc.); fica em data/, fora do git.
     seed_file: Path = REPO_ROOT / "data" / "seed.json"
     # Busca as taxas do CDI no Banco Central. A demo e o e2e desligam: nada de rede.

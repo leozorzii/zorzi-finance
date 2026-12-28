@@ -84,6 +84,11 @@ npm run e2e                        # Playwright; na primeira vez: npx playwright
 # subir o app para usar (API + front compilado); -Tailscale liga o `tailscale serve`, nunca o funnel
 .\scripts\start.ps1
 
+# backup com retenção (só apaga os auto-*.db); a tarefa diária do Windows usa o mesmo comando
+cd backend
+uv run python -m app.backup auto --keep 14
+.\scripts\schedule-backup.ps1       # na raiz; -Remove desfaz
+
 # modo demo (dados fictícios, banco separado)
 cd backend
 uv run python -m app.demo --serve  # API na 8010; no front, $env:API_PROXY_TARGET = "http://localhost:8010"

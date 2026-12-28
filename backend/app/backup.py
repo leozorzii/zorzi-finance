@@ -1,10 +1,14 @@
 """Backup e restauração do banco (spec 0015).
 
     uv run python -m app.backup create [arquivo]
+    uv run python -m app.backup auto [--keep N] [--once-per-day]
     uv run python -m app.backup restore <arquivo>
 
 Com o Docker Compose (Postgres), acrescente `--docker`. No SQLite o arquivo é `.db`; no Postgres,
 `.dump`. Sem um nome, o backup vai para `data/backups/`. Os dois têm dados reais: nunca no git.
+
+`auto` (só SQLite) grava um `auto-*.db` e apaga os automáticos mais antigos. Os outros arquivos da
+pasta (manuais e antes-de-restaurar) nunca são apagados.
 
 `create` copia o banco como ele está, sem olhar o esquema: serve para antes de atualizar.
 `restore` prepara tudo num banco à parte (restaura, migra, apaga as sessões) e só no fim troca o
@@ -17,6 +21,7 @@ Só importe `app.core.config` aqui: criar a conexão do app poderia criar `data/
 import argparse
 import functools
 import os
+import re
 import shutil
 import socket
 import sqlite3
@@ -32,9 +37,12 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import make_url
 
-from app.core.config import BACKEND_DIR, REPO_ROOT, settings
+from app.core.config import BACKEND_DIR, settings
 
-BACKUP_DIR = REPO_ROOT / "data" / "backups"
+BACKUP_DIR = settings.backup_dir.resolve()
+DEFAULT_KEEP = 14
+# Só o que `auto` cria: auto-AAAAMMDD-HHMMSS.db (com -N se o nome já existia).
+AUTO_NAME = re.compile(r"auto-(\d{8}-\d{6})(?:-(\d+))?\.db")
 DEFAULT_API_PORT = 8000
 CONFIRMATION = "RESTAURAR"
 # Uma restauração por vez, seja qual for a cópia do repositório. O arquivo não guarda nada.
@@ -166,11 +174,11 @@ def copy_database(source: Path, target: Path) -> None:
             origin.backup(destination)
 
 
-def create_sqlite(name: Path | None) -> Path:
+def create_sqlite(name: Path | None, prefix: str = "zorzi") -> Path:
     database = database_path()
     if not database.is_file():
         raise BackupError(f"O banco {database} não existe.")
-    target = target_path(name, ".db")
+    target = new_backup_path(prefix, ".db") if name is None else target_path(name, ".db")
     partial = target.with_name(f".partial-{uuid.uuid4().hex}.db")
     try:
         copy_database(database, partial)
@@ -181,6 +189,61 @@ def create_sqlite(name: Path | None) -> Path:
     finally:
         partial.unlink(missing_ok=True)
     return target
+
+
+def automatic_backups() -> list[Path]:
+    """Os de `auto`, do mais antigo ao mais novo. Um vazio é sobra de um processo morto."""
+    found = []
+    for path in BACKUP_DIR.glob("auto-*.db"):
+        match = AUTO_NAME.fullmatch(path.name)
+        if match and path.is_file() and path.stat().st_size > 0:
+            found.append(((match[1], int(match[2] or 1)), path))
+    return [path for _, path in sorted(found)]
+
+
+def prune(keep: int, newest: Path | None) -> None:
+    """Deixa `keep` automáticos. O recém-criado fica mesmo que o relógio tenha voltado."""
+    others = [path for path in automatic_backups() if path != newest]
+    room = keep - (newest is not None)
+    for path in others[: max(len(others) - room, 0)]:
+        try:
+            path.unlink()
+        except OSError:
+            print(f"Não consegui apagar o backup antigo {path}.", file=sys.stderr)
+
+
+def check_copy(path: Path) -> None:
+    """Um banco estragado ou zerado não pode, dia após dia, tomar o lugar dos backups bons."""
+    try:
+        with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as connection:
+            healthy = connection.execute("PRAGMA quick_check").fetchone() == ("ok",)
+            healthy = healthy and REQUIRED_TABLES <= table_names(connection)
+    except sqlite3.Error:
+        healthy = False
+    if not healthy:
+        path.unlink()
+        raise BackupError(
+            "O banco atual está estragado ou não é do Zorzi Finance. Os backups antigos ficaram."
+        )
+
+
+def auto_sqlite(keep: int, once_per_day: bool) -> str:
+    if make_url(settings.database_url).get_backend_name() != "sqlite":
+        raise BackupError("O backup automático é só para o SQLite. No Postgres, use create.")
+    today = f"auto-{datetime.now():%Y%m%d}-"
+    if once_per_day and any(path.name.startswith(today) for path in automatic_backups()):
+        return "O backup automático de hoje já existe."
+    path = create_sqlite(None, prefix="auto")
+    check_copy(path)
+    prune(keep, newest=path)
+    return f"Backup automático gravado em {path}."
+
+
+def positive(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("precisa ser 1 ou mais")
+    return number
 
 
 def table_names(connection: sqlite3.Connection) -> set[str]:
@@ -364,6 +427,11 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     create = commands.add_parser("create", help="grava um backup")
     create.add_argument("file", type=Path, nargs="?", help="padrão: data/backups/")
+    auto = commands.add_parser("auto", help="backup com retenção (só SQLite)")
+    auto.add_argument(
+        "--keep", type=positive, default=DEFAULT_KEEP, help="quantos automáticos guardar"
+    )
+    auto.add_argument("--once-per-day", action="store_true", help="não repete o backup de hoje")
     restore = commands.add_parser("restore", help="troca o banco atual pelo do backup")
     restore.add_argument("file", type=Path)
     restore.add_argument("--yes", action="store_true", help="não pede confirmação")
@@ -375,7 +443,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        if args.command == "create":
+        if args.command == "auto":
+            message = auto_sqlite(args.keep, args.once_per_day)
+        elif args.command == "create":
             create_backup = backup_docker.create if args.docker else create_sqlite
             path = create_backup(args.file)
             message = f"Backup gravado em {path}. Ele tem seus dados reais: guarde com cuidado."
