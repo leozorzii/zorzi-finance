@@ -44,8 +44,8 @@ const saving: Goal = {
 }
 const data: Goals = { month: '2026-12', goals: [saving, delivery] }
 const categories: Category[] = [
-  { id: 'c1', name: 'Delivery', color: 'tag-7', kind: 'expense' },
-  { id: 'c2', name: 'Renda', color: 'tag-2', kind: 'income' },
+  { id: 'c1', name: 'Delivery', color: 'tag-7', kind: 'expense', is_default: false },
+  { id: 'c2', name: 'Renda', color: 'tag-2', kind: 'income', is_default: false },
 ]
 
 const routes = (goals: Goals = data) => ({

@@ -16,11 +16,13 @@ fora do git. As duas chaves são opcionais:
         {"kind": "saving", "amount": "0.00"}
       ]
     }
-Cada meta é criada uma vez só, valendo a partir do período atual; depois quem manda é a tela.
+Cada meta é criada uma vez só, valendo a partir do período atual; depois quem manda é a tela. Uma
+meta que cita uma categoria que não existe mais é pulada, com um aviso no log.
 """
 
 import hashlib
 import json
+import logging
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -36,6 +38,8 @@ from app.models import Category, Rule
 from app.services.clock import today_in_sao_paulo
 from app.services.goals import create_goal, find_goal
 from app.services.text import normalize_text
+
+logger = logging.getLogger("zorzi")
 
 FALLBACK_CATEGORY = "Outros"
 INCOME_CATEGORY = "Renda"
@@ -233,17 +237,7 @@ def seed_defaults(
     goals: Sequence[SeedGoal] = (),
     today: date | None = None,
 ) -> None:
-    categories = {c.name: c for c in session.scalars(select(Category))}
-    for name, kind, color in DEFAULT_CATEGORIES:
-        if name not in categories:
-            categories[name] = Category(name=name)
-            session.add(categories[name])
-        elif not _category_is_untouched(categories[name], kind, color):
-            continue  # o usuário escolheu outro tipo ou outra cor
-        categories[name].kind = kind
-        categories[name].color = color
-        categories[name].seed_signature = _fingerprint(kind, color)
-    session.flush()
+    categories = _sync_categories(session)
 
     existing = {
         rule.seed_key: rule
@@ -258,6 +252,37 @@ def seed_defaults(
     _add_missing_goals(session, categories, goals, today or today_in_sao_paulo())
 
 
+def _sync_categories(session: Session) -> dict[str, Category]:
+    """Cria e atualiza as categorias padrão. Devolve cada uma pelo nome original (`seed_key`).
+
+    O nome atual é do usuário: o seed nunca o muda.
+    """
+    stored = list(session.scalars(select(Category)))
+    by_key = {c.seed_key: c for c in stored if c.seed_key is not None}
+    by_name = {normalize_text(c.name): c for c in stored}
+    found: dict[str, Category] = {}
+    for name, kind, color in DEFAULT_CATEGORIES:
+        category = by_key.get(name)
+        if category is None:
+            category = by_name.get(normalize_text(name))
+            if category is None:
+                category = Category(name=name, seed_key=name, kind=kind, color=color)
+                session.add(category)
+                category.seed_signature = _fingerprint(kind, color)
+            elif category.seed_key is None:
+                category.seed_key = name
+            else:
+                # Uma padrão nova com o nome que o usuário deu a outra: as regras usam essa.
+                found[name] = category
+                continue
+        found[name] = category
+        if _category_is_untouched(category, kind, color):
+            category.kind, category.color = kind, color
+            category.seed_signature = _fingerprint(kind, color)
+    session.flush()
+    return found
+
+
 def _add_missing_goals(
     session: Session,
     categories: dict[str, Category],
@@ -265,12 +290,18 @@ def _add_missing_goals(
     today: date,
 ) -> None:
     """Meta que já existiu (mesmo encerrada) é do usuário: o seed não mexe nela."""
+    by_name = {normalize_text(c.name): c for c in session.scalars(select(Category))}
     for goal in goals:
         category_id = None
         if goal.category is not None:
-            category = categories.get(goal.category)
-            if category is None or category.kind != "expense":
-                raise ValueError('seed.json: "goals" cita uma categoria de gasto que não existe.')
+            # A padrão vale pelo nome original, mesmo renomeada; as outras, pelo nome atual.
+            category = categories.get(goal.category) or by_name.get(normalize_text(goal.category))
+            if category is None:
+                # Pode ter sido renomeada ou excluída na tela: não impede o app de iniciar.
+                logger.warning('seed.json: uma meta de "goals" cita uma categoria que não existe.')
+                continue
+            if category.kind != "expense":
+                raise ValueError('seed.json: "goals" cita uma categoria que não é de gasto.')
             category_id = category.id
         if find_goal(session, goal.kind, goal.period, category_id) is None:
             create_goal(

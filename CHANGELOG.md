@@ -16,6 +16,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 - `.\scripts\start.ps1` sobe o app com um comando, avisa o que falta e, com `-Tailscale`, liga o acesso pelos seus
   aparelhos (#78)
+- Categorias: criar categorias de gasto, renomear e trocar a cor de qualquer uma e excluir as que você criou e que
+  nada usa. Antes de atualizar, faça o backup e rode `uv run alembic upgrade head` (#64)
 - Dá para usar o app no celular e em outros aparelhos seus pelo Tailscale, com HTTPS e sem publicar na internet
 - Backup e restauração do banco: `uv run python -m app.backup create` e `restore` (no Docker, com `--docker`). Faça o
   backup antes de atualizar (#15)
@@ -28,6 +30,7 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Corrigido
 
+- Importar: um arquivo grande demais é recusado antes de ser enviado por inteiro
 - Metas: uma meta que termina no futuro continua ativa até lá, em vez de aparecer como encerrada (#63)
 - Login: uma falha de rede ou do servidor ao conferir a sessão esconde a tela sem perder o formulário pela metade, também
   durante a troca de senha (#66)

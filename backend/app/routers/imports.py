@@ -3,9 +3,11 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.routing import APIRoute
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.body_limit import limited_body_route
 from app.core.database import get_session
 from app.importers.base import ImportFileError
 from app.models import Account, ImportLog
@@ -23,9 +25,16 @@ from app.services.importing import (
     undo_import,
 )
 
-router = APIRouter(prefix="/imports", tags=["imports"])
-
 MAX_FILE_BYTES = 5 * 1024 * 1024
+# O arquivo, as correções e a moldura do multipart. É o mesmo teto do nginx (`6m`).
+MAX_BODY_BYTES = MAX_FILE_BYTES + 1024 * 1024
+TOO_LARGE = "Arquivo maior que 5 MB."
+
+router = APIRouter(
+    prefix="/imports",
+    tags=["imports"],
+    route_class=limited_body_route(APIRoute, MAX_BODY_BYTES, TOO_LARGE),
+)
 
 
 def _unprocessable(message: str) -> HTTPException:
@@ -42,7 +51,7 @@ def _get_account(session: Session, account_id: uuid.UUID) -> Account:
 async def _read_upload(file: UploadFile) -> bytes:
     content = await file.read(MAX_FILE_BYTES + 1)
     if len(content) > MAX_FILE_BYTES:
-        raise HTTPException(status_code=413, detail="Arquivo maior que 5 MB.")
+        raise HTTPException(status_code=413, detail=TOO_LARGE)
     return content
 
 
