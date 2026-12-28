@@ -6,6 +6,7 @@ import type {
   AccountUpdate,
   AccountUpdated,
   Category,
+  CategoryInput,
   FixedExpenseInput,
   FixedExpenses,
   PaymentInput,
@@ -37,6 +38,13 @@ import type {
 export const fetchAccounts = () => request<Account[]>('/accounts')
 
 export const fetchCategories = () => request<Category[]>('/categories')
+
+export const createCategory = (data: CategoryInput) => sendJson<Category>('POST', '/categories', data)
+
+export const updateCategory = (id: string, data: CategoryInput) =>
+  sendJson<Category>('PATCH', `/categories/${id}`, data)
+
+export const deleteCategory = (id: string) => request<void>(`/categories/${id}`, { method: 'DELETE' })
 
 export const fetchImports = () => request<ImportLog[]>('/imports')
 

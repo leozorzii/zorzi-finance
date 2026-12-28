@@ -50,8 +50,8 @@ const phone = occurrence({
   payment: { paid_on: '2026-12-05', amount: '49.90', transaction: null },
 })
 const categories: Category[] = [
-  { id: 'c1', name: 'Saúde', color: 'tag-3', kind: 'expense' },
-  { id: 'c2', name: 'Renda', color: 'tag-2', kind: 'income' },
+  { id: 'c1', name: 'Saúde', color: 'tag-3', kind: 'expense', is_default: false },
+  { id: 'c2', name: 'Renda', color: 'tag-2', kind: 'income', is_default: false },
 ]
 
 const routes = (list: FixedExpenses = data([gym, phone])) => ({

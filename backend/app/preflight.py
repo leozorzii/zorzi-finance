@@ -1,5 +1,7 @@
 """O que o `scripts/start.ps1` confere antes de subir o app. Só lê e avisa: não migra nada.
 
+Sai com 1 se o banco não existe: a API criaria um arquivo vazio no lugar dele.
+
     uv run python -m app.preflight --origin http://localhost:5173
 
 Só importe `app.core.config` aqui: criar a conexão do app poderia criar `data/`.
@@ -78,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     ]
     for warning in warnings:
         print(f"AVISO: {warning}")
-    return 0
+    return 1 if database_is_missing() else 0
 
 
 if __name__ == "__main__":

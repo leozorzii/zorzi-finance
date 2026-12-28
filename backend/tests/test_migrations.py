@@ -385,3 +385,46 @@ def test_plan_imports_migration_keeps_the_goals_when_it_goes_down(
         assert c.scalar(text("SELECT count(*) FROM goal_versions")) == 1
     command.upgrade(config, "head")
     assert "plan_import_goals" in inspect(empty_db).get_table_names()
+
+
+def test_category_keys_migration_recognizes_the_defaults(empty_db: Engine, config: Config) -> None:
+    command.upgrade(config, "0003")
+    insert_old_data(empty_db)
+    command.upgrade(config, "0012")
+    insert = text(
+        "INSERT INTO categories (id, name, kind, created_at) "
+        "VALUES (:id, :name, 'expense', '2026-12-01 10:00:00')"
+    )
+    with empty_db.begin() as c:
+        c.execute(insert, {"id": uuid.uuid4().hex, "name": "Saúde"})
+    transactions = text("SELECT id, category_id FROM transactions ORDER BY id")
+    with empty_db.connect() as c:
+        before = c.execute(transactions).all()
+
+    command.upgrade(config, "head")
+
+    with empty_db.connect() as c:
+        keys = c.execute(
+            text("SELECT name_key, seed_key FROM categories WHERE name = 'Saúde'")
+        ).one()
+        assert tuple(keys) == ("SAUDE", "Saúde")
+        missing = "SELECT count(*) FROM categories WHERE name_key IS NULL"
+        assert c.scalar(text(missing)) == 0
+        assert c.execute(transactions).all() == before
+    with pytest.raises(IntegrityError), empty_db.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO categories (id, name, name_key, kind, created_at) "
+                "VALUES (:id, 'saude', 'SAUDE', 'expense', '2026-12-01 10:00:00')"
+            ),
+            {"id": uuid.uuid4().hex},
+        )
+
+    command.downgrade(config, "0012")
+
+    columns = {column["name"] for column in inspect(empty_db).get_columns("categories")}
+    assert not columns & {"name_key", "seed_key"}
+    with empty_db.connect() as c:
+        assert c.execute(transactions).all() == before
+    command.upgrade(config, "head")
+    command.check(config)

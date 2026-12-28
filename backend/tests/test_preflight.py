@@ -37,14 +37,14 @@ def add_user() -> None:
     engine.dispose()
 
 
-def run(capsys, *origins: str) -> str:
+def run(capsys, *origins: str, code: int = 0) -> str:
     argv = [part for origin in origins or (ORIGIN,) for part in ("--origin", origin)]
-    assert preflight.main(argv) == 0
+    assert preflight.main(argv) == code
     return capsys.readouterr().out
 
 
-def test_missing_database_is_reported_and_not_created(database, capsys):
-    output = run(capsys)
+def test_missing_database_stops_the_start_and_is_not_created(database, capsys):
+    output = run(capsys, code=1)
 
     assert "ainda não existe" in output
     assert "alembic upgrade head" in output

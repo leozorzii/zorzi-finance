@@ -1,4 +1,4 @@
-import { CalendarClock, ChartPie, Ellipsis, FileUp, ListChecks, PiggyBank, ReceiptText, Repeat, Target, WalletCards } from 'lucide-react'
+import { CalendarClock, ChartPie, Ellipsis, FileUp, ListChecks, PiggyBank, ReceiptText, Repeat, Tags, Target, WalletCards } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router'
@@ -22,6 +22,7 @@ const MORE: NavItem[] = [
   { to: '/gastos-fixos', label: 'Gastos fixos', short: 'Fixos', icon: Repeat },
   { to: '/investimentos', label: 'Investimentos', short: 'Investir', icon: PiggyBank },
   { to: '/parcelas', label: 'Parcelas', short: 'Parcelas', icon: CalendarClock },
+  { to: '/categorias', label: 'Categorias', short: 'Categorias', icon: Tags },
   { to: '/regras', label: 'Regras', short: 'Regras', icon: ListChecks },
   { to: '/contas', label: 'Contas', short: 'Contas', icon: WalletCards },
 ]
@@ -30,7 +31,7 @@ const itemClass = (active: boolean) =>
   cn(
     'inline-flex items-center font-medium transition-colors',
     'max-md:min-h-14 max-md:flex-col max-md:justify-center max-md:gap-1 max-md:text-[11px]',
-    'md:min-h-11 md:rounded-full md:px-2.5 md:text-sm xl:px-4',
+    'md:min-h-11 md:rounded-full md:px-2.5 md:text-sm 2xl:px-4',
     active ? 'text-foreground md:bg-secondary max-md:text-bank-ink' : 'text-muted-foreground hover:text-foreground',
   )
 
@@ -53,8 +54,8 @@ function Item({ to, label, short, icon: Icon, onClick }: NavItem & { onClick: ()
 /**
  * No computador, os links ficam na barra do topo; no celular, numa barra fixa no rodapé, ao alcance
  * do polegar. Como não cabem todos em telas estreitas, os demais ficam atrás de "Mais" (abaixo
- * de `lg`). É a mesma lista de links em qualquer tela: o CSS decide se o grupo aparece solto
- * (`lg:contents`) ou como um painel que abre e fecha.
+ * de `xl`). É a mesma lista de links em qualquer tela: o CSS decide se o grupo aparece solto
+ * (`xl:contents`) ou como um painel que abre e fecha.
  */
 export function AppNav() {
   const [open, setOpen] = useState(false)
@@ -105,7 +106,7 @@ export function AppNav() {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}
-        className={cn(itemClass(insideMore), 'cursor-pointer lg:hidden md:gap-1')}
+        className={cn(itemClass(insideMore), 'cursor-pointer xl:hidden md:gap-1')}
       >
         <Ellipsis aria-hidden className="size-5 md:size-4" />
         <span>Mais</span>
@@ -113,10 +114,10 @@ export function AppNav() {
       <div
         id={panelId}
         className={cn(
-          'lg:contents',
-          'max-lg:absolute max-lg:right-2 max-lg:w-48 max-lg:flex-col max-lg:rounded-2xl max-lg:border max-lg:border-border max-lg:bg-popover max-lg:p-2 max-lg:shadow-lg',
-          'max-md:bottom-full max-md:mb-2 md:max-lg:left-auto md:max-lg:top-full md:max-lg:z-50 md:max-lg:mt-2',
-          open ? 'max-lg:flex' : 'max-lg:hidden',
+          'xl:contents',
+          'max-xl:absolute max-xl:right-2 max-xl:w-48 max-xl:flex-col max-xl:rounded-2xl max-xl:border max-xl:border-border max-xl:bg-popover max-xl:p-2 max-xl:shadow-lg',
+          'max-md:bottom-full max-md:mb-2 md:max-xl:left-auto md:max-xl:top-full md:max-xl:z-50 md:max-xl:mt-2',
+          open ? 'max-xl:flex' : 'max-xl:hidden',
         )}
       >
         {MORE.map((item) => (
