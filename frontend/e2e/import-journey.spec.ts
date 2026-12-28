@@ -94,7 +94,7 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
     // Sem o lançamento, o gasto fixo volta a ficar em aberto.
     await page.goto('/gastos-fixos?mes=2026-11')
     const card = page.getByRole('article', { name: FIXED.name })
-    await expect(card.getByRole('button', { name: /como pago$/ })).toBeVisible()
+    await expect(card.getByRole('button', { name: /^Marcar como pago/ })).toBeVisible()
     await expect(card.getByRole('button', { name: /^Desmarcar/ })).toHaveCount(0)
   })
 

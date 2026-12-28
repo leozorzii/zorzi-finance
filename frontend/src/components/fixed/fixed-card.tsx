@@ -141,7 +141,7 @@ export function FixedCard({
           ) : (
             <button
               type="button"
-              aria-label={`Marcar ${item.name} como pago`}
+              aria-label={`Marcar como pago: ${item.name}`}
               className={primaryButtonClass}
               onClick={() => setForm('pay')}
             >

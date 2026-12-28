@@ -9,6 +9,7 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 - Os históricos de importações, planos anuais e reaplicações de regras mostram o horário no seu fuso; no SQLite
   apareciam 3 h adiantados (#83)
+- Gastos fixos: o botão "Marcar como pago" é anunciado começando pelo texto visível, seguido do nome do gasto
 
 ## [0.2.0] - 2026-12-27
 

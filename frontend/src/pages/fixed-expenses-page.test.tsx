@@ -118,7 +118,7 @@ describe('FixedExpensesPage', () => {
     renderApp(<FixedExpensesPage />)
     const article = await card('Academia')
 
-    await user.click(within(article).getByRole('button', { name: 'Marcar Academia como pago' }))
+    await user.click(within(article).getByRole('button', { name: 'Marcar como pago: Academia' }))
     const value = within(article).getByLabelText('Valor pago (R$)')
     expect(value).toHaveValue('99,90')
     await user.clear(value)
