@@ -7,6 +7,7 @@ import { AuthGate } from '@/components/auth/auth-gate'
 import { ApiError } from '@/lib/api'
 import { AccountsPage } from '@/pages/accounts-page'
 import { BillPaymentsPage } from '@/pages/bill-payments-page'
+import { CategoriesPage } from '@/pages/categories-page'
 import { DashboardPage } from '@/pages/dashboard-page'
 import { FixedExpensesPage } from '@/pages/fixed-expenses-page'
 import { GoalsPage } from '@/pages/goals-page'
@@ -46,6 +47,7 @@ export default function App() {
                   <Route path="/gastos-fixos" element={<FixedExpensesPage />} />
                   <Route path="/investimentos" element={<InvestmentsPage />} />
                   <Route path="/parcelas" element={<InstallmentsPage />} />
+                  <Route path="/categorias" element={<CategoriesPage />} />
                   <Route path="/regras" element={<RulesPage />} />
                   <Route path="/contas" element={<AccountsPage />} />
                   <Route path="/senha" element={<PasswordPage />} />

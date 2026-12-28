@@ -1,0 +1,61 @@
+import { expect, test } from '@playwright/test'
+import { logIn } from './login.ts'
+
+// O banco é o mesmo para todos os arquivos de teste, então este apaga o que cria.
+test.beforeEach(({ page }) => logIn(page))
+
+test('criar uma categoria, usar em regras e metas, renomear e excluir', async ({ page }) => {
+  await test.step('criar', async () => {
+    await page.goto('/categorias')
+    await page.getByRole('button', { name: 'Nova categoria' }).click()
+    const form = page.getByRole('form', { name: 'Nova categoria' })
+    await form.getByLabel('Nome').fill('Moradia')
+    await form.getByTitle('Marrom').click()
+    await form.getByRole('button', { name: 'Salvar categoria' }).click()
+    await expect(page.getByRole('button', { name: 'Editar Moradia' })).toBeVisible()
+  })
+
+  await test.step('aparece em Regras e em Metas', async () => {
+    await page.goto('/regras')
+    await page.getByRole('button', { name: 'Nova regra' }).click()
+    await page.getByRole('form', { name: 'Nova regra' }).getByLabel('Vai para a categoria').selectOption({ label: 'Moradia' })
+
+    await page.goto('/metas')
+    await page.getByRole('button', { name: 'Nova meta' }).click()
+    await expect(page.getByRole('option', { name: 'Moradia', exact: true })).toBeAttached()
+  })
+
+  await test.step('um nome que já existe dá erro', async () => {
+    await page.goto('/categorias')
+    await page.getByRole('button', { name: 'Editar Moradia' }).click()
+    const form = page.getByRole('form', { name: 'Editar Moradia' })
+    await form.getByLabel('Nome').fill('saude')
+    await form.getByRole('button', { name: 'Salvar categoria' }).click()
+    await expect(form.getByRole('alert')).toContainText('Já existe uma categoria')
+
+    await form.getByLabel('Nome').fill('Casa')
+    await form.getByRole('button', { name: 'Salvar categoria' }).click()
+    await expect(page.getByRole('button', { name: 'Editar Casa' })).toBeVisible()
+  })
+
+  await test.step('excluir', async () => {
+    await page.getByRole('button', { name: 'Excluir Casa' }).click()
+    await page.getByRole('button', { name: 'Sim, excluir' }).click()
+    await expect(page.getByRole('button', { name: 'Editar Casa' })).toHaveCount(0)
+  })
+})
+
+test('a tela cabe no celular, e a barra cabe no computador', async ({ page }) => {
+  for (const width of [375, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/categorias')
+    await page.getByRole('button', { name: 'Nova categoria' }).click()
+    const overflow = await page.evaluate(() => {
+      const root = document.documentElement
+      const nav = document.querySelector('nav[aria-label="Principal"]')!
+      const header = nav.parentElement!
+      return [root.scrollWidth - root.clientWidth, nav.scrollWidth - nav.clientWidth, header.scrollWidth - header.clientWidth]
+    })
+    expect(overflow, `largura ${width}`).toEqual([0, 0, 0])
+  }
+})

@@ -9,9 +9,9 @@ import { renderApp } from '@/test/render-app'
 import type { Category, PlanImport, PlanPreview, PlanSplit } from '@/types/api'
 
 const categories: Category[] = [
-  { id: 'c1', name: 'Alimentação', color: 'tag-3', kind: 'expense' },
-  { id: 'c2', name: 'Lazer', color: 'tag-5', kind: 'expense' },
-  { id: 'c3', name: 'Renda', color: 'tag-2', kind: 'income' },
+  { id: 'c1', name: 'Alimentação', color: 'tag-3', kind: 'expense', is_default: false },
+  { id: 'c2', name: 'Lazer', color: 'tag-5', kind: 'expense', is_default: false },
+  { id: 'c3', name: 'Renda', color: 'tag-2', kind: 'income', is_default: false },
 ]
 const zero: PlanSplit = { limits: '0.00', saving: '0.00', skipped: '0.00', pending: '0.00', total: '0.00' }
 const preview = (over: Partial<PlanPreview> = {}): PlanPreview => ({

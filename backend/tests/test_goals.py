@@ -378,9 +378,9 @@ def test_invalid_seed_goals_fail_loudly(tmp_path, content):
         load_goals(write_seed(tmp_path, content))
 
 
-def test_seed_goal_with_unknown_category_fails(session, tmp_path):
+def test_seed_goal_with_a_category_that_is_not_an_expense_fails(session, tmp_path):
     path = write_seed(
-        tmp_path, '{"goals": [{"kind": "category", "category": "Nada", "amount": "1.00"}]}'
+        tmp_path, '{"goals": [{"kind": "category", "category": "Renda", "amount": "1.00"}]}'
     )
 
     with pytest.raises(ValueError, match="categoria"):

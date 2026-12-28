@@ -38,7 +38,7 @@ Regras no histórico, contas, relatório CSV e correções de regras e busca ent
 - [x] Metas com progresso e histórico: limite por categoria ou do mês e meta de aporte (`services/goals.py`, tela `/metas`, PR #25)
 - [x] Importar o plano anual de uma planilha `.xlsx` como metas, com prévia e desfazer (`services/plan_imports.py`, issue #63)
 - [ ] Rodar `app.plan_check` na planilha original (a leitura só foi testada com a versão fictícia)
-- [ ] Criar categorias pela interface: sem Moradia, Transporte e Dívidas, boa parte do plano fica de fora (issue #64)
+- [x] Criar categorias pela interface (issue #64, tela `/categorias`, spec 0064)
 - [ ] Plano do ano seguinte numa meta que já existe (em aberto na spec 0063; decidir antes de janeiro de 2028)
 
 ## Fase 3: importers do Inter, gastos fixos, parcelas futuras, transferências internas

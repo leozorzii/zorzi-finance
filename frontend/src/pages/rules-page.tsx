@@ -109,7 +109,7 @@ export function RulesPage() {
           </button>
         </StateMessage>
       ) : rules.data.length === 0 ? (
-        <StateMessage>Nenhuma regra. Sem regras, os lançamentos entram como Outros ou Renda.</StateMessage>
+        <StateMessage>Nenhuma regra. Sem regras, os lançamentos entram nas categorias de reserva (de gasto ou de renda).</StateMessage>
       ) : (
         <section aria-label="Lista de regras">
           <RuleList

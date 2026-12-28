@@ -40,6 +40,13 @@ export interface Category {
   name: string
   color: string | null
   kind: 'expense' | 'income' | 'transfer' | 'investment' | 'pending'
+  /** Categoria que vem com o app: pode ser renomeada e recolorida, mas não excluída. */
+  is_default: boolean
+}
+
+export interface CategoryInput {
+  name: string
+  color: string
 }
 
 export type PreviewStatus = 'new' | 'duplicate'

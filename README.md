@@ -69,6 +69,7 @@ são inventados.
 | 🎯 | **Metas**: limite por categoria (semana ou mês), limite total do mês e meta de aporte, com histórico. Dá para importar o plano do ano de uma planilha `.xlsx` | ✅ pronto |
 | 🗓️ | **Parcelas** futuras: o que ainda vai cair em cada fatura, a partir do que foi importado | ✅ pronto |
 | 🧾 | **Gastos fixos** fora da fatura, com vencimento, marcação de pago e lançamento sugerido | ✅ pronto |
+| 🗂️ | **Categorias**: crie as suas, renomeie e escolha a cor entre as do tema | ✅ pronto |
 | ↩️ | **Reembolsos** marcados pelo banco abatem o gasto da categoria | ✅ pronto |
 | 💳 | **Pagamento de fatura** do extrato ligado ao recebimento no cartão, com a sua confirmação (botão na tela Transações) | ✅ pronto |
 | 🏦 | Importar **Banco Inter** (conta e cartão) | ⏳ aguarda CSV de exemplo |

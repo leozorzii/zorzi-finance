@@ -30,6 +30,15 @@ export const queryKeys = {
   dashboard: (bank: Bank, month: string | null, basis: DateBasis) => ['dashboard', bank, month, basis] as const,
 }
 
+/** Chame depois de criar, renomear, recolorir ou excluir uma categoria. */
+export function invalidateCategoryData(client: QueryClient): void {
+  // Nome e cor aparecem em tudo o que é calculado a partir dos lançamentos, nas regras e nas prévias.
+  invalidateTransactionData(client)
+  for (const queryKey of [queryKeys.categories, queryKeys.rules, queryKeys.planPreviewAll]) {
+    void client.invalidateQueries({ queryKey })
+  }
+}
+
 /**
  * Chame depois de qualquer mudança em lançamentos (importar, desfazer, trocar categoria, mudar os
  * dias do cartão, reaplicar regras): tudo o que é calculado a partir deles precisa ser relido.
