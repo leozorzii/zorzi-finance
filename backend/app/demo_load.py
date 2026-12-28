@@ -58,9 +58,15 @@ _DEMO_GOALS = [
 ]
 
 
+def _default_category_ids(session: Session) -> dict[str, uuid.UUID]:
+    """Pelo nome original: renomear uma categoria na demo não quebra a próxima carga."""
+    query = select(Category).where(Category.seed_key.is_not(None))
+    return {c.seed_key: c.id for c in session.scalars(query)}
+
+
 def _load_goals(session: Session, today: date) -> None:
     """Metas fictícias desde o primeiro mês da demo, para haver histórico."""
-    categories = {c.name: c.id for c in session.scalars(select(Category))}
+    categories = _default_category_ids(session)
     start = first_day_of_window(today)
     for kind, period, name, values in _DEMO_GOALS:
         category_id = categories[name] if name else None
@@ -90,7 +96,7 @@ _DEMO_FIXED = [
 
 def _load_fixed_expenses(session: Session, today: date) -> None:
     """Gastos fixos fictícios, pagos nos meses passados. Só mexe no que acabou de criar."""
-    categories = {c.name: c.id for c in session.scalars(select(Category))}
+    categories = _default_category_ids(session)
     existing = set(session.scalars(select(FixedExpense.name)))
     start = first_day_of_window(today)
     for name, category, amount, due_day, paid_how in _DEMO_FIXED:
