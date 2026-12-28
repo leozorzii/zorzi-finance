@@ -36,7 +36,7 @@ prioriza clareza a "esperteza".
 | Problema | Como foi resolvido |
 |---|---|
 | Reimportar um arquivo não pode duplicar lançamentos | [Hash de deduplicação](#deduplicação) único por conta, com os limites documentados |
-| Dinheiro não pode ter erro de arredondamento | [`Decimal` de ponta a ponta](#dinheiro-sem-float), inclusive contornando o `NUMERIC` do SQLite |
+| Dinheiro não pode ter erro de arredondamento | [`Decimal` no backend e string decimal na API](#dinheiro-sem-float); o painel soma em centavos inteiros |
 | Compra no cartão e saída do dinheiro têm datas diferentes | [Duas datas por lançamento](#as-duas-datas) e alternância no painel |
 | Mudar uma regra não pode estragar o histórico | [Reaplicação com prévia e desfazer](#regras-reversíveis) |
 | Dados financeiros exigem controle de acesso | [API negada por padrão](#login-e-acesso): rota nova já nasce protegida |
@@ -144,6 +144,7 @@ flowchart TD
     subgraph api["API FastAPI"]
         MW["middlewares<br/>no-store, Host, AccessGate<br/>(origem e sessão)"] --> ROUTERS["routers<br/>endpoints + schemas Pydantic"]
         ROUTERS --> SVC["services<br/>regras de negócio"]
+        ROUTERS -- "consultas simples" --> ORM
         SVC --> IMP["importers<br/>CSV e .xlsx"]
         SVC --> ENG["rule_engine<br/>função pura"]
         SVC --> ORM["models<br/>SQLAlchemy 2"]
