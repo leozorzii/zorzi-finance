@@ -310,7 +310,7 @@ Depois da primeira vez, para usar o app basta um comando, no PowerShell, na raiz
 ```
 
 Ele sobe a API (sem `--reload`) e a interface compilada, recusa portas já ocupadas e avisa, sem mexer em nada, se o
-banco não está na última migração ou se falta o usuário. Para outras portas, use `-ApiPort` e `-FrontPort` e inclua o
+banco não está na última migração ou se falta o usuário (sem banco, ele para e mostra o que rodar). Para outras portas, use `-ApiPort` e `-FrontPort` e inclua o
 endereço novo em `APP_ORIGINS`. Se o Windows bloquear o script, rode
 `powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1`. Para mexer no código, continue com os comandos acima,
 que recarregam sozinhos.

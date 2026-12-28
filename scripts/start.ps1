@@ -5,7 +5,7 @@
   .\scripts\start.ps1              # http://localhost:5173
   .\scripts\start.ps1 -Tailscale   # e liga o `tailscale serve`, para os seus outros aparelhos
 .NOTES
-  Não migra o banco nem cria o usuário: só avisa. Outras portas pedem o endereço novo em
+  Não migra o banco nem cria o usuário: avisa (e, sem banco, não sobe). Outras portas pedem o endereço novo em
   APP_ORIGINS (backend/.env).
 #>
 param(
@@ -64,13 +64,15 @@ $previousProxy = $env:API_PROXY_TARGET
 $exitCode = 0
 Push-Location $backend
 try {
-    & uv run python -m app.preflight @origins
-    if ($LASTEXITCODE -ne 0) { throw 'A conferência do backend falhou (mensagem acima).' }
-
     Set-Location $frontend
     Write-Host '--- Compilando a interface ---'
     & npm.cmd run build
     if ($LASTEXITCODE -ne 0) { throw 'O build do front falhou.' }
+
+    # Depois do build, para os avisos não sumirem no meio da saída dele.
+    Set-Location $backend
+    & uv run python -m app.preflight @origins
+    if ($LASTEXITCODE -ne 0) { throw 'Não dá para subir o app (mensagem acima).' }
 
     # Os processos são chamados direto (sem `uv run` e `npm run` no meio), para encerrar limpo.
     $python = Join-Path $backend '.venv\Scripts\python.exe'
