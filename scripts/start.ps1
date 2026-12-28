@@ -5,13 +5,15 @@
   .\scripts\start.ps1              # http://localhost:5173
   .\scripts\start.ps1 -Tailscale   # e liga o `tailscale serve`, para os seus outros aparelhos
 .NOTES
+  Faz o backup do dia (SQLite), a não ser com -NoBackup.
   Não migra o banco nem cria o usuário: só avisa. Outras portas pedem o endereço novo em
   APP_ORIGINS (backend/.env).
 #>
 param(
     [int]$ApiPort = 8000,
     [int]$FrontPort = 5173,
-    [switch]$Tailscale
+    [switch]$Tailscale,
+    [switch]$NoBackup
 )
 
 $root = Split-Path $PSScriptRoot -Parent
@@ -64,6 +66,14 @@ $previousProxy = $env:API_PROXY_TARGET
 $exitCode = 0
 Push-Location $backend
 try {
+    # Antes da conferência: se for preciso migrar, a cópia já existe. Se falhar, só avisa.
+    if (-not $NoBackup) {
+        & uv run python -m app.backup auto --once-per-day
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host 'AVISO: o backup de hoje não foi feito (mensagem acima).' -ForegroundColor Yellow
+        }
+    }
+
     & uv run python -m app.preflight @origins
     if ($LASTEXITCODE -ne 0) { throw 'A conferência do backend falhou (mensagem acima).' }
 

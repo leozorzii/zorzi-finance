@@ -309,7 +309,7 @@ Depois da primeira vez, para usar o app basta um comando, no PowerShell, na raiz
 .\scripts\start.ps1    # http://localhost:5173; Ctrl+C encerra tudo
 ```
 
-Ele sobe a API (sem `--reload`) e a interface compilada, recusa portas já ocupadas e avisa, sem mexer em nada, se o
+Ele faz o [backup do dia](#backup-automático-sqlite), sobe a API (sem `--reload`) e a interface compilada, recusa portas já ocupadas e avisa, sem mexer em nada, se o
 banco não está na última migração ou se falta o usuário. Para outras portas, use `-ApiPort` e `-FrontPort` e inclua o
 endereço novo em `APP_ORIGINS`. Se o Windows bloquear o script, rode
 `powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1`. Para mexer no código, continue com os comandos acima,
@@ -382,7 +382,26 @@ interrompida no meio (queda de energia, janela fechada), ele continua lá, com u
 mostra na tela: não o apague. Quando há `-journal` ou `-wal` no SQLite, são guardadas duas cópias de segurança.
 
 O backup tem os seus dados reais, sem criptografia. Guarde uma cópia fora deste computador, em lugar seu, e nunca
-no git. Nada é feito sozinho: rode o `create` de tempos em tempos.
+no git.
+
+#### Backup automático (SQLite)
+
+O `start.ps1` faz um backup por dia ao subir o app (`-NoBackup` pula). Para não depender de abrir o app, registre uma
+tarefa diária no Agendador do Windows, na raiz do repositório e sem administrador:
+
+```powershell
+.\scripts\schedule-backup.ps1                        # todo dia às 12:00
+.\scripts\schedule-backup.ps1 -Time 21:30 -Keep 30   # troca o horário e quantos guardar
+.\scripts\schedule-backup.ps1 -Remove
+```
+
+Se o computador estava desligado no horário, a tarefa roda depois que você entrar. Ela não mostra janela: para conferir,
+use `Get-ScheduledTaskInfo -TaskName 'Zorzi Finance - backup diario'` (`LastTaskResult` 0 é sucesso) ou olhe a data do
+arquivo mais novo. Se mover a pasta do repositório, registre de novo.
+
+Os dois usam `uv run python -m app.backup auto`, que grava `data/backups/auto-*.db` e guarda os 14 mais novos
+(`--keep`). Só esses são apagados: os manuais (`zorzi-*`), os com nome seu e os `antes-de-restaurar-*` ficam. Para outra
+pasta (um disco externo, por exemplo), defina `BACKUP_DIR` em `backend/.env`. No Postgres não há backup automático.
 
 **Para atualizar o app**, faça o backup antes de migrar o banco. Pare a API e, na raiz do repositório:
 
@@ -522,7 +541,8 @@ zorzi-finance/
 - **As metas usam a data da compra**, mesmo com o painel em data de caixa.
 - **O app acessa o Banco Central** para buscar a taxa do CDI ([como desligar](#investimentos)).
 - Deduplicação no cartão tem os limites descritos em [Deduplicação](#deduplicação).
-- O [backup](#backup-restauração-e-atualização) é manual, sem agendamento nem criptografia.
+- O [backup](#backup-restauração-e-atualização) não tem criptografia, e o automático (só SQLite) fica no mesmo
+  computador, a menos que você aponte `BACKUP_DIR` para outro lugar.
 
 ## Privacidade e segurança
 
