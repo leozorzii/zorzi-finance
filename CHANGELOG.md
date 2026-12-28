@@ -14,6 +14,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Adicionado
 
+- `.\scripts\start.ps1` sobe o app com um comando, avisa o que falta e, com `-Tailscale`, liga o acesso pelos seus
+  aparelhos (#78)
 - Categorias: criar categorias de gasto, renomear e trocar a cor de qualquer uma e excluir as que você criou e que
   nada usa. Antes de atualizar, faça o backup e rode `uv run alembic upgrade head` (#64)
 - Dá para usar o app no celular e em outros aparelhos seus pelo Tailscale, com HTTPS e sem publicar na internet

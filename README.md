@@ -345,6 +345,18 @@ npm install
 npm run dev
 ```
 
+Depois da primeira vez, para usar o app basta um comando, no PowerShell, na raiz:
+
+```powershell
+.\scripts\start.ps1    # http://localhost:5173; Ctrl+C encerra tudo
+```
+
+Ele sobe a API (sem `--reload`) e a interface compilada, recusa portas já ocupadas e avisa, sem mexer em nada, se o
+banco não está na última migração ou se falta o usuário (sem banco, ele para e mostra o que rodar). Para outras portas, use `-ApiPort` e `-FrontPort` e inclua o
+endereço novo em `APP_ORIGINS`. Se o Windows bloquear o script, rode
+`powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1`. Para mexer no código, continue com os comandos acima,
+que recarregam sozinhos.
+
 Crie sua conta em http://localhost:5173/contas, depois envie um CSV em http://localhost:5173/importar e confira a prévia. No desenvolvimento o Vite
 repassa `/api` para o backend, então não há CORS para configurar.
 
@@ -371,13 +383,15 @@ O [Tailscale](https://tailscale.com/) cria uma rede privada entre os seus aparel
 a internet. O app continua rodando no seu computador, que precisa estar ligado.
 
 1. Instale o Tailscale no computador (`winget install Tailscale.Tailscale`) e no celular, com a mesma conta.
-2. Com a API rodando, em `frontend/`: `npm run build` e `npm run preview -- --port 5173 --strictPort`.
-3. Em outro terminal: `tailscale serve --bg http://localhost:5173`. Na primeira vez ele pede para ligar o HTTPS da sua
-   rede e mostra o endereço, do tipo `https://nome-do-pc.sua-rede.ts.net`.
-4. Em `backend/.env`, aceite esse endereço e reinicie a API:
+2. Na raiz do repositório: `.\scripts\start.ps1 -Tailscale`. Ele sobe o app e roda
+   `tailscale serve --bg http://localhost:5173`.
+3. Na primeira vez o Tailscale pede para ligar o HTTPS da sua rede e mostra o endereço, do tipo
+   `https://nome-do-pc.sua-rede.ts.net`.
+4. Em `backend/.env`, aceite esse endereço e rode o script de novo:
    `APP_ORIGINS=["http://localhost:5173","http://127.0.0.1:5173","https://nome-do-pc.sua-rede.ts.net"]`
 
-Para desligar: `tailscale serve reset`. Não use `tailscale funnel`, que publica o app para qualquer pessoa.
+O `serve` continua ligado depois de fechar o app; sem `-Tailscale`, o script só mostra o estado. Para desligar:
+`tailscale serve reset`. Não use `tailscale funnel`, que publica o app para qualquer pessoa.
 
 ### Backup, restauração e atualização
 
@@ -520,7 +534,7 @@ zorzi-finance/
 │   ├── src/lib/           # cliente da API, formatação
 │   ├── src/theme/         # tema por cartão e testes de contraste
 │   └── e2e/               # testes de ponta a ponta (Playwright)
-├── scripts/               # conferência local e checagens do CI
+├── scripts/               # subir o app, conferência local e checagens do CI
 ├── data/                  # banco SQLite e CSVs reais (fora do git)
 └── docs/                  # ROADMAP, specs, capturas e referências
 ```
