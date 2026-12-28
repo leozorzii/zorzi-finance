@@ -28,6 +28,7 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Corrigido
 
+- Importar: um arquivo grande demais é recusado antes de ser enviado por inteiro
 - Metas: uma meta que termina no futuro continua ativa até lá, em vez de aparecer como encerrada (#63)
 - Login: uma falha de rede ou do servidor ao conferir a sessão esconde a tela sem perder o formulário pela metade, também
   durante a troca de senha (#66)
