@@ -14,7 +14,7 @@
 
 </div>
 
-## O problema
+## O que é
 
 O banco exporta um CSV por fatura e por extrato, mas não responde bem a "para onde foi o dinheiro
 este mês?": o pagamento da fatura aparece junto das compras, a compra no cartão sai do bolso só no
@@ -22,27 +22,44 @@ vencimento e as parcelas continuam caindo por meses. O Zorzi Finance junta esses
 que é gasto do que é só dinheiro mudando de lugar e mostra o resultado por categoria, dia e mês, com
 metas, contas fixas, parcelas a vencer e o rendimento estimado das caixinhas.
 
-É um app pessoal, para uma pessoa só, que roda **localmente**. Os dados ficam no seu banco (SQLite
-no desenvolvimento) e nenhum lançamento sai dele. O único acesso à internet é a
-[consulta da taxa do CDI](#investimentos) no Banco Central.
+É um app web completo (API em FastAPI e interface em React) para **uma pessoa só**, que roda no
+próprio computador: não há serviço hospedado nem conta em nuvem. O único acesso do app à internet é a
+[consulta da taxa do CDI](#investimentos) no Banco Central. É também um projeto de estudo: o código
+prioriza clareza a "esperteza".
 
-> Projeto de estudo: o código prioriza clareza a "esperteza", com testes e documentação para
-> aprender com ele.
+![Importação de uma fatura na demo: escolher o arquivo, conferir a prévia, confirmar e ver o painel](docs/screenshots/importacao.gif)
+
+<sub>Demo com dados fictícios: escolher a fatura, conferir a prévia (o que já existe é pulado), confirmar e abrir o painel.</sub>
+
+## Destaques técnicos
+
+| Problema | Como foi resolvido |
+|---|---|
+| Reimportar um arquivo não pode duplicar lançamentos | [Hash de deduplicação](#deduplicação) único por conta, com os limites documentados |
+| Dinheiro não pode ter erro de arredondamento | [`Decimal` no backend e string decimal na API](#dinheiro-sem-float); o painel soma em centavos inteiros |
+| Compra no cartão e saída do dinheiro têm datas diferentes | [Duas datas por lançamento](#as-duas-datas) e alternância no painel |
+| Mudar uma regra não pode estragar o histórico | [Reaplicação com prévia e desfazer](#regras-reversíveis) |
+| Dados financeiros exigem controle de acesso | [API negada por padrão](#login-e-acesso): rota nova já nasce protegida |
+| SQLite no desenvolvimento, Postgres no Docker | A mesma suíte roda nos dois no CI, que também confere modelos × migrações |
 
 ## Capturas
 
-Todas as imagens são do [modo demo](#experimente-com-dados-fictícios): pessoas, valores e compras
-são inventados.
+Todas as imagens são do [modo demo](#experimente-com-dados-fictícios): pessoas, valores, compras e a
+planilha do plano são inventados.
 
 ![Visão geral no tema claro, com os gastos do mês, por categoria e por mês](docs/screenshots/dashboard.png)
 
-| Prévia da importação | Parcelas a vencer |
+| Login | Prévia da importação |
 |---|---|
-| ![Prévia com 3 linhas novas e 34 já importadas](docs/screenshots/importacao-previa.png) | ![Parcelas agrupadas pelo mês de vencimento](docs/screenshots/parcelas.png) |
+| ![Tela de login](docs/screenshots/login.png) | ![Prévia com 3 linhas novas e 34 já importadas](docs/screenshots/importacao-previa.png) |
 
-| Metas | Gastos fixos |
+| Metas | Plano anual (.xlsx) |
 |---|---|
-| ![Metas do mês com estados dentro do limite, atenção e estourou](docs/screenshots/metas.png) | ![Contas fixas do mês: paga, vencida com lançamento sugerido e prevista](docs/screenshots/gastos-fixos.png) |
+| ![Metas do mês com estados dentro do limite, atenção e estourou](docs/screenshots/metas.png) | ![Prévia do plano anual: destino de cada linha da planilha e o resumo mês a mês](docs/screenshots/plano-anual.png) |
+
+| Gastos fixos | Parcelas a vencer |
+|---|---|
+| ![Contas fixas do mês: paga, vencida com lançamento sugerido e prevista](docs/screenshots/gastos-fixos.png) | ![Parcelas agrupadas pelo mês de vencimento](docs/screenshots/parcelas.png) |
 
 | Investimentos | Regras |
 |---|---|
@@ -55,6 +72,42 @@ são inventados.
 
 </details>
 
+## Experimente com dados fictícios
+
+Para ver o app funcionando sem ter conta em banco, o **modo demo** carrega cerca de seis meses de
+lançamentos inventados (conta e cartão, parcelas, entradas e várias categorias), além de metas, contas
+fixas e uma caixinha, num banco separado, `backend/demo.db`. As taxas do CDI da demo são fictícias e
+ela não acessa o Banco Central. Precisa dos mesmos [pré-requisitos](#como-rodar).
+
+```bash
+# terminal 1: carrega os dados e já sobe a API apontada para o banco da demo
+cd backend
+uv sync
+uv run python -m app.demo --serve
+
+# terminal 2 (um terminal novo, PowerShell): interface apontada para a API da demo
+cd frontend
+npm install
+$env:API_PROXY_TARGET = "http://localhost:8010"   # no bash: export API_PROXY_TARGET=...
+npm run dev
+```
+
+Abra o endereço que o Vite mostrar (normalmente http://localhost:5173) e entre com o usuário fictício que o
+primeiro terminal mostrou (`demo`). A API da demo usa a porta
+**8010**, e não a 8000 do app normal, para a interface nunca misturar os dois. A variável
+`API_PROXY_TARGET` vale até o terminal ser fechado.
+
+- **Seus dados não são tocados:** o comando se recusa a usar a pasta `data/` ou um banco que já
+  exista com outras contas, e não lê o `data/seed.json`.
+- **Pode rodar quantas vezes quiser:** nada é duplicado; em outro dia, só entram os lançamentos que
+  faltavam. Para começar do zero, pare a API e apague `backend/demo.db`.
+- Se você criar ou excluir contas dentro da demo, o comando passa a recusar aquele arquivo: apague-o.
+- Sem `--serve`, o comando só carrega os dados. A porta 8010 já está em uso? Use `--port` e ajuste
+  o `API_PROXY_TARGET` para a mesma porta.
+- Os lançamentos passam pela importação de verdade (parser, deduplicação e regras), a partir de CSVs
+  gerados em memória (`app/demo_data.py`). Pessoas, valores e compras são inventados; algumas marcas
+  conhecidas (Uber, Spotify…) aparecem só para acionar as regras padrão.
+
 ## O que ele faz
 
 | | Recurso | Situação |
@@ -62,6 +115,7 @@ são inventados.
 | 📥 | **Importar CSV** do Nubank (fatura do cartão e extrato da conta) com prévia, deduplicação e desfazer | ✅ pronto |
 | 🗂️ | **Contas** criadas, editadas e excluídas na tela | ✅ pronto |
 | 🏷️ | **Categorização** por regras que você cria, testa e reordena na tela; uma correção na prévia pode virar regra | ✅ pronto |
+| 🔐 | **Login** de usuário único, com sessão que expira, troca de senha e [backup e restauração](#backup-restauração-e-atualização) pelo terminal | ✅ pronto |
 | ♻️ | **Reaplicar regras ao histórico**, com prévia, sem tocar no que você escolheu à mão, e com desfazer (da mais nova para a mais antiga) | ✅ pronto |
 | 🔎 | **Transações** com filtros por mês (pela data da compra ou de caixa), conta, categoria, texto e "fora dos relatórios", mais nota por lançamento | ✅ pronto |
 | 📊 | **Dashboard** por categoria, dia e mês, por data da compra ou de caixa, com tema por cartão (claro e escuro) | ✅ pronto |
@@ -82,15 +136,25 @@ O andamento detalhado está em [docs/ROADMAP.md](docs/ROADMAP.md).
 ## Arquitetura
 
 ```mermaid
-flowchart LR
-    CSV["CSV do banco"] --> UI
-    UI["Frontend<br/>React + TanStack Query"] -- "HTTP /api" --> API["routers<br/>FastAPI + Pydantic"]
-    API --> SVC["services<br/>regras de negócio"]
-    SVC --> IMP["importers<br/>um parser por formato"]
-    SVC --> ENG["rule_engine<br/>função pura"]
-    SVC --> ORM["models<br/>SQLAlchemy 2"]
+flowchart TD
+    subgraph browser["Navegador"]
+        UI["React + TanStack Query"]
+    end
+    FILES["CSV do banco<br/>plano anual .xlsx"] --> UI
+    UI -- "/api" --> PROXY["proxy<br/>Vite (dev) ou nginx (Docker)"]
+    subgraph api["API FastAPI"]
+        MW["middlewares<br/>no-store, Host, AccessGate<br/>(origem e sessão)"] --> ROUTERS["routers<br/>endpoints + schemas Pydantic"]
+        ROUTERS --> SVC["services<br/>regras de negócio"]
+        ROUTERS -- "consultas simples" --> ORM
+        SVC --> IMP["importers<br/>CSV e .xlsx"]
+        SVC --> ENG["rule_engine<br/>função pura"]
+        SVC --> ORM["models<br/>SQLAlchemy 2"]
+    end
+    PROXY --> MW
     ORM --> DB[("SQLite ou Postgres")]
+    MW -. "confere a sessão" .-> DB
     SVC -- "só as datas que faltam" --> BCB["Banco Central<br/>taxa do CDI"]
+    CLI["terminal<br/>app.auth, app.backup"] --> DB
 ```
 
 Os totais (painel, metas, gastos fixos, parcelas e investimentos), a deduplicação e a data de caixa
@@ -98,7 +162,8 @@ são calculados no backend.
 
 ### Modelo de dados
 
-Só as relações e os campos principais; o resto está em `backend/app/models/`.
+Parcial: só as relações e os campos principais. Login (usuário, sessões e tentativas) e a importação
+do plano anual têm tabelas próprias; tudo está em `backend/app/models/`.
 
 ```mermaid
 erDiagram
@@ -164,7 +229,7 @@ flowchart LR
 O dashboard e a tela Transações alternam entre **Data da compra** e **Data de caixa**. A convenção do ciclo (compra no dia
 do fechamento vai para a próxima fatura) está toda em `backend/app/services/card_cycle.py`.
 
-## Decisões
+## Decisões técnicas
 
 ### Deduplicação
 
@@ -225,6 +290,18 @@ As taxas vêm da API SGS do Banco Central e ficam em cache. A consulta acontece 
 tela Investimentos e envia só o número da série e o intervalo de datas. Para o app não acessar a
 rede, use `CDI_FETCH_ENABLED=false`: no `backend/.env` ou, com Docker, no `.env` da raiz.
 
+### Login e acesso
+
+- A API **nega por padrão**: um middleware recusa o pedido sem sessão antes de ler o corpo, então uma
+  rota nova já nasce protegida e um upload anônimo nem é processado. Só login e as checagens de saúde
+  são públicos.
+- Senha com `scrypt`; no banco fica só o hash (SHA-256) do token de sessão. O cookie é `HttpOnly` e
+  `SameSite=Strict`, e pedidos que gravam vindos de outra origem são recusados.
+- Há limite de tentativas de login. O usuário é um só, criado pelo terminal: menos superfície, em troca
+  de não haver cadastro nem recuperação pela web.
+
+Detalhes e limites na [spec 0015](docs/specs/0015-login.md).
+
 ### O que não é gasto
 
 Ficam fora dos relatórios automaticamente o pagamento de fatura, as aplicações e resgates de RDB, o
@@ -249,42 +326,6 @@ campos próprios, e a linha original fica guardada em `raw_data`).
 - Parsers e motor de regras são funções puras, testadas com fixtures **anonimizadas**.
 - Tema por cartão (todos, Nubank, Inter), claro e escuro, com contraste WCAG conferido por teste.
 - Interface em português do Brasil.
-
-## Experimente com dados fictícios
-
-Para ver o app funcionando sem ter conta em banco, o **modo demo** carrega cerca de seis meses de
-lançamentos inventados (conta e cartão, parcelas, entradas e várias categorias), além de metas, contas
-fixas e uma caixinha, num banco separado, `backend/demo.db`. As taxas do CDI da demo são fictícias e
-ela não acessa o Banco Central. Precisa dos mesmos [pré-requisitos](#como-rodar).
-
-```bash
-# terminal 1: carrega os dados e já sobe a API apontada para o banco da demo
-cd backend
-uv sync
-uv run python -m app.demo --serve
-
-# terminal 2 (um terminal novo, PowerShell): interface apontada para a API da demo
-cd frontend
-npm install
-$env:API_PROXY_TARGET = "http://localhost:8010"   # no bash: export API_PROXY_TARGET=...
-npm run dev
-```
-
-Abra o endereço que o Vite mostrar (normalmente http://localhost:5173) e entre com o usuário fictício que o
-primeiro terminal mostrou (`demo`). A API da demo usa a porta
-**8010**, e não a 8000 do app normal, para a interface nunca misturar os dois. A variável
-`API_PROXY_TARGET` vale até o terminal ser fechado.
-
-- **Seus dados não são tocados:** o comando se recusa a usar a pasta `data/` ou um banco que já
-  exista com outras contas, e não lê o `data/seed.json`.
-- **Pode rodar quantas vezes quiser:** nada é duplicado; em outro dia, só entram os lançamentos que
-  faltavam. Para começar do zero, pare a API e apague `backend/demo.db`.
-- Se você criar ou excluir contas dentro da demo, o comando passa a recusar aquele arquivo: apague-o.
-- Sem `--serve`, o comando só carrega os dados. A porta 8010 já está em uso? Use `--port` e ajuste
-  o `API_PROXY_TARGET` para a mesma porta.
-- Os lançamentos passam pela importação de verdade (parser, deduplicação e regras), a partir de CSVs
-  gerados em memória (`app/demo_data.py`). Pessoas, valores e compras são inventados; algumas marcas
-  conhecidas (Uber, Spotify…) aparecem só para acionar as regras padrão.
 
 ## Como rodar
 
@@ -514,8 +555,9 @@ zorzi-finance/
 ## Privacidade e segurança
 
 São dados financeiros reais, então: `data/`, `*.csv` (exceto as fixtures), `*.db` e `.env` ficam fora
-do git, assim como os backups (`*.db` e `*.dump`); as fixtures de teste são anonimizadas; descrições e valores não vão para logs. Antes de
-publicar na internet serão necessários autenticação, HTTPS, CORS restrito e backup do banco.
+do git, assim como os backups (`*.db` e `*.dump`); as fixtures de teste são anonimizadas; descrições e
+valores não vão para logs. O app tem login, mas **ainda não é para publicar na internet** (veja
+[Limitações](#limitações)).
 
 ## Documentação
 
