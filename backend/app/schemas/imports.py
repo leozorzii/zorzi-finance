@@ -1,9 +1,9 @@
 import uuid
-from datetime import date, datetime
+from datetime import date
 
 from pydantic import BaseModel, ConfigDict
 
-from app.schemas.common import Money
+from app.schemas.common import Money, UtcDateTime
 
 
 class PreviewRowRead(BaseModel):
@@ -48,4 +48,4 @@ class ImportLogRead(BaseModel):
     transaction_count: int
     total_credit: Money
     total_debit: Money
-    created_at: datetime
+    created_at: UtcDateTime

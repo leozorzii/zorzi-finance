@@ -1,9 +1,8 @@
 import uuid
-from datetime import datetime
 
 from pydantic import BaseModel
 
-from app.schemas.common import Money
+from app.schemas.common import Money, UtcDateTime
 
 
 class PlanLineRead(BaseModel):
@@ -41,7 +40,7 @@ class PlanImportRead(BaseModel):
     id: uuid.UUID
     filename: str
     year: int
-    created_at: datetime
+    created_at: UtcDateTime
     goals: int
 
 

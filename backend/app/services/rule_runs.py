@@ -7,7 +7,7 @@ aplicação pode ser desfeita.
 
 import uuid
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -21,7 +21,7 @@ from app.schemas.rule_run import (
     RuleRunUndoRead,
 )
 from app.services.categorization import categorize, load_rule_set
-from app.services.clock import SAO_PAULO
+from app.services.clock import SAO_PAULO, as_utc
 from app.services.reports_scope import is_bill_payment, is_excluded_from_reports
 from app.services.rule_engine import RuleInput
 
@@ -40,10 +40,7 @@ class NewerRunError(Exception):
     """Uma aplicação mais nova mexeu nos mesmos lançamentos: ela precisa ser desfeita antes."""
 
     def __init__(self, newer_created_at: datetime) -> None:
-        # O SQLite devolve a data sem fuso; ela foi gravada em UTC.
-        if newer_created_at.tzinfo is None:
-            newer_created_at = newer_created_at.replace(tzinfo=UTC)
-        when = newer_created_at.astimezone(SAO_PAULO).strftime("%d/%m/%Y às %H:%M")
+        when = as_utc(newer_created_at).astimezone(SAO_PAULO).strftime("%d/%m/%Y às %H:%M")
         super().__init__(
             f"Desfaça antes a aplicação de {when}: ela é mais nova e mexeu nos mesmos "
             "lançamentos. Nada foi alterado."
