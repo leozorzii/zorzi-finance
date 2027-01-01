@@ -84,3 +84,9 @@ Planejamento em `docs/OPEN_FINANCE.md`. Uso pessoal: até 5 conexões, atualiza�
 - [ ] Autenticação, HTTPS e domínio
   - [x] Login, parte 1: usuário, sessões, limite de tentativas e `/auth/*` (spec 0015)
   - [x] Login, parte 2: bloquear as outras rotas, `Origin`/`Host`/CORS, tela, demo, e2e, Compose e nginx
+
+## Treinos (módulo à parte, spec 0101, #101)
+
+- [x] Banco e API (#116)
+- [x] Registro no celular: Hoje, Fichas, musculação e atividade, rascunho no aparelho e fila de envio
+- [ ] Histórico, divisão semanal na tela, card de anéis e edição de treino antigo

@@ -3,19 +3,19 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
-import { MODULES } from '@/components/modules/registry'
+import { financeModule } from '@/components/modules/finance'
 import { fakeModule } from '@/test/fake-module'
 import { renderApp } from '@/test/render-app'
 import { ModuleSwitcher } from './module-switcher'
 
 afterEach(cleanup)
 
-const modules = [...MODULES, fakeModule()]
+const modules = [financeModule, fakeModule()]
 const button = () => screen.getByRole('button', { name: /Módulo/ })
 
 describe('ModuleSwitcher', () => {
   it('não aparece enquanto só existe um módulo', () => {
-    renderApp(<ModuleSwitcher />)
+    renderApp(<ModuleSwitcher modules={[financeModule]} />)
 
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })

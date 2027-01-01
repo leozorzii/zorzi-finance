@@ -208,6 +208,60 @@
 }
 
 /* Tailwind: expõe os tokens como utilitários (bg-card, text-positive, ...). */
+/*
+ * Treinos (spec 0101): marinho #12233d, névoa #eef2f6 e menta #2ee6c5. A menta é só fundo ou
+ * gráfico, nunca texto no claro. Vêm depois dos blocos de cartão, que têm a mesma especificidade.
+ */
+:root[data-module="training"] {
+  --background: #eef2f6;
+  --foreground: #12233d;
+  --card: #ffffff;
+  --card-foreground: #12233d;
+  --popover: #ffffff;
+  --popover-foreground: #12233d;
+  --secondary: #dfe6ee;
+  --secondary-foreground: #12233d;
+  --muted: #dfe6ee;
+  --muted-foreground: #47566e;
+  --accent: #dfe6ee;
+  --accent-foreground: #12233d;
+  --border: #d3dce7;
+  --input: #c3cfdd;
+  --positive: #15803d;
+  --negative: #c81e1e;
+  --warning: #8a5606;
+  --bank-accent: #2ee6c5;
+  --bank-accent-fg: #12233d;
+  --bank-accent-ink: #12233d;
+  --bank-grad-a: #12233d;
+  --bank-grad-b: #12233d;
+}
+
+.dark[data-module="training"] {
+  --background: #0b1628;
+  --foreground: #eef2f6;
+  --card: #12233d;
+  --card-foreground: #eef2f6;
+  --popover: #172b49;
+  --popover-foreground: #eef2f6;
+  --secondary: #1c3153;
+  --secondary-foreground: #eef2f6;
+  --muted: #1c3153;
+  --muted-foreground: #a9b8cc;
+  --accent: #1c3153;
+  --accent-foreground: #eef2f6;
+  --border: #2a4066;
+  --input: #3a5482;
+  --positive: #4ade80;
+  --negative: #f87171;
+  --warning: #fbbf24;
+  --bank-accent: #2ee6c5;
+  --bank-accent-fg: #12233d;
+  --bank-accent-ink: #2ee6c5;
+  --bank-grad-a: #2ee6c5;
+  --bank-grad-b: #2ee6c5;
+}
+
 @theme inline {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;

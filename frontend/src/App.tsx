@@ -25,13 +25,14 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <BankThemeProvider>
-          <AuthGate>
-            <BrowserRouter>
+          {/* O roteador por fora: o `AuthGate` precisa saber em que módulo está. */}
+          <BrowserRouter>
+            <AuthGate>
               <AppShell navbar={<AppNav />} switcher={<ModuleSwitcher />} actions={<AccountMenu />}>
                 <AppRoutes />
               </AppShell>
-            </BrowserRouter>
-          </AuthGate>
+            </AuthGate>
+          </BrowserRouter>
         </BankThemeProvider>
       </ThemeProvider>
     </QueryClientProvider>

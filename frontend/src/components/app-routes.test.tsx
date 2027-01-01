@@ -4,7 +4,7 @@ import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppNav } from '@/components/app-nav'
-import { MODULES } from '@/components/modules/registry'
+import { financeModule } from '@/components/modules/finance'
 import { fakeModule } from '@/test/fake-module'
 import { renderApp } from '@/test/render-app'
 import { AppRoutes } from './app-routes'
@@ -80,7 +80,7 @@ describe('AppRoutes por módulo', () => {
   }
 
   function renderModules(route: string, training = fakeModule()) {
-    const modules = [...MODULES, training]
+    const modules = [financeModule, training]
     return renderApp(
       <>
         <AppNav modules={modules} />
