@@ -1,7 +1,7 @@
 # 0101: módulo de treinos
 
 - **Issue:** #101
-- **Situação:** aceita
+- **Situação:** implementada (falta medir o registro no iPhone)
 - **Depende de:** #100 (casca de módulos e instalação na Tela de Início), #94 (rota sob demanda e erro isolado) e
   #95 (uso pela rede privada)
 - **Relacionada:** #110 (sessão mais longa em aparelho de confiança, com spec própria)
@@ -376,21 +376,21 @@ treinos inventados, no mesmo PR do banco.
 
 Os quatro da #101:
 
-- [ ] Dado um exercício já feito, quando o registro é aberto, então vem preenchido com a última carga e
+- [x] Dado um exercício já feito, quando o registro é aberto, então vem preenchido com a última carga e
   repetições e um toque confirma a série (teste: `frontend/src/lib/workout-prefill.test.ts` e o e2e).
-- [ ] Há fichas de treino, registro de séries e histórico por exercício (teste:
+- [x] Há fichas de treino, registro de séries e histórico por exercício (teste:
   `backend/tests/test_workout_templates.py`, `test_workouts.py` e o e2e).
-- [ ] Reenviar o mesmo registro não duplica, e o que está sendo registrado não se perde se o servidor não
+- [x] Reenviar o mesmo registro não duplica, e o que está sendo registrado não se perde se o servidor não
   responder (teste: `backend/tests/test_workouts_sync.py`, `training-queue.test.ts` e o e2e).
-- [ ] Passam os testes nos dois bancos e a jornada ponta a ponta, e a demo tem dados inventados (CI).
+- [x] Passam os testes nos dois bancos e a jornada ponta a ponta, e a demo tem dados inventados (CI).
 
 Desta spec:
 
-- [ ] Dada uma atividade, ela é registrada com duração e esforço, sem séries, e aparece no histórico, na semana e
+- [x] Dada uma atividade, ela é registrada com duração e esforço, sem séries, e aparece no histórico, na semana e
   nos anéis.
-- [ ] Dada uma divisão semanal vazia ou editada, nada no código impõe dias ou fichas.
-- [ ] Dado o servidor fora do ar em `/treinos`, o registro continua e nenhuma tela de finanças aparece.
-- [ ] Dado um treino excluído, um envio atrasado não o recria.
+- [x] Dada uma divisão semanal vazia ou editada, nada no código impõe dias ou fichas.
+- [x] Dado o servidor fora do ar em `/treinos`, o registro continua e nenhuma tela de finanças aparece.
+- [x] Dado um treino excluído, um envio atrasado não o recria.
 - [ ] Registro comum em até 10 segundos no iPhone, com uma mão, já com sessão aberta. Enquanto a #110 não for
   feita, o primeiro registro depois de 12 h sem uso pede login antes.
 

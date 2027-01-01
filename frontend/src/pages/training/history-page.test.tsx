@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as store from '@/lib/training-store'
@@ -52,6 +52,49 @@ describe('Histórico', () => {
     mockApi({})
     renderApp(<HistoryPage />)
     expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+  })
+
+  it('erro ao buscar os mais antigos aparece embaixo da lista, com "Tentar de novo"', async () => {
+    const user = userEvent.setup()
+    let down = true
+    mockApi({
+      'GET /workouts': (call) =>
+        !call.url.includes('before=')
+          ? page([workout], 'abc')
+          : down
+            ? new Response('{}', { status: 502 })
+            : page([serverWorkout({ id: 'w0', day: '2026-12-22', title: 'Treino B' })]),
+    })
+    renderApp(<HistoryPage />)
+
+    await user.click(await screen.findByRole('button', { name: 'Ver mais antigos' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('O servidor falhou')
+    expect(screen.getByRole('button', { name: /Treino A/ })).toBeInTheDocument()
+    down = false
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+
+    expect(await screen.findByRole('button', { name: /Treino B/ })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('mudar o dia tira a hora de início, que era do dia antigo', async () => {
+    const user = userEvent.setup()
+    const timed = { ...workout, started_at: '2026-12-29T10:00:00Z' }
+    const calls = mockApi({ ...routes, 'GET /workouts/w1': () => timed, 'PUT /workouts/w1': () => timed })
+    renderApp(<HistoryPage />)
+    const sent = () => JSON.parse(String(calls.filter((c) => c.method === 'PUT').at(-1)?.body))
+    const correct = async (day?: string) => {
+      await user.click(await screen.findByRole('button', { name: 'Corrigir' }))
+      if (day) fireEvent.change(screen.getByLabelText('Dia'), { target: { value: day } })
+      await user.click(screen.getByRole('button', { name: 'Salvar correção' }))
+      await screen.findByRole('button', { name: 'Corrigir' })
+    }
+
+    await open(user)
+    await correct()
+    expect(sent().started_at).toBe('2026-12-29T10:00:00Z')
+    await correct('2026-12-28')
+    expect(sent()).toMatchObject({ day: '2026-12-28', started_at: null })
   })
 
   it('tocar no exercício mostra os dias dele', async () => {

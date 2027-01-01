@@ -40,7 +40,12 @@ function usePages<T>(queryKey: readonly unknown[], load: (before: string | null)
   return { ...query, items: query.data?.pages.flatMap((p) => p.workouts) }
 }
 
-function More({ query }: { query: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown } }) {
+/** "Ver mais antigos" e o erro de uma lista que já está na tela. */
+function More({ query }: { query: ReturnType<typeof usePages> }) {
+  if (query.error) {
+    const again = () => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())
+    return <Failure error={query.error} onRetry={again} />
+  }
   return (
     query.hasNextPage && (
       <button type="button" className={ghostButtonClass} disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>

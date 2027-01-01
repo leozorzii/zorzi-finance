@@ -67,6 +67,8 @@ export function WorkoutEditor({
     const edited: LocalWorkout = {
       ...base,
       day,
+      // Noutro dia, a hora antiga atrapalharia a ordem (e a "última vez").
+      started_at: day === workout.day ? base.started_at : null,
       title: title.trim(),
       duration_minutes: activity ? duration : workout.duration_minutes,
       effort: effort ? Number(effort) : null,

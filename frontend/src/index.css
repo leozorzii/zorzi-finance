@@ -120,6 +120,15 @@
   --art-inter-b: #ff7a00;
   --art-inter-ink: #1a0d00;
 
+  /* Card dos anéis: marinho nos dois temas; os anéis são gráficos sobre ele. */
+  --training-card: #12233d;
+  --training-card-ink: #eef2f6;
+  --training-card-muted: #a9b8cc;
+  --training-ring-strength: #2ee6c5;
+  --training-ring-activity: #eef2f6;
+  --training-ring-today: #7da2d6;
+  --training-ring-track: #2a4066;
+
   --navbar-h: 64px;
 
   /* Em uso nos componentes (shadcn) */
@@ -235,14 +244,6 @@
   --bank-accent-ink: #12233d;
   --bank-grad-a: #12233d;
   --bank-grad-b: #12233d;
-  /* Card dos anéis: marinho nos dois temas; os anéis são gráficos sobre ele. */
-  --training-card: #12233d;
-  --training-card-ink: #eef2f6;
-  --training-card-muted: #a9b8cc;
-  --training-ring-strength: #2ee6c5;
-  --training-ring-activity: #eef2f6;
-  --training-ring-today: #7da2d6;
-  --training-ring-track: #2a4066;
 }
 
 .dark[data-module="training"] {
@@ -268,14 +269,6 @@
   --bank-accent-ink: #2ee6c5;
   --bank-grad-a: #2ee6c5;
   --bank-grad-b: #2ee6c5;
-  /* Card dos anéis: marinho nos dois temas; os anéis são gráficos sobre ele. */
-  --training-card: #12233d;
-  --training-card-ink: #eef2f6;
-  --training-card-muted: #a9b8cc;
-  --training-ring-strength: #2ee6c5;
-  --training-ring-activity: #eef2f6;
-  --training-ring-today: #7da2d6;
-  --training-ring-track: #2a4066;
 }
 
 @theme inline {
