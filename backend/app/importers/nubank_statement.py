@@ -10,13 +10,12 @@ O texto original nunca é alterado: `bank_type` guarda o tipo, `description` gua
 exatamente como veio (vazio se o banco não mandou) e `original_title` guarda a célula inteira.
 """
 
-import csv
-import io
 import re
 from datetime import date
 
 from app.importers.base import InvalidRowError, ParsedTransaction, UnknownFormatError
 from app.importers.money import parse_dot_amount
+from app.importers.rows import check_date, data_rows, header_columns
 from app.services.text import normalize_text
 
 HEADER = ["data", "valor", "identificador", "descrição"]
@@ -26,9 +25,7 @@ _DATE = re.compile(r"^(\d{2})/(\d{2})/(\d{4})$")
 
 
 def has_nubank_statement_header(text: str) -> bool:
-    first_line = text.lstrip("﻿").splitlines()[0] if text.strip() else ""
-    columns = next(csv.reader([first_line]), [])
-    return [column.strip().lower() for column in columns] == HEADER
+    return header_columns(text) == HEADER
 
 
 def parse(text: str) -> list[ParsedTransaction]:
@@ -36,13 +33,15 @@ def parse(text: str) -> list[ParsedTransaction]:
     if not has_nubank_statement_header(text):
         raise UnknownFormatError("Formato não reconhecido como extrato da conta Nubank.")
 
-    reader = csv.reader(io.StringIO(text.lstrip("﻿")))
-    header = next(reader)  # linha 1
     rows: list[ParsedTransaction] = []
-    for line_number, fields in enumerate(reader, start=2):
-        if not fields:  # linha em branco
-            continue
-        rows.append(_parse_row(line_number, header, fields))
+    first_seen: dict[str, int] = {}  # identificador -> linha
+    for line_number, header, fields in data_rows(text):
+        row = _parse_row(line_number, header, fields)
+        # O identificador é a identidade do lançamento: repetido, só um deles poderia ser salvo.
+        first = first_seen.setdefault(row.external_id, line_number)
+        if first != line_number:
+            raise InvalidRowError(line_number, f"identificador repetido (o mesmo da linha {first})")
+        rows.append(row)
     return rows
 
 
@@ -51,7 +50,7 @@ def _parse_row(line_number: int, header: list[str], fields: list[str]) -> Parsed
         raise InvalidRowError(line_number, "quantidade de colunas diferente do cabeçalho")
     raw_date, raw_amount, raw_id, title = fields
 
-    posted_on = _parse_date(line_number, raw_date.strip())
+    posted_on = check_date(line_number, _parse_date(line_number, raw_date.strip()))
     amount = parse_dot_amount(line_number, raw_amount.strip())
     external_id = raw_id.strip()
     if not external_id:
