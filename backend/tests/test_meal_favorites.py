@@ -1,0 +1,95 @@
+"""Favoritos: nome repetido, ordem de uso e a cópia dos valores na refeição."""
+
+import uuid
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.services.clock import get_today
+from tests.meal_api import TODAY, favorite, meal, put
+
+
+@pytest.fixture(autouse=True)
+def fixed_today(client: TestClient) -> None:
+    app.dependency_overrides[get_today] = lambda: date.fromisoformat(TODAY)
+
+
+def texts(client: TestClient) -> list[str]:
+    return [f["text"] for f in client.get("/nutrition/favorites").json()]
+
+
+def test_create_edit_and_delete(client: TestClient) -> None:
+    created = favorite(client, "  Café com leite ", kcal=200, protein_g="8")
+    assert (created["text"], created["protein_g"], created["last_used_at"]) == (
+        "Café com leite",
+        "8.0",
+        None,
+    )
+
+    url = f"/nutrition/favorites/{created['id']}"
+    edited = client.put(url, json={"text": "café com leite e pão", "kcal": 0})
+    assert edited.status_code == 200
+    assert (edited.json()["kcal"], edited.json()["protein_g"]) == (0, None)
+
+    assert client.delete(url).status_code == 204
+    assert texts(client) == []
+
+
+def test_a_repeated_name_ignores_accents_and_case(client: TestClient) -> None:
+    favorite(client, "Café")
+    other = favorite(client, "Pão")
+
+    assert client.post("/nutrition/favorites", json={"text": "CAFE"}).status_code == 409
+    response = client.put(f"/nutrition/favorites/{other['id']}", json={"text": "cafe"})
+    assert response.status_code == 409
+    # O próprio favorito pode mudar a grafia do nome.
+    assert (
+        client.put(f"/nutrition/favorites/{other['id']}", json={"text": "pao"}).status_code == 200
+    )
+
+
+def test_a_text_that_normalizes_to_nothing_is_refused(client: TestClient) -> None:
+    assert client.post("/nutrition/favorites", json={"text": "\u0301"}).status_code == 422
+
+
+def test_an_unknown_favorite_is_404(client: TestClient) -> None:
+    url = f"/nutrition/favorites/{uuid.uuid4()}"
+
+    assert client.put(url, json={"text": "x"}).status_code == 404
+    assert client.delete(url).status_code == 404
+
+
+def test_registering_a_meal_brings_the_favorite_to_the_front(client: TestClient) -> None:
+    favorite(client, "Banana")
+    favorite(client, "Aveia")
+    favorite(client, "Crepioca")
+    assert texts(client) == ["Aveia", "Banana", "Crepioca"]  # nenhum usado: por nome
+
+    put(client, meal(text="crepioca"))
+    assert texts(client) == ["Crepioca", "Aveia", "Banana"]
+
+    put(client, meal(text="BANANA"))
+    assert texts(client) == ["Banana", "Crepioca", "Aveia"]
+
+
+def test_only_a_new_meal_counts_as_use(client: TestClient) -> None:
+    favorite(client, "Banana")
+    meal_id = str(uuid.uuid4())
+    put(client, meal(text="outra coisa"), meal_id)
+
+    assert put(client, meal(text="banana", revision=2), meal_id).status_code == 200
+
+    assert client.get("/nutrition/favorites").json()[0]["last_used_at"] is None
+
+
+def test_changing_a_favorite_does_not_change_past_meals(client: TestClient) -> None:
+    created = favorite(client, "Marmita", kcal=600)
+    put(client, meal(text="Marmita", kcal=600))
+
+    client.put(f"/nutrition/favorites/{created['id']}", json={"text": "Marmita G", "kcal": 900})
+    client.delete(f"/nutrition/favorites/{created['id']}")
+
+    today = client.get("/nutrition/start-data").json()["today_meals"]
+    assert [(m["text"], m["kcal"]) for m in today] == [("Marmita", 600)]

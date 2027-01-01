@@ -498,3 +498,47 @@ def test_workouts_migration_goes_down_and_up_without_touching_finances(
         assert c.scalar(text("SELECT count(*) FROM transactions")) == 1
     command.upgrade(config, "head")
     assert WORKOUT_TABLES <= set(inspect(empty_db).get_table_names())
+
+
+MEAL_TABLES = {"meals", "meal_favorites", "deleted_meals"}
+
+
+def test_nutrition_migration_goes_down_and_up_without_touching_other_data(
+    empty_db: Engine, config: Config
+) -> None:
+    command.upgrade(config, "0003")
+    insert_old_data(empty_db)
+    command.upgrade(config, "0015")
+    with empty_db.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO workouts (id, kind, title, day, created_at, duration_minutes, "
+                "version, device_id, device_seq) VALUES (:id, 'activity', 'Corrida', "
+                "'2027-01-05', '2027-01-05 10:00:00', 30, 1, :device, 1)"
+            ),
+            {"id": uuid.uuid4().hex, "device": uuid.uuid4().hex},
+        )
+    command.upgrade(config, "head")
+    with empty_db.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO meals (id, day, eaten_at, text, kcal, protein_g, revision, "
+                "created_at) VALUES (:id, '2027-01-05', '12:40:00', 'arroz', 0, 0, 1, "
+                "'2027-01-05 10:00:00')"
+            ),
+            {"id": uuid.uuid4().hex},
+        )
+
+    # O banco recusa valores fora da faixa, mesmo que a API falhe.
+    for bad in ("kcal = -1", "kcal = 10001", "protein_g = 500.1", "revision = 0"):
+        with pytest.raises(IntegrityError), empty_db.begin() as c:
+            c.execute(text(f"UPDATE meals SET {bad}"))
+
+    command.downgrade(config, "0015")
+    assert not MEAL_TABLES & set(inspect(empty_db).get_table_names())
+    with empty_db.connect() as c:
+        assert c.scalar(text("SELECT count(*) FROM transactions")) == 1
+        assert c.scalar(text("SELECT count(*) FROM workouts")) == 1
+    command.upgrade(config, "head")
+    assert MEAL_TABLES <= set(inspect(empty_db).get_table_names())
+    command.check(config)

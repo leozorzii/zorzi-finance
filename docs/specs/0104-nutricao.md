@@ -1,7 +1,7 @@
 # 0104: módulo de nutrição
 
 - **Issue:** #104
-- **Situação:** rascunho
+- **Situação:** em andamento (banco e API prontos)
 - **Depende de:** #100 (casca de módulos), #101 (de onde vêm o registro no aparelho e a exceção do `AuthGate`) e
   #117 (paleta)
 - **Relacionada:** #110 (sessão mais longa em aparelho de confiança)
@@ -77,7 +77,8 @@ atual**, se estiver a até 3 horas. Fora disso o cartão some, e "ver o dia de o
 
 ### Recentes
 
-Os últimos 5 textos distintos (sem acento e sem caixa) que não são favoritos nem já aparecem em "Ontem". Saem do
+Os últimos 5 textos distintos (sem acento e sem caixa) que não são favoritos nem já aparecem em "Ontem". A API
+devolve até 6, com os valores da última vez, e o aparelho tira o de "Ontem" (que depende da hora dele). Saem do
 histórico, sem cadastro; são o atalho de quem ainda não criou favorito.
 
 ### Favoritos
@@ -152,7 +153,7 @@ aberto de novo.
 
 ## Modelo de dados
 
-Migração nova (a próxima livre; hoje `0015`). Chaves UUID, sem recurso exclusivo do SQLite.
+Migração `0016`. Chaves UUID, sem recurso exclusivo do SQLite.
 
 | Tabela | Colunas | Restrições |
 |---|---|---|
@@ -170,8 +171,8 @@ Tudo atrás do portão de acesso. Arquivos próprios (`models/meal.py`, `schemas
 
 | Rota | Faz | Respostas |
 |---|---|---|
-| `GET /nutrition/start-data` | Favoritos, recentes, refeições de hoje e de ontem | 200 |
-| `GET /nutrition/meals?before=&limit=` | Histórico por dias inteiros (`limit` de dias, até 31) | 200 |
+| `GET /nutrition/start-data` | O "hoje" do servidor (`today`), favoritos, recentes, refeições de hoje e de ontem | 200 |
+| `GET /nutrition/meals?before=&limit=` | Histórico por dias inteiros (`limit` de dias com refeições, até 31; `before` é uma data, que fica de fora) | 200 |
 | `PUT /nutrition/meals/{id}` | Cria ou substitui a refeição | 201, 200, 409, 410, 413, 422 |
 | `DELETE /nutrition/meals/{id}` | Exclui e marca, mesmo um id nunca visto | 204 |
 | `GET`, `POST /nutrition/favorites`; `PUT`, `DELETE /nutrition/favorites/{id}` | Favoritos | 404, 409, 422 |
@@ -271,9 +272,10 @@ rascunho de treino.
   Vale rever quando um terceiro módulo (estudos) precisar.
 - **Guardar as refeições nas tabelas de treinos ou `goals`:** domínios diferentes.
 
-## Em aberto
+## Decisões do dono
 
-Perguntas de produto. A spec segue a recomendação até haver outra resposta.
+"Repetir o de ontem" copia só a refeição deste horário, não há meta diária, e os demais pontos seguem a
+recomendação.
 
 | Pergunta | Recomendação |
 |---|---|

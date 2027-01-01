@@ -276,6 +276,21 @@ Histórico, Fichas e Semana.
   muda o histórico.
 - A divisão semanal não tem vigência e nasce vazia; a da demo está em `app/demo_workouts.py`.
 
+## Nutrição
+
+Regras completas em `docs/specs/0104-nutricao.md`. Por enquanto só banco e API, sem tela.
+
+- `models/meal.py`, `services/meals.py`, `routers/nutrition.py` (`/nutrition/*`). O módulo **não importa serviço
+  de finanças nem de treinos** (e vice-versa).
+- `PUT /nutrition/meals/{id}` recebe a refeição **inteira**, com id criado no aparelho. Revisão maior substitui;
+  igual ou menor com o mesmo conteúdo é repetição (200); com outro conteúdo é 409. Excluir grava uma marca em
+  `deleted_meals` (410 no reenvio). Gravar e excluir passam por `meals.write_lock`.
+- Calorias e proteína são opcionais, e **zero é diferente de vazio**. Não há meta diária.
+- A refeição copia os valores do favorito (sem ligação). Só uma refeição **nova** atualiza o `last_used_at`.
+- `recent` devolve até 6 textos: a tela tira o que aparece em "Ontem" e mostra 5.
+- O 422 não devolve o que foi enviado, e o texto das refeições nunca vai para log.
+- A demo (`app/demo_meals.py`) deriva id e conteúdo só do dia e do horário, para recarregar não conflitar.
+
 ## Investimentos (CDI)
 
 - **Taxas** (`services/cdi_rates.py`): API SGS do Banco Central, série **12** (CDI % a.d., é a que capitaliza) e **4389** (% a.a., base 252, só para exibir). Ficam em cache (`cdi_rates`); só as datas que faltam são pedidas (`cdi_coverage` guarda desde quando; o fim é a última taxa recebida, nunca "hoje"). Janelas de no máximo 10 anos; HTTP 404 quer dizer "sem valores no período". Usa `urllib`, sem dependência nova. `CDI_FETCH_ENABLED=false` desliga a rede (demo e e2e); testes nunca usam rede.
