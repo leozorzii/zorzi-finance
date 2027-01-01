@@ -16,6 +16,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 - Gastos fixos: o botão "Marcar como pago" é anunciado começando pelo texto visível, seguido do nome do gasto
 - Uma regra com expressão regular complexa demais é recusada, para não travar o app. Se uma regra sua passar do
   limite, ela aparece com o aviso em Regras e fica ignorada até ser simplificada (#93)
+- Um erro numa tela mostra um aviso com "Tentar de novo" em vez de deixar o app em branco, e cada página é
+  baixada só quando aberta (#94)
 
 ## [0.2.0] - 2026-12-27
 
