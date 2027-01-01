@@ -322,7 +322,8 @@ Consequências:
 
 As cores vêm dos tokens do app em `src/index.css`. O bloco `[data-module="training"]` redefine só o destaque
 (`--bank-*`), para o cartão escolhido em finanças não colorir os treinos e para a menta ser o destaque do módulo;
-o seletor de cartão some nele. O `contrast.test.ts` confere os pares de treinos no claro e no escuro.
+o seletor de cartão some nele. O card dos anéis é marinho nos dois temas e usa os tokens `--training-*`. O
+`contrast.test.ts` confere os pares de treinos no claro e no escuro.
 
 ### Card de anéis e lista do dia
 
