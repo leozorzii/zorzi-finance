@@ -9,10 +9,8 @@ import { cn } from '@/lib/utils'
 
 const itemClass = (active: boolean) =>
   cn(
-    'inline-flex items-center font-medium transition-colors',
-    'max-md:min-h-14 max-md:flex-col max-md:justify-center max-md:gap-1 max-md:text-[11px]',
-    'md:min-h-11 md:rounded-full md:px-2.5 md:text-sm 2xl:px-4',
-    active ? 'text-foreground md:bg-secondary max-md:text-bank-ink' : 'text-muted-foreground hover:text-foreground',
+    'inline-flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors',
+    active ? 'text-bank-ink' : 'text-muted-foreground hover:text-foreground',
   )
 
 function Item({ to, label, short, icon: Icon, end, onClick }: NavItem & { end: boolean; onClick: () => void }) {
@@ -24,18 +22,15 @@ function Item({ to, label, short, icon: Icon, end, onClick }: NavItem & { end: b
       onClick={onClick}
       className={({ isActive }) => itemClass(isActive)}
     >
-      <Icon aria-hidden className="size-5 md:hidden" />
-      <span className="md:hidden">{short}</span>
-      <span className="max-md:hidden">{label}</span>
+      <Icon aria-hidden className="size-5" />
+      <span>{short}</span>
     </NavLink>
   )
 }
 
 /**
- * No computador, os links ficam na barra do topo; no celular, numa barra fixa no rodapé, ao alcance
- * do polegar. Como não cabem todos em telas estreitas, os demais ficam atrás de "Mais" (abaixo
- * de `xl`). É a mesma lista de links em qualquer tela: o CSS decide se o grupo aparece solto
- * (`xl:contents`) ou como um painel que abre e fecha.
+ * Navegação do celular: barra fixa no rodapé, ao alcance do polegar; o que não cabe fica atrás de
+ * "Mais". A partir de `md` quem navega é a barra lateral (`AppSidebar`), e esta some.
  */
 export function AppNav({ modules = MODULES }: { modules?: AppModule[] }) {
   const [open, setOpen] = useState(false)
@@ -53,10 +48,7 @@ export function AppNav({ modules = MODULES }: { modules?: AppModule[] }) {
       ref={nav}
       aria-label="Principal"
       data-slot="navbar"
-      className={cn(
-        'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-50 max-md:grid max-md:auto-cols-fr max-md:grid-flow-col max-md:border-t max-md:border-border max-md:bg-background max-md:pb-[env(safe-area-inset-bottom)]',
-        'md:relative md:ml-2 md:flex md:flex-1 md:items-center lg:ml-4 xl:gap-1',
-      )}
+      className="fixed inset-x-0 bottom-0 z-50 grid auto-cols-fr grid-flow-col border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       {main.map((item) => (
         <Item key={item.to} {...item} end={item.to === home} onClick={close} />
@@ -69,18 +61,16 @@ export function AppNav({ modules = MODULES }: { modules?: AppModule[] }) {
             aria-expanded={open}
             aria-controls={panelId}
             onClick={() => setOpen((value) => !value)}
-            className={cn(itemClass(insideMore), 'cursor-pointer xl:hidden md:gap-1')}
+            className={cn(itemClass(insideMore), 'cursor-pointer')}
           >
-            <Ellipsis aria-hidden className="size-5 md:size-4" />
+            <Ellipsis aria-hidden className="size-5" />
             <span>Mais</span>
           </button>
           <div
             id={panelId}
             className={cn(
-              'xl:contents',
-              'max-xl:absolute max-xl:right-2 max-xl:w-48 max-xl:flex-col max-xl:rounded-2xl max-xl:border max-xl:border-border max-xl:bg-popover max-xl:p-2 max-xl:shadow-lg',
-              'max-md:bottom-full max-md:mb-2 md:max-xl:left-auto md:max-xl:top-full md:max-xl:z-50 md:max-xl:mt-2',
-              open ? 'max-xl:flex' : 'max-xl:hidden',
+              'absolute bottom-full right-2 mb-2 w-48 flex-col rounded-2xl border border-border bg-popover p-2 shadow-lg',
+              open ? 'flex' : 'hidden',
             )}
           >
             {more.map((item) => (

@@ -69,10 +69,12 @@ test('a tela cabe no celular, e a barra cabe no computador', async ({ page }) =>
     await page.getByRole('button', { name: 'Nova categoria' }).click()
     const overflow = await page.evaluate(() => {
       const root = document.documentElement
-      const nav = document.querySelector('nav[aria-label="Principal"]')!
-      const header = nav.parentElement!
-      return [root.scrollWidth - root.clientWidth, nav.scrollWidth - nav.clientWidth, header.scrollWidth - header.clientWidth]
+      // A barra do rodapé no celular, a lateral no computador, e o topo nos dois.
+      const bars = ['[data-slot="sidebar"]', '[data-slot="navbar"]', 'header > div'].map((selector) =>
+        document.querySelector<HTMLElement>(selector)!,
+      )
+      return [root.scrollWidth - root.clientWidth, ...bars.map((bar) => bar.scrollWidth - bar.clientWidth)]
     })
-    expect(overflow, `largura ${width}`).toEqual([0, 0, 0])
+    expect(overflow, `largura ${width}`).toEqual([0, 0, 0, 0])
   }
 })

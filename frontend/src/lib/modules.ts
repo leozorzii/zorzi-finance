@@ -9,16 +9,26 @@ export interface NavItem {
   icon: LucideIcon
 }
 
+/** Um bloco da barra lateral, com o título dele. */
+export interface NavGroup {
+  label: string
+  items: NavItem[]
+}
+
 export interface AppModule {
   id: string
   label: string
+  /** Ícone do módulo na barra lateral. */
+  icon: LucideIcon
   /** Página que abre ao escolher o módulo. */
   home: string
   /** Começo de todos os endereços do módulo. `null`: fica com o que sobrar (Finanças). */
   prefix: string | null
-  /** Páginas sempre à vista. */
+  /** As páginas na barra lateral (computador). São as mesmas de `main` + `more`, em outra ordem. */
+  groups: NavGroup[]
+  /** Rodapé do celular: páginas sempre à vista. */
   main: NavItem[]
-  /** Páginas atrás de "Mais" em telas estreitas. */
+  /** Rodapé do celular: páginas atrás de "Mais". */
   more: NavItem[]
   /** As rotas do módulo. Cada página entra com `lazy`. */
   Routes: ComponentType
