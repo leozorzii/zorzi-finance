@@ -6,13 +6,12 @@ No arquivo, compra vem positiva e pagamento vem negativo; aqui invertemos para a
 do banco (saída < 0, entrada > 0).
 """
 
-import csv
-import io
 import re
 from datetime import date
 
 from app.importers.base import InvalidRowError, ParsedTransaction, UnknownFormatError
 from app.importers.money import parse_comma_amount
+from app.importers.rows import check_date, data_rows, header_columns
 from app.services.text import normalize_text
 
 HEADER = ["date", "title", "amount"]
@@ -23,9 +22,7 @@ _INSTALLMENT = re.compile(
 
 
 def has_nubank_card_header(text: str) -> bool:
-    first_line = text.lstrip("\ufeff").splitlines()[0] if text.strip() else ""
-    columns = next(csv.reader([first_line]), [])
-    return [column.strip().lower() for column in columns] == HEADER
+    return header_columns(text) == HEADER
 
 
 def parse(text: str) -> list[ParsedTransaction]:
@@ -33,14 +30,7 @@ def parse(text: str) -> list[ParsedTransaction]:
     if not has_nubank_card_header(text):
         raise UnknownFormatError("Formato não reconhecido como fatura do cartão Nubank.")
 
-    reader = csv.reader(io.StringIO(text.lstrip("\ufeff")))
-    next(reader)  # cabeçalho (linha 1)
-    rows: list[ParsedTransaction] = []
-    for line_number, fields in enumerate(reader, start=2):
-        if not fields:  # linha em branco
-            continue
-        rows.append(_parse_row(line_number, fields))
-    return rows
+    return [_parse_row(line_number, fields) for line_number, _header, fields in data_rows(text)]
 
 
 def _parse_row(line_number: int, fields: list[str]) -> ParsedTransaction:
@@ -52,6 +42,8 @@ def _parse_row(line_number: int, fields: list[str]) -> ParsedTransaction:
         purchase_date = date.fromisoformat(raw_date)
     except ValueError:
         raise InvalidRowError(line_number, "data fora do formato AAAA-MM-DD") from None
+
+    check_date(line_number, purchase_date)
 
     csv_amount = parse_comma_amount(line_number, raw_amount)
     amount = -csv_amount  # compra (+) vira saída (-); pagamento (-) vira entrada (+)
