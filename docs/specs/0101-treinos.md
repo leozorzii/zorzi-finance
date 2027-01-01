@@ -5,6 +5,7 @@
 - **Depende de:** #100 (casca de módulos e instalação na Tela de Início), #94 (rota sob demanda e erro isolado) e
   #95 (uso pela rede privada)
 - **Relacionada:** #110 (sessão mais longa em aparelho de confiança, com spec própria)
+- **Atualizada em 01/01/2027:** [evolução de carga, recordes e sugestão de carga](#novo-escopo-carga-e-recordes)
 
 ## Problema
 
@@ -28,8 +29,8 @@ Meta de uso: até **10 segundos** por registro comum.
 
 ### Fora do escopo
 
-Biblioteca pronta de exercícios, vídeos, GPS, planos automáticos, gráficos de volume e de carga, cronômetro de
-descanso, notificações, tela "Hoje" juntando módulos, cruzamento com outros módulos, IA, importar dados de outros
+Biblioteca pronta de exercícios, vídeos, GPS, planos automáticos, gráficos de volume, séries por semana, sequência
+de semanas, cronômetro de descanso, notificações, tela "Hoje" juntando módulos, cruzamento com outros módulos, IA, importar dados de outros
 apps, editar ou excluir um treino antigo sem o servidor, **abrir o app sem o servidor** (fica para depois).
 
 ### Divisão semanal de exemplo
@@ -121,6 +122,55 @@ Tocar num exercício mostra o histórico dele: dia e séries (`10 × 40 kg`), do
 | Qualquer | Carregando | Esqueleto; em Hoje, a cópia local aparece na hora e é atualizada depois |
 | Qualquer | Erro ao carregar | Mensagem em pt-BR e **Tentar de novo** |
 | Qualquer | Erro na tela | `ErrorBoundary` do módulo: finanças continuam funcionando e o rascunho fica |
+
+## Novo escopo: carga e recordes
+
+Decisão de 01/01/2027, depois da primeira versão. Entram **evolução de carga**, **recordes** e **sugestão de aumento
+de carga**. Continuam fora: volume e séries por semana, sequência de semanas e cronômetro de descanso. Primeiro só
+no demo, com dados inventados ([0131](0131-navegacao-e-telas-mock.md)).
+
+Além de musculação e futevôlei, a pessoa quer registrar **corrida ou caminhada**. Já cabe como atividade, com
+duração e esforço; o ícone é escolhido pelo nome.
+
+### Recordes
+
+| Situação | Resultado esperado |
+|---|---|
+| Exercício com carga | A maior carga já registrada, com as repetições e o dia |
+| Peso do corpo | O maior número de repetições numa série |
+| Empate | Fica o mais antigo |
+| Treino excluído ou corrigido | O recorde é recalculado; nada é gravado |
+
+### Evolução de carga
+
+Por exercício: a maior carga de cada dia em que ele foi feito, nos últimos 12 dias (peso do corpo: o maior número
+de repetições). Com menos de dois dias, mostra o valor sem linha. Desenhada em SVG, como os anéis, sem dependência
+nova.
+
+A tela Hoje só recebe os dois últimos treinos de cada exercício (`start-data`). A evolução sai do histórico do
+exercício (`GET /workouts/exercises/{id}/history`). Os recordes pedem o histórico inteiro: na versão real, a API
+passa a devolvê-los (PR de backend, depois).
+
+### Sugestão de aumento de carga (proposta)
+
+**Proposta, ainda a confirmar antes de ligar a dados reais.**
+
+Sugere **+2,5 kg** (o mesmo passo do botão `+`) quando, nos **dois** últimos treinos que têm o exercício:
+
+- foram feitas pelo menos as séries previstas na ficha;
+- as séries previstas atingiram as repetições-alvo;
+- essas séries usaram a mesma carga, igual nos dois treinos.
+
+| Situação | Resultado esperado |
+|---|---|
+| Ficha sem repetições-alvo, treino livre ou exercício avulso | Sem sugestão |
+| Peso do corpo | Sem sugestão |
+| Menos de dois treinos com o exercício | Sem sugestão |
+| Cargas diferentes entre as séries ou entre os treinos | Sem sugestão |
+| Soma passaria de 1000 kg | Sem sugestão |
+| Há sugestão | Aparece ao lado da série ("Sugestão: 40 kg"), com **Usar** |
+
+A série continua vindo preenchida com a última vez. A sugestão **nunca preenche nem grava sozinha**.
 
 ## Servidor fora do ar
 
