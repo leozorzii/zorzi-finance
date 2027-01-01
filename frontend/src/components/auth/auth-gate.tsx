@@ -188,8 +188,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (state.status === 'anonymous') {
     return (
       <LoginScreen
-        onLogin={async (username, password) => {
-          const user = await sendJson<User>('POST', '/auth/login', { username, password })
+        onLogin={async (username, password, trustedDevice) => {
+          const user = await sendJson<User>('POST', '/auth/login', {
+            username,
+            password,
+            trusted_device: trustedDevice,
+          })
           startSessionEpoch()
           forget()
           setState({ status: 'authenticated', username: user.username })
@@ -198,19 +202,22 @@ export function AuthGate({ children }: { children: ReactNode }) {
     )
   }
 
+  const signOut = async (path: '/auth/logout' | '/auth/logout-all') => {
+    await request(path, { method: 'POST' })
+    // Só depois de o logout dar certo: um 401 ou uma falha não apagam rascunho nenhum.
+    clearTraining()
+    localStorage.setItem(LOGOUT_KEY, String(Date.now()))
+    leave()
+  }
+
   return (
     <AuthContext.Provider
       value={{
         username: state.username,
         offline,
         changingPassword,
-        logout: async () => {
-          await request('/auth/logout', { method: 'POST' })
-          // Só depois de o logout dar certo: um 401 ou uma falha não apagam rascunho nenhum.
-          clearTraining()
-          localStorage.setItem(LOGOUT_KEY, String(Date.now()))
-          leave()
-        },
+        logout: () => signOut('/auth/logout'),
+        logoutEverywhere: () => signOut('/auth/logout-all'),
         changePassword: async (currentPassword, newPassword) => {
           // A troca derruba a sessão antiga: o 401 de pedidos que já estavam no ar não conta.
           startSessionEpoch()

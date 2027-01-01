@@ -12,6 +12,9 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Adicionado
 
+- Ao entrar, dá para confiar no aparelho e não digitar a senha por 30 dias; a tela Trocar senha ganhou
+  "Sair de todos os aparelhos". Há uma migração nova: faça o backup e rode `uv run alembic upgrade head`
+  em `backend/`; o Docker Compose faz a migração sozinho (#110)
 - Treinos: histórico por semana e por exercício, com correção e exclusão; divisão semanal; e três anéis em Hoje
   com o feito e o previsto da semana e do dia (#101)
 - Treinos no celular: fichas, registro de séries já preenchidas com a última vez e de atividades (como um

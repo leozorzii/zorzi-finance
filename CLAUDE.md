@@ -297,6 +297,9 @@ Histórico, Fichas e Semana.
 Regras completas em `docs/specs/0015-login.md`.
 
 - **Rotas negadas por padrão** por `core/gate.py` (ASGI, antes de ler o corpo); públicas só `POST /auth/login`, `/health` e `/ready`. Ele também recusa gravação com `Origin` fora de `APP_ORIGINS` ou `Sec-Fetch-Site: cross-site`. `create_app` monta Host, CORS (vazio por padrão, sem `*`), `no-store` e `/docs` só com `DEBUG`.
+- **Aparelho de confiança** (`docs/specs/0110-aparelho-de-confianca.md`): marcado no login (nasce desmarcado), a
+  sessão vale 30 dias desde o login, sem limite de inatividade; sem ele, 12 h sem uso ou 7 dias. Sair de todos,
+  troca e redefinição de senha e restauração encerram também as confiáveis.
 - `GET /auth/me` **não renova a sessão** (`PASSIVE_ROUTES`): o front pergunta a cada minuto e ao voltar o foco. Sem resposta, os dados saem da tela; sair avisa as outras abas pelo evento `storage`; respostas que chegam depois de sair são descartadas.
 - Um `logout` processado antes de a troca de senha gravar impede a sessão nova (a troca confere, depois do scrypt, se a atual ainda existe), e o botão "Sair" fica desabilitado durante a troca.
 - A demo recusa caminho com `%` ou `?` (o SQLAlchemy abriria outro arquivo).

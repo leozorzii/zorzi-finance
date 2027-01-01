@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useAuth } from '@/components/auth/auth-context'
+import { SignOutEverywhere } from '@/components/auth/sign-out-everywhere'
 import { controlClass, Field, primaryButtonClass } from '@/components/field'
 
 const EMPTY = { current: '', next: '', again: '' }
@@ -81,6 +82,7 @@ export function PasswordPage() {
           {pending ? 'Trocando…' : 'Trocar senha'}
         </button>
       </form>
+      <SignOutEverywhere />
     </div>
   )
 }

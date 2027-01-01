@@ -91,6 +91,7 @@ Nada começou. O modelo só é chamado pelo backend e recebe o mínimo de dados 
 - [x] Backup automático do SQLite, com retenção e tarefa diária (#79)
 - [ ] Autenticação, HTTPS e domínio
   - [x] Login, parte 1: usuário, sessões, limite de tentativas e `/auth/*` (spec 0015)
+  - [x] Sessão de 30 dias em aparelho de confiança (spec 0110, #110)
   - [x] Login, parte 2: bloquear as outras rotas, `Origin`/`Host`/CORS, tela, demo, e2e, Compose e nginx
 
 ## Treinos (módulo à parte, spec 0101, #101)

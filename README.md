@@ -371,7 +371,8 @@ uv run python -m app.auth create-user       # pede o nome e a senha (15 a 128 ca
 uv run python -m app.auth reset-password    # troca a senha e encerra as sessões
 ```
 
-Dá para trocar a senha e sair pelo botão da conta, no topo. A sessão dura 12 horas sem uso ou 7 dias.
+Dá para trocar a senha e sair pelo botão da conta, no topo. A sessão dura 12 horas sem uso ou 7 dias; marcando
+"Confiar neste aparelho" no login, dura 30 dias. Em Trocar senha há "Sair de todos os aparelhos".
 
 - Abra o app por `http://localhost:5173`. Se o navegador não guardar a sessão em HTTP (o Safari não guarda cookie
   `Secure` fora do HTTPS), ponha `SESSION_COOKIE_SECURE=false` em `backend/.env`.
