@@ -229,9 +229,7 @@ def test_an_encoded_path_never_changes_the_database_it_decodes_to(tmp_path: Path
     make_other_database(real)
     before = real.read_bytes()
 
-    result = run_demo(
-        "--db", str(tmp_path / "real%20x.db"), env=os.environ | {"PYTHONIOENCODING": "utf-8"}
-    )
+    result = run_demo("--db", str(tmp_path / "real%20x.db"), env=dict(os.environ))
 
     assert result.returncode == 1
     assert "Recusado" in result.stderr
@@ -250,10 +248,11 @@ def test_refuses_a_database_with_other_accounts_without_touching_it(tmp_path: Pa
 
 
 def run_demo(*args: str, env: dict[str, str]) -> subprocess.CompletedProcess:
+    # No Windows um processo filho escreve em cp1252; os dois lados precisam falar UTF-8.
     return subprocess.run(
         [sys.executable, "-m", "app.demo", *args],
         cwd=BACKEND,
-        env=env,
+        env=env | {"PYTHONIOENCODING": "utf-8"},
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -264,10 +263,7 @@ def test_command_is_idempotent_and_ignores_the_configured_database(tmp_path: Pat
     real = tmp_path / "real.db"
     make_other_database(real)
     before = real.read_bytes()
-    env = os.environ | {
-        "DATABASE_URL": f"sqlite:///{real.as_posix()}",
-        "PYTHONIOENCODING": "utf-8",
-    }
+    env = os.environ | {"DATABASE_URL": f"sqlite:///{real.as_posix()}"}
     target = tmp_path / "demo.db"
 
     first = run_demo("--db", str(target), env=env)

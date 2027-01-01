@@ -331,7 +331,7 @@ Regras completas em `docs/specs/0015-login.md`.
 
 - `pytest` com banco **SQLite em memória** criado por fixture no `conftest.py`; cada teste começa com banco limpo.
 - **Ponta a ponta** (`frontend/e2e/`, Playwright com Chromium): API real na porta 8012 e front na 5182 com SQLite temporário e `SEED_FILE` inexistente (`data/` não é usado), um worker, sem repetição, meses fixos (não depende de hoje). Cria o usuário antes da API e cada teste entra pela tela (`e2e/login.ts`; os demais passos repetidos ficam em `e2e/helpers.ts`). Job próprio no CI. O banco é um só para todos os arquivos: cada jornada apaga o que criou (meta e gasto fixo, que o app não exclui, são encerrados).
-- A mesma suíte roda no Postgres com `TEST_DATABASE_URL`; o CI roda nos dois bancos, e o front no Node 22 e 24 (o ICU muda a formatação de números).
+- A mesma suíte roda no Postgres com `TEST_DATABASE_URL`; o CI roda nos dois bancos, e o front no Node 22 e 24 (o ICU muda a formatação de números). Um job no Windows roda o backend (SQLite) e os testes dos scripts; os `.ps1` só são lidos, nunca executados, e os com acento precisam de BOM.
 - Prefira lógica em funções puras (parsers, motor de regras, ciclo do cartão, CDI e IR) e teste-as sem banco.
 - Fixtures de CSV em `tests/fixtures/`, sempre anonimizadas.
 
