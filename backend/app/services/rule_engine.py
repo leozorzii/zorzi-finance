@@ -9,6 +9,8 @@ Exemplo:
 As regras são avaliadas em ordem de `priority` (menor primeiro) e a primeira que bate vence.
 Texto é comparado normalizado (maiúsculas, sem acentos); valores numéricos usam Decimal.
 Em `regex`, acento e caixa também não importam: o padrão perde os acentos antes de comparar.
+Uma regex só lê os primeiros `MAX_REGEX_TEXT` caracteres, e padrões caros demais são recusados
+(`services/regex_cost.py`): sem isso, uma regra poderia travar a API.
 
 `apply_rules` confia que as regras são válidas. Quem grava uma regra chama `validate_conditions`
 antes; quem lê do banco separa as quebradas com `split_valid_rules`.
@@ -21,9 +23,14 @@ from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 from typing import Any
 
+from app.services.regex_cost import max_paths
 from app.services.text import normalize_text, strip_accents
 
 MAX_VALUE_LENGTH = 300
+# Folga sobre as descrições de um extrato, que passam pouco de 150 caracteres.
+MAX_REGEX_TEXT = 300
+# Calibrado para aceitar dois trechos abertos (`A.*B.*C`) e manter cada comparação abaixo de 1 s.
+MAX_REGEX_PATHS = 30_000_000
 
 
 class InvalidRuleError(ValueError):
@@ -132,7 +139,7 @@ def _matches(item: RuleInput, condition: dict[str, Any]) -> bool:
 
 def _match_text(text: str, op: Any, value: Any) -> bool:
     if op == "regex":
-        return _compile(str(value)).search(text) is not None
+        return _compile(str(value)).search(text[:MAX_REGEX_TEXT]) is not None
     if op not in _TEXT_OPS:
         raise InvalidRuleError(f"operador inválido para texto: {op!r}")
     return _TEXT_OPS[op](text, normalize_text(str(value)))
@@ -140,10 +147,21 @@ def _match_text(text: str, op: Any, value: Any) -> bool:
 
 @lru_cache(maxsize=256)
 def _compile(pattern: str) -> re.Pattern[str]:
+    source = strip_accents(pattern)
     try:
-        return re.compile(strip_accents(pattern), re.IGNORECASE)
+        compiled = re.compile(source, re.IGNORECASE)
     except (re.error, OverflowError, RecursionError):
         raise InvalidRuleError("expressão regular inválida") from None
+    try:
+        cost = max_paths(source, re.IGNORECASE, MAX_REGEX_TEXT, MAX_REGEX_PATHS)
+    except (ValueError, RecursionError):
+        cost = MAX_REGEX_PATHS + 1  # o que não dá para medir também é recusado
+    if cost > MAX_REGEX_PATHS:
+        raise InvalidRuleError(
+            "expressão regular complexa demais: simplifique as repetições "
+            "(e tire o `.*` do começo e do fim, que não é necessário)"
+        )
+    return compiled
 
 
 def _match_number(amount: Decimal, op: Any, value: Any) -> bool:
