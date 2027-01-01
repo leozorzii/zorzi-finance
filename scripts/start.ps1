@@ -63,6 +63,7 @@ if ($tailscaleExe) {
 
 $children = @()
 $previousProxy = $env:API_PROXY_TARGET
+$previousTrust = $env:TRUST_PROXY
 $exitCode = 0
 Push-Location $backend
 try {
@@ -86,6 +87,9 @@ try {
 
     # Os processos são chamados direto (sem `uv run` e `npm run` no meio), para encerrar limpo.
     $python = Join-Path $backend '.venv\Scripts\python.exe'
+    # A API só escuta neste computador e recebe tudo pelo proxy do front, que informa em X-Real-IP
+    # o aparelho de onde veio o pedido: sem isso, o limite de login contaria todos como um só.
+    $env:TRUST_PROXY = 'true'
     $api = Start-Process $python -NoNewWindow -PassThru -WorkingDirectory $backend -ArgumentList `
         '-m', 'uvicorn', 'app.main:app', '--port', $ApiPort, '--no-proxy-headers'
     $children += $api
@@ -128,6 +132,7 @@ try {
         if (-not $child.HasExited) { $null = & taskkill.exe /T /F /PID $child.Id }
     }
     $env:API_PROXY_TARGET = $previousProxy
+    $env:TRUST_PROXY = $previousTrust
     Pop-Location
 }
 exit $exitCode

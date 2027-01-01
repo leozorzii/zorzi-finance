@@ -201,7 +201,7 @@ Hoje **não há detecção automática** de transferências entre contas (`trans
   - sem regra → `Outros`
 
 - **Regra inválida** (regex que não compila, categoria inexistente) é recusada ao salvar (422) e, se já estiver no banco, é ignorada com aviso na prévia e na tela Regras: uma regra quebrada nunca derruba a importação. Regex cara demais conta como inválida: `services/regex_cost.py` calcula o teto de caminhos sem executar, e a regex só lê os primeiros 300 caracteres (`docs/specs/0093-limite-das-regex.md`).
-- **Reaplicar ao histórico** (`services/rule_runs.py`): mudar uma regra não altera o que já foi importado. O usuário vê a prévia, escolhe e pode desfazer. Nunca se propõe mexer em `category_chosen_by_user = true`; o servidor confere de novo cada mudança e recusa (409) uma prévia velha. Desfazer é de trás para frente: se algum lançamento do lote aparece num lote mais novo ainda não desfeito, responde 409 dizendo qual desfazer antes. A importação e a reaplicação usam a mesma função, `services/categorization.py::categorize`.
+- **Reaplicar ao histórico** (`services/rule_runs.py`): mudar uma regra não altera o que já foi importado. O usuário vê a prévia, escolhe e pode desfazer. Nunca se propõe mexer em `category_chosen_by_user = true`; o servidor confere de novo cada mudança e recusa (409) uma prévia velha. Aplicar, desfazer e trocar a categoria à mão reservam as linhas antes de ler (`services/write_locks.py`), porque o SQLite ignora `FOR UPDATE`. Desfazer é de trás para frente: se algum lançamento do lote aparece num lote mais novo ainda não desfeito, responde 409 dizendo qual desfazer antes. A importação e a reaplicação usam a mesma função, `services/categorization.py::categorize`.
 - Pagamento de fatura fica fora dos relatórios em qualquer categoria (`services/reports_scope.py`), senão a compra contaria duas vezes.
 
 ## Dashboard
@@ -273,6 +273,7 @@ Regras completas em `docs/specs/0015-login.md`.
 - Um `logout` processado antes de a troca de senha gravar impede a sessão nova (a troca confere, depois do scrypt, se a atual ainda existe), e o botão "Sair" fica desabilitado durante a troca.
 - A demo recusa caminho com `%` ou `?` (o SQLAlchemy abriria outro arquivo).
 - Uvicorn **sempre** com `--no-proxy-headers` (na demo, `proxy_headers=False`): o IP vem de `X-Real-IP` só com `TRUST_PROXY`.
+- No `start.ps1`, o proxy do `vite preview` (`frontend/preview-server.ts`) envia `X-Real-IP` e o script liga `TRUST_PROXY`; os cabeçalhos de segurança dele são os do `nginx.conf` (há teste). A API continua escutando só em `127.0.0.1`.
 - A API não publica porta no Compose; o nginx manda CSP, então **não ponha script embutido no `index.html`** (use `public/`).
 - Testes: a fixture `client` já entra logada; `anonymous_client` não. O middleware usa `app.state.session_factory` e `app.state.clock` (troque com `monkeypatch.setitem(app.state._state, ...)`). Cliente criado à mão precisa de `base_url=BASE_URL`.
 - Front: `components/auth/auth-gate.tsx` só monta o app com sessão; um 401 de qualquer chamada (`lib/api.ts`) apaga o cache do TanStack Query. Toda chamada HTTP, inclusive download, passa por `lib/api.ts`.

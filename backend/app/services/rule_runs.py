@@ -24,6 +24,7 @@ from app.services.categorization import categorize, load_rule_set
 from app.services.clock import SAO_PAULO, as_utc
 from app.services.reports_scope import is_bill_payment, is_excluded_from_reports
 from app.services.rule_engine import RuleInput
+from app.services.write_locks import lock_rule_run, lock_transactions
 
 
 class StalePreviewError(Exception):
@@ -87,11 +88,9 @@ def preview_run(session: Session) -> RuleRunPreviewRead:
 def apply_run(session: Session, choices: Sequence[RuleChangeChoice]) -> RuleRunRead:
     """Aplica as mudanças escolhidas na prévia (tudo ou nada) e guarda como desfazer."""
     chosen_ids = {choice.transaction_id for choice in choices}
-    # Trava as linhas até o commit, para dois cliques simultâneos não se atropelarem (o SQLite
-    # ignora o FOR UPDATE, mas nele só uma gravação acontece por vez).
-    locked = session.scalars(
-        select(Transaction).where(Transaction.id.in_(chosen_ids)).with_for_update()
-    )
+    # Antes de ler: uma escolha feita à mão no meio do caminho espera, ou já aparece aqui.
+    lock_transactions(session, chosen_ids)
+    locked = session.scalars(select(Transaction).where(Transaction.id.in_(chosen_ids)))
     transactions = {transaction.id: transaction for transaction in locked}
 
     # Refaz a conta agora: cada escolha precisa continuar sendo exatamente o que as regras dizem.
@@ -144,9 +143,14 @@ def list_runs(session: Session) -> list[RuleRunRead]:
 
 def undo_run(session: Session, run_id: uuid.UUID) -> RuleRunUndoRead:
     """Volta cada lançamento a como estava, exceto os que mudaram de novo depois."""
-    run = session.get(RuleRun, run_id)
-    if run is None:
+    # Reservada antes de ler: um segundo "desfazer" espera e então já não a encontra.
+    if not lock_rule_run(session, run_id):
         raise LookupError("Aplicação de regras não encontrada.")
+    run = session.get_one(RuleRun, run_id)
+    lock_transactions(
+        session,
+        select(RuleRunChange.transaction_id).where(RuleRunChange.run_id == run_id),
+    )
     # Desfazer fora de ordem gravaria por cima do que a aplicação mais nova decidiu. Olhar só a
     # categoria atual não basta: a mais nova pode ter voltado à mesma categoria desta.
     newer = _newest_overlapping_run(session, run)
