@@ -20,9 +20,9 @@ from app.demo import REPO_ROOT, DemoRefusedError, _point_app_to, check_target
 from app.demo_data import demo_files, first_day_of_window
 from app.demo_load import DEMO_LOGIN_TEXT, DEMO_USER, load_demo
 from app.importers.detect import parse_file
-from app.models import Category, ImportLog, Transaction, User
+from app.models import Category, ImportLog, Transaction, User, Workout, WorkoutScheduleDay
 from app.seed import KNOWN_PEOPLE_RULE
-from app.services import investments, passwords
+from app.services import investments, passwords, workouts
 from app.services.fixed_expenses import list_month
 from app.services.goals import list_goals
 
@@ -459,3 +459,27 @@ def test_the_demo_never_takes_over_another_user(session: Session):
 
     user = session.scalars(select(User)).one()
     assert (user.name, user.password_hash) == ("dona", "hash-de-outra-pessoa")
+
+
+def test_demo_has_invented_workouts_and_a_second_load_adds_none(session: Session) -> None:
+    load_demo(session, TODAY)
+    first = session.scalar(select(func.count()).select_from(Workout))
+
+    load_demo(session, TODAY)
+
+    assert first >= 8
+    assert session.scalar(select(func.count()).select_from(Workout)) == first
+    assert session.scalar(select(func.count()).select_from(WorkoutScheduleDay)) == 4
+    assert session.scalar(select(func.max(Workout.day))) <= TODAY
+    assert {kind for (kind,) in session.execute(select(Workout.kind))} == {"strength", "activity"}
+
+
+def test_demo_does_not_recreate_a_deleted_workout(session: Session) -> None:
+    load_demo(session, TODAY)
+    workout = session.scalars(select(Workout)).first()
+    before = session.scalar(select(func.count()).select_from(Workout))
+    workouts.delete(session, workout.id)
+
+    load_demo(session, TODAY)
+
+    assert session.scalar(select(func.count()).select_from(Workout)) == before - 1

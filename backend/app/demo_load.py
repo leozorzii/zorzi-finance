@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.demo_data import CLOSING_DAY, DUE_DAY, demo_files, first_day_of_window
+from app.demo_workouts import load_workouts
 from app.models import (
     Account,
     Category,
@@ -218,5 +219,6 @@ def load_demo(session: Session, today: date) -> int:
     _load_goals(session, today)
     _load_fixed_expenses(session, today)
     _load_investments(session, today)
+    load_workouts(session, today)
     _ensure_demo_user(session)
     return imported
