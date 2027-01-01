@@ -125,14 +125,15 @@ def recent(session: Session) -> list[RecentMeal]:
     )
     found: list[RecentMeal] = []
     # Em blocos: quase sempre as primeiras linhas bastam, e o histórico só cresce.
-    for row in session.execute(query.execution_options(yield_per=100)):
-        key = normalize_text(row.text)
-        if key in seen:
-            continue
-        seen.add(key)
-        found.append(RecentMeal.model_validate(row))
-        if len(found) == MAX_RECENT:
-            break
+    with session.execute(query.execution_options(yield_per=100)) as rows:  # fecha o cursor
+        for row in rows:
+            key = normalize_text(row.text)
+            if key in seen:
+                continue
+            seen.add(key)
+            found.append(RecentMeal.model_validate(row))
+            if len(found) == MAX_RECENT:
+                break
     return found
 
 

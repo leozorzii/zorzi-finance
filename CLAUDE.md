@@ -329,7 +329,7 @@ Regras completas em `docs/specs/0015-login.md`.
 - Usuário único (o banco garante, em `users.singleton`), criado por `python -m app.auth create-user`; `reset-password` apaga sessões e tentativas.
 - A tentativa é gravada e confirmada **antes** de contar, sob um lock do processo (o app roda com um worker só): não troque a ordem, ou pedidos simultâneos furam o limite.
 - Senha atual errada em `POST /auth/password` é **403**: 401 significa "sem sessão".
-- Toda resposta da API leva `no-store`, e o 422 de `/auth` e de `/plan-imports` não devolve o que foi enviado (`core/no_echo.py`): teria a senha ou os valores do plano.
+- Toda resposta da API leva `no-store`, e o 422 de `/auth`, de `/plan-imports` e de `/nutrition` não devolve o que foi enviado (`core/no_echo.py`): teria a senha ou os valores do plano.
 - O custo do scrypt só muda nos testes (fixture `cheap_scrypt`); não o leia de variável de ambiente.
 
 ## Backup
