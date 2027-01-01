@@ -23,6 +23,6 @@ describe('moduleForPath', () => {
   })
 
   it('só mostra módulos que têm telas', () => {
-    expect(MODULES.map((module) => module.id)).toEqual(['finance'])
+    expect(MODULES.map((module) => module.id)).toEqual(['finance', 'training'])
   })
 })

@@ -1,0 +1,185 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { ghostButtonClass, primaryButtonClass } from '@/components/field'
+import * as queue from '@/lib/training-queue'
+import { isPending } from '@/lib/training-store'
+import type { DraftRecord } from '@/lib/training-store'
+import { cn } from '@/lib/utils'
+import * as draft from '@/lib/workout-draft'
+import { formatDay, weekdayOf } from '@/lib/workout-values'
+import type { StartData, Template } from '@/types/workouts'
+import { cardClass, fieldClass, linkButtonClass } from './styles'
+
+/** O que já foi registrado no dia: o do servidor (cópia local) e o que ainda está no aparelho. */
+function registered(data: StartData, drafts: DraftRecord[], day: string) {
+  const onDevice = new Set(drafts.map((d) => d.workout.id))
+  const local = drafts
+    .filter((d) => !d.removed && d.workout.day === day && d.changedSeq > 0)
+    .map((d) => ({
+      id: d.workout.id,
+      title: d.workout.title,
+      detail: describe(d.workout.duration_minutes, d.workout.exercises.reduce((n, e) => n + e.sets.length, 0)),
+      state: isPending(d) ? 'salvo no aparelho' : 'enviado',
+    }))
+  const server = data.week
+    .filter((w) => w.day === day && !onDevice.has(w.id))
+    .map((w) => ({ id: w.id, title: w.title, detail: describe(w.duration_minutes, w.sets.length), state: 'enviado' }))
+  return [...local, ...server]
+}
+
+const describe = (minutes: number | null, sets: number) =>
+  sets ? `${sets} ${sets === 1 ? 'série' : 'séries'}` : `${minutes} min`
+
+export function TodayOverview({
+  data,
+  drafts,
+  today,
+  day,
+  onDay,
+  onOpen,
+  onActivity,
+}: {
+  data: StartData
+  drafts: DraftRecord[]
+  today: string
+  day: string
+  onDay: (day: string) => void
+  onOpen: (id: string) => void
+  /** `null`: atividade avulsa. */
+  onActivity: (template: Template | null) => void
+}) {
+  const [pickingDay, setPickingDay] = useState(false)
+  const [anyway, setAnyway] = useState(false)
+  const { templates, schedule } = data
+  const hasSchedule = schedule.some((s) => s.template_id)
+  const planned = templates.find((t) => t.id === schedule.find((s) => s.weekday === weekdayOf(day))?.template_id)
+  const open = drafts.filter(
+    (d) => !d.removed && d.workout.kind === 'strength' && !d.workout.finished_at && draft.hasSets(d.workout),
+  )
+  const done = registered(data, drafts, day)
+  const rest = hasSchedule && !planned
+
+  const begin = (template: Template | null) => {
+    if (template?.kind === 'activity') onActivity(template)
+    else onOpen(draft.startStrength(template, day, data))
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <h1 className="text-xl font-semibold">Treinos</h1>
+        {pickingDay ? (
+          <input
+            type="date"
+            aria-label="Dia do registro"
+            className={fieldClass}
+            min="2000-01-01"
+            max={today}
+            value={day}
+            onChange={(event) => {
+              const value = event.target.value
+              if (value && value >= '2000-01-01' && value <= today) onDay(value)
+            }}
+          />
+        ) : (
+          <button type="button" className={linkButtonClass} onClick={() => setPickingDay(true)}>
+            {day === today ? 'Hoje' : formatDay(day)} · mudar dia
+          </button>
+        )}
+      </div>
+
+      {open.map(({ workout }) => (
+        <section key={workout.id} className={`${cardClass} flex flex-col gap-2`} aria-label={`Em andamento: ${workout.title}`}>
+          <p className="text-sm font-medium">
+            {workout.day === today
+              ? `${workout.title} em andamento`
+              : `${workout.title} de ${formatDay(workout.day)} ainda aberto`}
+          </p>
+          <button type="button" className={primaryButtonClass} onClick={() => onOpen(workout.id)}>
+            Continuar
+          </button>
+          <button
+            type="button"
+            className={ghostButtonClass}
+            onClick={() =>
+              void draft.save({ ...workout, finished_at: new Date().toISOString() }).then(() => queue.prune())
+            }
+          >
+            Concluir
+          </button>
+        </section>
+      ))}
+
+      {templates.length === 0 ? (
+        <div className={`${cardClass} flex flex-col gap-3`}>
+          <p>Crie sua primeira ficha ou registre uma atividade.</p>
+          <Link to="/treinos/fichas" className={primaryButtonClass}>
+            Criar ficha
+          </Link>
+          <button type="button" className={ghostButtonClass} onClick={() => onActivity(null)}>
+            Registrar atividade
+          </button>
+          <button type="button" className={ghostButtonClass} onClick={() => begin(null)}>
+            Treino livre
+          </button>
+        </div>
+      ) : (
+        <>
+          {planned && !open.some((d) => d.workout.template_id === planned.id && d.workout.day === day) && (
+            <button type="button" className={cn(primaryButtonClass, 'min-h-14 text-base')} onClick={() => begin(planned)}>
+              {planned.kind === 'activity' ? `Registrar ${planned.name}` : `Começar ${planned.name}`}
+            </button>
+          )}
+          {rest && (
+            <div className={`${cardClass} flex flex-col gap-3`}>
+              <p>Descanso {day === today ? 'hoje' : 'neste dia'}.</p>
+              {!anyway && (
+                <button type="button" className={primaryButtonClass} onClick={() => setAnyway(true)}>
+                  Treinar mesmo assim
+                </button>
+              )}
+            </div>
+          )}
+          {(!rest || anyway) && (
+            <section className="flex flex-col gap-2" aria-labelledby="other-workout">
+              <h2 id="other-workout" className="text-sm font-medium text-muted-foreground">
+                {planned ? 'Outro treino' : 'Escolha o treino'}
+              </h2>
+              {templates
+                .filter((t) => t.id !== planned?.id)
+                .map((template) => (
+                  <button key={template.id} type="button" className={ghostButtonClass} onClick={() => begin(template)}>
+                    {template.name}
+                  </button>
+                ))}
+              <button type="button" className={ghostButtonClass} onClick={() => begin(null)}>
+                Treino livre
+              </button>
+              <button type="button" className={ghostButtonClass} onClick={() => onActivity(null)}>
+                Atividade avulsa
+              </button>
+            </section>
+          )}
+        </>
+      )}
+
+      {done.length > 0 && (
+        <section aria-labelledby="done" className={cardClass}>
+          <h2 id="done" className="text-sm font-medium text-muted-foreground">
+            Registrado {day === today ? 'hoje' : 'neste dia'}
+          </h2>
+          <ul>
+            {done.map((item) => (
+              <li key={item.id} className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                <span>
+                  <span className="font-medium">{item.title}</span> · {item.detail}
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">{item.state}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}

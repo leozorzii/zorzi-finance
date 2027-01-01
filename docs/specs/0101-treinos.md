@@ -320,9 +320,9 @@ Consequências:
 - no claro, o foco visível é marinho, e a menta aparece só como fundo com texto marinho;
 - o escuro usa fundo `#0B1628` e card marinho.
 
-As cores vêm dos tokens do app em `src/index.css` (`card`, `primary`, `ring` etc.); um token `--training-*` só
-entra se os anéis precisarem de algo que o tema não tem. O seletor de cartão some no módulo, e par de cores novo
-entra no `contrast.test.ts` no claro e no escuro.
+As cores vêm dos tokens do app em `src/index.css`. O bloco `[data-module="training"]` redefine só o destaque
+(`--bank-*`), para o cartão escolhido em finanças não colorir os treinos e para a menta ser o destaque do módulo;
+o seletor de cartão some nele. O `contrast.test.ts` confere os pares de treinos no claro e no escuro.
 
 ### Card de anéis e lista do dia
 

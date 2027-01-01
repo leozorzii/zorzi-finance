@@ -215,6 +215,26 @@
 }
 
 /* Tailwind: expõe os tokens como utilitários (bg-card, text-positive, ...). */
+/*
+ * Treinos (spec 0101): as cores são as do app; aqui só o destaque é sempre menta, seja qual for o
+ * cartão escolhido em finanças. Vêm depois dos blocos de cartão, que têm a mesma especificidade.
+ */
+:root[data-module="training"] {
+  --bank-accent: #2ee6c5;
+  --bank-accent-fg: #12233d;
+  --bank-accent-ink: #12233d;
+  --bank-grad-a: #12233d;
+  --bank-grad-b: #12233d;
+}
+
+.dark[data-module="training"] {
+  --bank-accent: #2ee6c5;
+  --bank-accent-fg: #12233d;
+  --bank-accent-ink: #2ee6c5;
+  --bank-grad-a: #2ee6c5;
+  --bank-grad-b: #2ee6c5;
+}
+
 @theme inline {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;

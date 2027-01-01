@@ -250,7 +250,16 @@ Regras completas em `docs/specs/0063-importar-plano-anual.md`.
 
 ## Treinos
 
-Regras completas em `docs/specs/0101-treinos.md`. Por enquanto só existe a API (`/workouts`), sem tela.
+Regras completas em `docs/specs/0101-treinos.md`. Telas: Hoje (`/treinos`, com o registro) e Fichas; histórico,
+semana e anéis ainda não existem.
+
+- `lib/training-store.ts` é o **único** que mexe no `localStorage` dos treinos (rascunho por chave, cópia de
+  `start-data`, `device_id`/`device_seq`), sempre relendo antes de gravar (outra aba). `lib/training-queue.ts`
+  envia; nenhuma resposta apaga rascunho sem a pessoa pedir, fora o sucesso. Pedidos de treino e `/auth/me`
+  desistem em 8 s.
+- Sem o servidor, só `/treinos...` continua visível (`AuthGate`, que por isso fica dentro do `BrowserRouter`).
+  Um 401 não apaga rascunhos; só o "Sair" apaga, depois de o logout dar certo.
+- Os treinos usam as cores do app; `<html data-module="training">` só fixa o destaque menta, qualquer que seja o cartão (blocos no `index.css`, conferidos pelo contraste).
 
 - `models/workout.py`, `services/workouts.py` (o que foi feito), `services/workout_plan.py` (exercícios, fichas,
   semana), `routers/workouts.py`. O módulo **não importa serviço de finanças** (e vice-versa).
