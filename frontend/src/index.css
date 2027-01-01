@@ -50,7 +50,7 @@
   --input: #d6dee8;
 
   /* Gasto subiu = ruim (vermelho); gasto caiu = bom (verde). */
-  --positive: #3f6b12;
+  --positive: #246b1f;
   --negative: #c81e1e;
   /* Meta perto do limite (80% a 100%). */
   --warning: #8a5208;
@@ -152,7 +152,7 @@
   --border: #243a5e;
   --input: #2d466e;
 
-  --positive: #8fdc4c;
+  --positive: #6ee05a;
   --negative: #f87171;
   --warning: #fbbf24;
   --ring: #2ee6c5;
