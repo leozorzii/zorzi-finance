@@ -7,6 +7,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Corrigido
 
+- A importação recusa o arquivo, dizendo a linha, quando um valor está fora do formato do banco, tem mais de 2
+  casas ou passa de R$ 9.999.999.999,99. Antes, uma fatura com ponto decimal era importada 100 vezes maior (#91)
 - Os históricos de importações, planos anuais e reaplicações de regras mostram o horário no seu fuso; no SQLite
   apareciam 3 h adiantados (#83)
 - Gastos fixos: o botão "Marcar como pago" é anunciado começando pelo texto visível, seguido do nome do gasto

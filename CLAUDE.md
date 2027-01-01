@@ -157,6 +157,8 @@ Fluxo: **upload → detectar formato → parser → normalizar → deduplicar �
 - Categorias e regras iniciais vêm de `app/seed.py`, aplicado de forma idempotente na inicialização da API (e nos testes, explicitamente). Todo lançamento sai com uma categoria nomeada: sem regra vai para `Outros` (entrada em conta corrente sem regra vai para `Renda`); pagamento de fatura vai para `Transferência interna` e fica com `exclude_from_reports`. Não existe etapa de revisão: assume-se que o banco manda os dados certos, e o usuário só ajusta categoria se quiser. Pessoas conhecidas (ex.: familiares) ficam em `data/seed.json` (`{"known_people": ["NOME"]}`, fora do git) e uma regra as manda para `A confirmar` até o usuário decidir se é Renda, Repasse etc.
 - **Excluir conta** só sem lançamentos e sem importações (409 caso contrário): primeiro se desfazem as importações. **Mudar os dias do cartão** pergunta se o `effective_date` do que já foi importado deve ser refeito. O tipo da conta não muda depois que ela tem lançamentos.
 - **Importações simultâneas** do mesmo arquivo: a segunda refaz a conta uma vez e pula o que já entrou; se ainda assim conflitar, 409 em pt-BR, nunca 500.
+- **Valores:** todo parser usa `importers/money.py` (formato estrito, até 2 casas, nunca zero, até o limite de
+  `NUMERIC(12, 2)`); na dúvida o arquivo é recusado, sem arredondar nem interpretar (`docs/specs/0091-valores-na-importacao.md`).
 - Toda regra nova de parser começa com um **teste usando fixture** (TDD).
 - Ao confirmar, crie o `ImportLog` e associe todas as transações a ele. Desfazer = apagar as transações daquele `import_id`.
 

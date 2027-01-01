@@ -14,16 +14,15 @@ import csv
 import io
 import re
 from datetime import date
-from decimal import Decimal, InvalidOperation
 
 from app.importers.base import InvalidRowError, ParsedTransaction, UnknownFormatError
+from app.importers.money import parse_dot_amount
 from app.services.text import normalize_text
 
 HEADER = ["data", "valor", "identificador", "descrição"]
 BILL_PAYMENT_TYPE = "PAGAMENTO DE FATURA"
 _SEPARATOR = " - "
 _DATE = re.compile(r"^(\d{2})/(\d{2})/(\d{4})$")
-_AMOUNT = re.compile(r"^-?\d+(\.\d+)?$")
 
 
 def has_nubank_statement_header(text: str) -> bool:
@@ -53,7 +52,7 @@ def _parse_row(line_number: int, header: list[str], fields: list[str]) -> Parsed
     raw_date, raw_amount, raw_id, title = fields
 
     posted_on = _parse_date(line_number, raw_date.strip())
-    amount = _parse_amount(line_number, raw_amount.strip())
+    amount = parse_dot_amount(line_number, raw_amount.strip())
     external_id = raw_id.strip()
     if not external_id:
         raise InvalidRowError(line_number, "identificador vazio")
@@ -84,16 +83,3 @@ def _parse_date(line_number: int, raw: str) -> date:
         return date(year, month, day)
     except ValueError:
         raise InvalidRowError(line_number, "data inexistente") from None
-
-
-def _parse_amount(line_number: int, raw: str) -> Decimal:
-    """'-9.00' -> Decimal('-9.00'). Nunca usa float."""
-    if not _AMOUNT.match(raw):
-        raise InvalidRowError(line_number, "valor inválido")
-    try:
-        value = Decimal(raw)
-    except InvalidOperation:
-        raise InvalidRowError(line_number, "valor inválido") from None
-    if value == 0:
-        raise InvalidRowError(line_number, "valor inválido (zero)")
-    return value
