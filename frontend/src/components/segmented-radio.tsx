@@ -27,7 +27,7 @@ export function SegmentedRadio<T extends string>({
             className={cn(
               'inline-flex min-h-9 cursor-pointer items-center rounded-full px-3.5 text-[13px] font-medium transition-colors',
               'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
-              option.value === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+              option.value === value ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground',
             )}
           >
             <input

@@ -52,6 +52,48 @@ function contrast(a: string, b: string): number {
 const TEXT = 4.5
 const GRAPHIC = 3
 
+const NAVY = '#12233d'
+const MIST = '#eef2f6'
+const MINT = '#2ee6c5'
+
+/** Matiz (0 a 360) de uma cor com saturação. */
+function hue(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const max = Math.max(r, g, b)
+  const delta = max - Math.min(r, g, b)
+  const sector = max === r ? (g - b) / delta : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4
+  return (sector * 60 + 360) % 360
+}
+
+describe('paleta do app', () => {
+  it('parte de névoa e marinho no claro, e de marinho no escuro', () => {
+    expect(theme('light', 'all')).toMatchObject({ '--background': MIST, '--foreground': NAVY })
+    expect(theme('dark', 'all')).toMatchObject({ '--card': NAVY, '--foreground': MIST })
+  })
+
+  it('usa a menta no botão, com o mesmo botão em qualquer cartão', () => {
+    for (const mode of MODES) {
+      for (const bank of BANKS) {
+        expect(theme(mode, bank)).toMatchObject({ '--primary': MINT, '--primary-foreground': NAVY })
+      }
+    }
+  })
+
+  it('não usa a menta em texto nem em linha no tema claro', () => {
+    const light = theme('light', 'all')
+    const inks = Object.keys(light).filter((key) => /(-ink|foreground|positive|negative|warning|ring|grad-[ab])$/.test(key))
+
+    expect(inks.length).toBeGreaterThan(10)
+    expect(inks.filter((key) => light[key] === MINT)).toEqual([])
+  })
+
+  it('mantém o verde de entrada longe da menta', () => {
+    for (const mode of MODES) {
+      expect(Math.abs(hue(theme(mode, 'all')['--positive']) - hue(MINT))).toBeGreaterThanOrEqual(40)
+    }
+  })
+})
+
 describe('blocos de tema', () => {
   it('cada cartão tem bloco claro e escuro com as mesmas chaves', () => {
     for (const bank of ['nubank', 'inter']) {
@@ -80,6 +122,12 @@ for (const mode of MODES) {
         ['gasto subiu sobre card', 'negative', 'card', TEXT],
         ['gasto caiu sobre card', 'positive', 'card', TEXT],
         ['meta em atenção sobre card', 'warning', 'card', TEXT],
+        ['gasto subiu sobre fundo', 'negative', 'background', TEXT],
+        ['gasto caiu sobre fundo', 'positive', 'background', TEXT],
+        ['meta em atenção sobre fundo', 'warning', 'background', TEXT],
+        ['texto do botão', 'primary-foreground', 'primary', TEXT],
+        ['contorno de foco sobre card', 'ring', 'card', GRAPHIC],
+        ['contorno de foco sobre fundo', 'ring', 'background', GRAPHIC],
         ['gradiente A sobre card', 'bank-grad-a', 'card', GRAPHIC],
         ['gradiente B sobre card', 'bank-grad-b', 'card', GRAPHIC],
         ['onda Nubank A sobre card', 'wave-nubank-a', 'card', GRAPHIC],
