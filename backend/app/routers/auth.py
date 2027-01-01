@@ -58,8 +58,8 @@ def _cookie_attributes() -> dict:
     }
 
 
-def _set_cookie(response: Response, token: str) -> None:
-    max_age = int(login_sessions.MAX_AGE.total_seconds())
+def _set_cookie(response: Response, token: str, trusted: bool) -> None:
+    max_age = int(login_sessions.lifetime(trusted).total_seconds())
     response.set_cookie(value=token, max_age=max_age, **_cookie_attributes())
 
 
@@ -94,10 +94,10 @@ def login(
         session.rollback()
         login_attempts.keep(session, attempt_id, client_ip(request), now)
         raise HTTPException(status_code=401, detail=BAD_CREDENTIALS)
-    token = login_sessions.open_session(session, row.id, now)
+    token = login_sessions.open_session(session, row.id, now, trusted=data.trusted_device)
     login_attempts.forget(session, attempt_id)
     session.commit()
-    _set_cookie(response, token)
+    _set_cookie(response, token, data.trusted_device)
     return UserRead(username=row.name)
 
 
@@ -158,6 +158,8 @@ def change_password(
     if not login_sessions.set_password_if_unchanged(session, user_id, old_hash, new_hash):
         session.rollback()
         raise wrong()
+    # O aparelho que troca a senha continua como estava: confiável ou não.
+    trusted = login_sessions.is_trusted(session, request.cookies[settings.session_cookie_name])
     # Conferido depois do scrypt: se a sessão foi encerrada nesse meio-tempo, nada muda.
     if not login_sessions.close(session, request.cookies[settings.session_cookie_name]):
         session.rollback()
@@ -165,8 +167,8 @@ def change_password(
         session.commit()
         raise HTTPException(status_code=401, detail=NO_SESSION)
     login_sessions.close_all(session, user_id)
-    token = login_sessions.open_session(session, user_id, now)
+    token = login_sessions.open_session(session, user_id, now, trusted=trusted)
     login_attempts.forget(session, attempt_id)
     session.commit()
-    _set_cookie(response, token)
+    _set_cookie(response, token, trusted)
     return UserRead(username=username)

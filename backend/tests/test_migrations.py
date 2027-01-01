@@ -343,6 +343,37 @@ def test_auth_migration_goes_down_and_up_with_data(empty_db: Engine, config: Con
     assert {"users", "sessions", "login_attempts"} <= set(inspect(empty_db).get_table_names())
 
 
+def test_trusted_sessions_migration_keeps_the_open_sessions(
+    empty_db: Engine, config: Config
+) -> None:
+    command.upgrade(config, "0014")
+    user_id = uuid.uuid4().hex
+    with empty_db.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO users (id, name, password_hash, singleton, created_at) "
+                "VALUES (:id, 'dona', 'x', 1, '2026-12-01 10:00:00')"
+            ),
+            {"id": user_id},
+        )
+        c.execute(
+            text(
+                "INSERT INTO sessions (id, user_id, token_hash, created_at, last_used_at) "
+                "VALUES (:id, :user, 'h', '2026-12-01 10:00:00', '2026-12-01 10:00:00')"
+            ),
+            {"id": uuid.uuid4().hex, "user": user_id},
+        )
+
+    def sessions(columns: str) -> list:
+        with empty_db.connect() as c:
+            return [tuple(row) for row in c.execute(text(f"SELECT {columns} FROM sessions"))]
+
+    command.upgrade(config, "head")
+    assert sessions("token_hash, trusted") == [("h", False)]
+    command.downgrade(config, "0014")
+    assert sessions("token_hash") == [("h",)]
+
+
 def test_plan_imports_migration_keeps_the_goals_when_it_goes_down(
     empty_db: Engine, config: Config
 ) -> None:

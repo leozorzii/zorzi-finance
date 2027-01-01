@@ -4,9 +4,15 @@ import { controlClass, Field, primaryButtonClass } from '@/components/field'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { APP_NAME } from '@/lib/app-identity'
 
-export function LoginScreen({ onLogin }: { onLogin: (username: string, password: string) => Promise<void> }) {
+interface Props {
+  onLogin: (username: string, password: string, trustedDevice: boolean) => Promise<void>
+}
+
+export function LoginScreen({ onLogin }: Props) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  // Sempre nasce desmarcada: a sessão longa é uma escolha de quem entra.
+  const [trustedDevice, setTrustedDevice] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const id = useId()
@@ -16,7 +22,7 @@ export function LoginScreen({ onLogin }: { onLogin: (username: string, password:
     setPending(true)
     setError(null)
     try {
-      await onLogin(username, password)
+      await onLogin(username, password, trustedDevice)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível entrar.')
       setPending(false)
@@ -61,6 +67,21 @@ export function LoginScreen({ onLogin }: { onLogin: (username: string, password:
               required
             />
           </Field>
+          <div>
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
+              <input
+                type="checkbox"
+                className="size-5 accent-primary"
+                checked={trustedDevice}
+                onChange={(event) => setTrustedDevice(event.target.checked)}
+                aria-describedby={`${id}-trusted-hint`}
+              />
+              Confiar neste aparelho por 30 dias
+            </label>
+            <p id={`${id}-trusted-hint`} className="text-xs text-muted-foreground">
+              Marque só em um aparelho seu, com bloqueio de tela.
+            </p>
+          </div>
           {error && (
             <p role="alert" className="text-sm text-negative">
               {error}
