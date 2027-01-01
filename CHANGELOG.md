@@ -18,6 +18,10 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
   limite, ela aparece com o aviso em Regras e fica ignorada até ser simplificada (#93)
 - Um erro numa tela mostra um aviso com "Tentar de novo" em vez de deixar o app em branco, e cada página é
   baixada só quando aberta (#94)
+- Pelo `start.ps1`, o limite de tentativas de login vale para cada aparelho, e a interface é servida com os
+  mesmos cabeçalhos de segurança do contêiner (#95)
+- Uma categoria escolhida à mão durante uma reaplicação de regras não é mais sobrescrita, e desfazer duas vezes
+  ao mesmo tempo não dá erro (#95)
 
 ## [0.2.0] - 2026-12-27
 

@@ -17,6 +17,7 @@ from app.schemas.transaction import (
 from app.services.dashboard import day_column
 from app.services.reports_scope import is_bill_payment, is_excluded_from_reports
 from app.services.text import normalize_text
+from app.services.write_locks import lock_transactions
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 
@@ -77,6 +78,8 @@ def update_category(
     data: TransactionCategoryUpdate,
     session: Session = Depends(get_session),
 ) -> Transaction:
+    # Espera uma reaplicação de regras em andamento: sem isso ela gravaria por cima desta escolha.
+    lock_transactions(session, [transaction_id])
     transaction = session.get(Transaction, transaction_id)
     if transaction is None:
         raise HTTPException(status_code=404, detail="Lançamento não encontrado.")
