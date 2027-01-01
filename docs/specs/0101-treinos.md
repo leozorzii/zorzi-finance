@@ -273,6 +273,14 @@ Tudo atrás do portão de acesso (negado por padrão). Arquivos novos em `models
 | `GET /workouts/templates`, `POST`, `PUT /{id}`, `DELETE /{id}` | Fichas e atividades | 404, 409, 422 |
 | `GET /workouts/schedule`, `PUT` | Lê e substitui os sete dias | 422 |
 
+Detalhes fixados no primeiro PR:
+
+- musculação sem nenhuma série é 422; atividade com série também;
+- a ficha aceita até 50 exercícios, com 1 a 20 séries cada;
+- a paginação usa o cursor opaco `next_before`, devolvido em `before` (treinos do mesmo dia não se perdem);
+- o 409 do `PUT` traz `detail` e `current` (o treino do servidor); o de exercício repetido traz `exercise_id` e
+  `archived`.
+
 As rotas fixas são declaradas antes de `/workouts/{id}`. Campo desconhecido no corpo é 422. O `PUT` usa teto de
 corpo de 64 KB (`core/body_limit.py`) e até 200 séries.
 

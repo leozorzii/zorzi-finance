@@ -248,6 +248,20 @@ Regras completas em `docs/specs/0063-importar-plano-anual.md`.
 - **Lançamento vinculado**: sugerido e confirmado pelo usuário. Candidatos: saída de **conta corrente** (cartão é fatura), categoria de gasto, sem categoria ou "A confirmar", até 10 dias do vencimento e 20% do valor previsto; nome e categoria só ordenam. Um lançamento paga no máximo uma ocorrência (único no banco).
 - **Desfazer a importação** apaga o lançamento e, por `ON DELETE CASCADE`, o pagamento vinculado: o mês volta a ficar em aberto. Pagamentos marcados sem lançamento ficam.
 
+## Treinos
+
+Regras completas em `docs/specs/0101-treinos.md`. Por enquanto só existe a API (`/workouts`), sem tela.
+
+- `models/workout.py`, `services/workouts.py` (o que foi feito), `services/workout_plan.py` (exercícios, fichas,
+  semana), `routers/workouts.py`. O módulo **não importa serviço de finanças** (e vice-versa).
+- `PUT /workouts/{id}` recebe o treino **inteiro**, com id criado no aparelho. Do mesmo `device_id` vale o maior
+  `device_seq`; de outro, só com a `base_version` atual (senão 409). Excluir grava uma marca em
+  `deleted_workouts` (410 no reenvio). Gravar e excluir passam por `workouts.write_lock`.
+- Instantes são convertidos para UTC **antes** de gravar (o SQLite perde o fuso).
+- Exercício nunca é apagado, só arquivado. O treino guarda cópia do nome da ficha: mudar ou excluir a ficha não
+  muda o histórico.
+- A divisão semanal não tem vigência e nasce vazia; a da demo está em `app/demo_workouts.py`.
+
 ## Investimentos (CDI)
 
 - **Taxas** (`services/cdi_rates.py`): API SGS do Banco Central, série **12** (CDI % a.d., é a que capitaliza) e **4389** (% a.a., base 252, só para exibir). Ficam em cache (`cdi_rates`); só as datas que faltam são pedidas (`cdi_coverage` guarda desde quando; o fim é a última taxa recebida, nunca "hoje"). Janelas de no máximo 10 anos; HTTP 404 quer dizer "sem valores no período". Usa `urllib`, sem dependência nova. `CDI_FETCH_ENABLED=false` desliga a rede (demo e e2e); testes nunca usam rede.

@@ -29,6 +29,7 @@ from app.routers import (
     rule_runs,
     rules,
     transactions,
+    workouts,
 )
 from app.seed import load_goals, load_known_people, seed_defaults
 
@@ -103,6 +104,7 @@ def create_app(config: Settings = settings) -> FastAPI:
         reports,
         rules,
         rule_runs,
+        workouts,
     ):
         app.include_router(module.router)
     return app

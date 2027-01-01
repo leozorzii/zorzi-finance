@@ -7,6 +7,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Adicionado
 
+- Treinos: banco e API (ainda sem tela). Há uma migração nova: faça o backup e rode `uv run alembic upgrade head`
+  em `backend/` antes de abrir o app; o Docker Compose faz a migração sozinho (#101)
 - O app pode ser adicionado à tela de início do celular, com ícone próprio e sem a barra do navegador (#100)
 
 ### Corrigido

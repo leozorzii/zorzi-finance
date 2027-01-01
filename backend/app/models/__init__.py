@@ -15,12 +15,23 @@ from app.models.plan_import import PlanImport, PlanImportGoal
 from app.models.rule import Rule
 from app.models.rule_run import RuleRun, RuleRunChange
 from app.models.transaction import Transaction
+from app.models.workout import (
+    DeletedWorkout,
+    Exercise,
+    Workout,
+    WorkoutScheduleDay,
+    WorkoutSet,
+    WorkoutTemplate,
+    WorkoutTemplateExercise,
+)
 
 __all__ = [
     "Account",
     "Category",
     "CdiCoverage",
     "CdiRate",
+    "DeletedWorkout",
+    "Exercise",
     "FixedExpense",
     "FixedExpensePayment",
     "FixedExpenseVersion",
@@ -38,4 +49,9 @@ __all__ = [
     "RuleRunChange",
     "Transaction",
     "User",
+    "Workout",
+    "WorkoutScheduleDay",
+    "WorkoutSet",
+    "WorkoutTemplate",
+    "WorkoutTemplateExercise",
 ]

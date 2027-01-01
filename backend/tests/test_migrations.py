@@ -428,3 +428,42 @@ def test_category_keys_migration_recognizes_the_defaults(empty_db: Engine, confi
         assert c.execute(transactions).all() == before
     command.upgrade(config, "head")
     command.check(config)
+
+
+WORKOUT_TABLES = {
+    "exercises",
+    "workout_templates",
+    "workout_template_exercises",
+    "workout_schedule",
+    "workouts",
+    "workout_sets",
+    "deleted_workouts",
+}
+
+
+def test_workouts_migration_goes_down_and_up_without_touching_finances(
+    empty_db: Engine, config: Config
+) -> None:
+    command.upgrade(config, "0003")
+    insert_old_data(empty_db)
+    command.upgrade(config, "head")
+    with empty_db.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO workouts (id, kind, title, day, created_at, duration_minutes, "
+                "version, device_id, device_seq) VALUES (:id, 'activity', 'Corrida', "
+                "'2027-01-05', '2027-01-05 10:00:00', 30, 1, :device, 1)"
+            ),
+            {"id": uuid.uuid4().hex, "device": uuid.uuid4().hex},
+        )
+
+    # O banco recusa atividade sem duração, mesmo que o serviço falhe.
+    with pytest.raises(IntegrityError), empty_db.begin() as c:
+        c.execute(text("UPDATE workouts SET duration_minutes = NULL"))
+
+    command.downgrade(config, "0013")
+    assert not WORKOUT_TABLES & set(inspect(empty_db).get_table_names())
+    with empty_db.connect() as c:
+        assert c.scalar(text("SELECT count(*) FROM transactions")) == 1
+    command.upgrade(config, "head")
+    assert WORKOUT_TABLES <= set(inspect(empty_db).get_table_names())
