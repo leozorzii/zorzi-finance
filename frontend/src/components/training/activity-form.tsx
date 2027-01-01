@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { controlClass, Field, primaryButtonClass } from '@/components/field'
+import { Field } from '@/components/field'
 import type { LocalWorkout } from '@/lib/training-store'
 import * as draft from '@/lib/workout-draft'
 import { formatDay } from '@/lib/workout-values'
 import type { StartData, Template } from '@/types/workouts'
 import { EffortNote } from './effort-note'
-import { cardClass } from './styles'
+import { cardClass, confirmButtonClass, fieldClass, storageWarning } from './styles'
 
 const SHORTCUTS = [30, 45, 60, 90]
 
@@ -23,7 +23,8 @@ export function ActivityForm({
   existing?: LocalWorkout
   onDone: (message: string) => void
 }) {
-  const standalone = !existing && !template
+  // A avulsa tem nome digitado, que também pode ser o motivo da recusa.
+  const standalone = existing ? existing.template_id === null : !template
   const last = data?.last_durations.find((d) => d.template_id === (template?.id ?? null))
   const [name, setName] = useState(existing?.title ?? template?.name ?? '')
   const [minutes, setMinutes] = useState(
@@ -31,17 +32,17 @@ export function ActivityForm({
   )
   const [effort, setEffort] = useState(existing?.effort ? String(existing.effort) : '')
   const [note, setNote] = useState(existing?.note ?? '')
-  const [failed, setFailed] = useState(false)
+  const [warning, setWarning] = useState<string | null>(null)
   const duration = Number(minutes)
   const validDuration = /^\d{1,3}$/.test(minutes) && duration >= 1 && duration <= 600
   const title = name.trim().replace(/\s+/g, ' ')
 
   const submit = async () => {
     const fields = { duration_minutes: duration, effort: effort ? Number(effort) : null, note: note.trim() || null }
-    const workout = existing ? { ...existing, ...fields } : draft.activityDraft(template, title, day, fields)
+    const workout = existing ? { ...existing, ...fields, title } : draft.activityDraft(template, title, day, fields)
     const saved = await draft.save(workout)
-    setFailed(!saved.ok)
-    if (saved.ok) onDone(`${workout.title} registrado.`)
+    setWarning(saved.ok ? null : storageWarning(false))
+    if (saved.ok) onDone(`${workout.title} registrado.${saved.stored ? '' : ` ${storageWarning(true)}`}`)
   }
 
   return (
@@ -53,14 +54,14 @@ export function ActivityForm({
       }}
     >
       <div>
-        <h1 className="text-xl font-semibold">{standalone ? 'Atividade avulsa' : name}</h1>
+        <h1 className="text-xl font-semibold">{standalone ? 'Atividade avulsa' : title}</h1>
         <p className="text-sm text-muted-foreground">{formatDay(existing?.day ?? day)}</p>
       </div>
       {standalone && (
         <Field label="Nome da atividade" htmlFor="activity-name">
           <input
             id="activity-name"
-            className={controlClass}
+            className={fieldClass}
             maxLength={60}
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -83,7 +84,7 @@ export function ActivityForm({
         </div>
         <input
           id="duration"
-          className={controlClass}
+          className={fieldClass}
           inputMode="numeric"
           autoComplete="off"
           value={minutes}
@@ -97,12 +98,12 @@ export function ActivityForm({
         )}
       </Field>
       <EffortNote effort={effort} note={note} onEffort={setEffort} onNote={setNote} />
-      {failed && (
+      {warning && (
         <p role="alert" className="text-sm text-negative">
-          Não deu para salvar no aparelho, e o servidor não confirmou. Tente de novo.
+          {warning}
         </p>
       )}
-      <button type="submit" className={`${primaryButtonClass} min-h-12 text-base`} disabled={!validDuration || !title}>
+      <button type="submit" className={confirmButtonClass} disabled={!validDuration || !title}>
         Salvar
       </button>
     </form>

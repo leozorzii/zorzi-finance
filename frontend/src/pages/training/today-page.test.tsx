@@ -4,6 +4,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as store from '@/lib/training-store'
+import { activityDraft, startStrength } from '@/lib/workout-draft'
 import { mockApi } from '@/test/fetch-mock'
 import { renderApp } from '@/test/render-app'
 import { serverWorkout, startData, template } from '@/test/training-fixture'
@@ -15,6 +16,7 @@ beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   store.clearAll()
 })
@@ -132,6 +134,68 @@ describe('Hoje', () => {
     mockApi({})
     renderApp(<TodayPage />, '/treinos')
     expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+  })
+
+  it('ficha editada depois de abrir o treino sem série vale ao abrir de novo', async () => {
+    const user = userEvent.setup()
+    store.saveStartData(planned())
+    const edited = template()
+    edited.exercises.push({ exercise_id: 'remada', name: 'Remada', archived: false, sets: 3, target_reps: 10 })
+    const first = startStrength(planned().templates[0], '2027-01-01', planned())
+    open(planned({ templates: [edited] }))
+
+    await waitFor(() => expect(store.readStartData()?.templates[0].exercises).toHaveLength(2))
+    await user.click(screen.getByRole('button', { name: 'Começar Treino A' }))
+
+    expect(screen.getByRole('region', { name: 'Remada' })).toBeInTheDocument()
+    expect(store.listDrafts().map((d) => d.workout.id)).toEqual([first])
+  })
+
+  it('treino sem exercício nenhum aponta para as fichas', async () => {
+    const user = userEvent.setup()
+    open(startData({ exercises: [] }))
+
+    await user.click(await screen.findByRole('button', { name: 'Treino livre' }))
+
+    expect(screen.getByText('Este treino ainda não tem exercícios.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Cadastrar exercícios numa ficha' })).toHaveAttribute('href', '/treinos/fichas')
+  })
+
+  it('atividade avulsa recusada pelo nome deixa corrigir o nome', async () => {
+    const user = userEvent.setup()
+    const workout = activityDraft(null, 'Natação\u200d', '2027-01-01', { duration_minutes: 30, effort: null, note: null })
+    store.saveDraft({ ...store.newRecord(workout), changedSeq: 1, block: { kind: 'rejected', message: 'nome' } })
+    const calls = open(planned())
+
+    await user.click(screen.getByRole('button', { name: 'Corrigir' }))
+    await user.clear(screen.getByLabelText('Nome da atividade'))
+    await user.type(screen.getByLabelText('Nome da atividade'), 'Natação')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() => expect(sent(calls)).toHaveLength(1))
+    expect(sent(calls)[0]).toMatchObject({ title: 'Natação' })
+  })
+
+  it('aparelho sem espaço avisa, mesmo com o servidor confirmando', async () => {
+    const user = userEvent.setup()
+    open(planned())
+    await user.click(await screen.findByRole('button', { name: 'Começar Treino A' }))
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('cheio', 'QuotaExceededError')
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    expect(await screen.findByText('✓ enviada')).toBeInTheDocument()
+    expect(screen.getByText(/Não deu para salvar no aparelho/)).toBeInTheDocument()
+  })
+
+  it('os campos do registro têm 16 px, para o iPhone não dar zoom', async () => {
+    const user = userEvent.setup()
+    open(planned())
+    await user.click(await screen.findByRole('button', { name: 'Começar Treino A' }))
+    expect(screen.getByLabelText('Carga (kg)')).not.toHaveClass('text-sm')
+    expect(screen.getByRole('button', { name: 'Confirmar' })).not.toHaveClass('text-sm')
   })
 
   it('treino de outro dia ainda aberto pede para continuar ou concluir', async () => {

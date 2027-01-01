@@ -11,6 +11,8 @@ export interface Saved {
   id: string
   /** `false`: o aparelho não gravou e o servidor não confirmou. */
   ok: boolean
+  /** `false`: o aparelho não gravou, mesmo que o servidor tenha confirmado. */
+  stored: boolean
 }
 
 export function exerciseFor(
@@ -61,9 +63,11 @@ export function startStrength(template: Template | null, day: string, data: Star
         workout.template_id === (template?.id ?? null) &&
         workout.title === title,
     )
-  if (open) return open.workout.id
+  // Com série (ou algo a enviar), continua como está. Vazio, é remontado: a ficha pode ter mudado.
+  if (open && (hasSets(open.workout) || open.changedSeq > 0)) return open.workout.id
 
   const workout = blank(day, { template_id: template?.id ?? null, kind: 'strength', title })
+  if (open) workout.id = open.workout.id
   workout.exercises = (template?.exercises ?? []).map((e) =>
     exerciseFor(e, workout.id, data, e.sets, e.target_reps),
   )
@@ -93,7 +97,7 @@ export async function save(workout: LocalWorkout, stamp = store.nextStamp().seq)
     // Uma correção volta a tentar o que o servidor recusou; conflito e exclusão pedem escolha.
     block: record.block?.kind === 'rejected' ? null : record.block,
   })
-  return { id: workout.id, ok: result.stored || result.sent }
+  return { id: workout.id, ok: result.stored || result.sent, stored: result.stored }
 }
 
 function withExercise(workout: LocalWorkout, exerciseId: string, change: (e: LocalExercise) => LocalExercise) {
@@ -136,7 +140,7 @@ export async function removeSet(workout: LocalWorkout, exerciseId: string, setId
   const fresh = queue.withNewIds(next)
   const record = store.newRecord(fresh)
   if (!store.saveDraft(record)) store.keepInMemory(record)
-  return { id: fresh.id, ok: true }
+  return { id: fresh.id, ok: true, stored: true }
 }
 
 /** Muda o que não é enviado sozinho (linhas de série, exercício acrescentado sem série). */

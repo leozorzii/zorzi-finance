@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ConfirmButton } from '@/components/confirm-button'
-import { controlClass, Field, ghostButtonClass, primaryButtonClass, StateMessage } from '@/components/field'
+import { Field, ghostButtonClass, primaryButtonClass, StateMessage } from '@/components/field'
 import { SegmentedRadio } from '@/components/segmented-radio'
-import { cardClass, linkButtonClass, stepButtonClass } from '@/components/training/styles'
+import { cardClass, fieldClass, linkButtonClass, stepButtonClass } from '@/components/training/styles'
 import { ApiError } from '@/lib/api'
 import { queryKeys } from '@/lib/query-keys'
 import * as api from '@/lib/workouts-api'
@@ -72,7 +72,7 @@ function AddExercise({
           <input
             id="exercise-name"
             list="known-exercises"
-            className={controlClass}
+            className={fieldClass}
             maxLength={60}
             autoComplete="off"
             value={name}
@@ -193,7 +193,7 @@ function TemplateForm({
       <Field label="Nome" htmlFor="template-name">
         <input
           id="template-name"
-          className={controlClass}
+          className={fieldClass}
           maxLength={60}
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -229,7 +229,7 @@ function TemplateForm({
                   <label className="text-xs text-muted-foreground">
                     Séries
                     <input
-                      className={controlClass}
+                      className={fieldClass}
                       inputMode="numeric"
                       aria-label={`Séries de ${row.name}`}
                       aria-invalid={!between(row.sets, MAX_SETS)}
@@ -240,7 +240,7 @@ function TemplateForm({
                   <label className="text-xs text-muted-foreground">
                     Repetições (opcional)
                     <input
-                      className={controlClass}
+                      className={fieldClass}
                       inputMode="numeric"
                       aria-label={`Repetições de ${row.name}`}
                       aria-invalid={row.reps !== '' && !between(row.reps, 999)}

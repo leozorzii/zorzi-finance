@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { controlClass, ghostButtonClass, primaryButtonClass } from '@/components/field'
+import { ghostButtonClass, primaryButtonClass } from '@/components/field'
 import * as queue from '@/lib/training-queue'
 import { isPending } from '@/lib/training-store'
 import type { DraftRecord } from '@/lib/training-store'
+import { cn } from '@/lib/utils'
 import * as draft from '@/lib/workout-draft'
 import { formatDay, weekdayOf } from '@/lib/workout-values'
 import type { StartData, Template } from '@/types/workouts'
-import { cardClass, linkButtonClass } from './styles'
+import { cardClass, fieldClass, linkButtonClass } from './styles'
 
 /** O que já foi registrado no dia: o do servidor (cópia local) e o que ainda está no aparelho. */
 function registered(data: StartData, drafts: DraftRecord[], day: string) {
@@ -71,7 +72,7 @@ export function TodayOverview({
           <input
             type="date"
             aria-label="Dia do registro"
-            className={controlClass}
+            className={fieldClass}
             min="2000-01-01"
             max={today}
             value={day}
@@ -125,7 +126,7 @@ export function TodayOverview({
       ) : (
         <>
           {planned && !open.some((d) => d.workout.template_id === planned.id && d.workout.day === day) && (
-            <button type="button" className={`${primaryButtonClass} min-h-14 text-base`} onClick={() => begin(planned)}>
+            <button type="button" className={cn(primaryButtonClass, 'min-h-14 text-base')} onClick={() => begin(planned)}>
               {planned.kind === 'activity' ? `Registrar ${planned.name}` : `Começar ${planned.name}`}
             </button>
           )}

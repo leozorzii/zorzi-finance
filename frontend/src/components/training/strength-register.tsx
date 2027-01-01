@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { controlClass, ghostButtonClass, primaryButtonClass } from '@/components/field'
+import { ghostButtonClass, primaryButtonClass } from '@/components/field'
+import { Link } from 'react-router'
 import { isPending } from '@/lib/training-store'
 import type { DraftRecord, LocalExercise, LocalSet } from '@/lib/training-store'
 import * as draft from '@/lib/workout-draft'
@@ -8,7 +9,7 @@ import { formatDay, formatWeight, parseReps, parseWeight, stepReps, stepWeight, 
 import type { SetValues, StartData } from '@/types/workouts'
 import { EffortNote } from './effort-note'
 import { Stepper } from './stepper'
-import { cardClass, linkButtonClass } from './styles'
+import { cardClass, confirmButtonClass, fieldClass, linkButtonClass, storageWarning } from './styles'
 
 const describeSet = (set: SetValues) => `${set.reps} × ${formatWeight(set.weight_kg)}`
 
@@ -60,7 +61,7 @@ function SetForm({
       </div>
       <button
         type="submit"
-        className={`${primaryButtonClass} min-h-12 text-base`}
+        className={confirmButtonClass}
         disabled={!('value' in parsedReps && 'value' in parsedWeight)}
       >
         {label}
@@ -185,7 +186,7 @@ export function StrengthRegister({
 }) {
   const { workout } = record
   const [chosen, setChosen] = useState<string | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [warning, setWarning] = useState<string | null>(null)
   const [finishing, setFinishing] = useState(false)
   const [effort, setEffort] = useState(workout.effort ? String(workout.effort) : '')
   const [note, setNote] = useState(workout.note ?? '')
@@ -195,7 +196,7 @@ export function StrengthRegister({
 
   const apply = async (change: Promise<draft.Saved>) => {
     const saved = await change
-    setFailed(!saved.ok)
+    setWarning(saved.stored ? null : storageWarning(saved.ok))
     if (saved.ok && saved.id !== workout.id) onReplaced(saved.id)
   }
 
@@ -206,7 +207,7 @@ export function StrengthRegister({
       effort: effort ? Number(effort) : null,
       note: note.trim() || null,
     })
-    setFailed(!saved.ok)
+    setWarning(saved.stored ? null : storageWarning(saved.ok))
     if (saved.ok) onDone(`${workout.title} concluído.`)
   }
 
@@ -219,10 +220,18 @@ export function StrengthRegister({
           {isPending(record) ? ' · salvo no aparelho' : record.changedSeq ? ' · enviado' : ''}
         </p>
       </div>
-      {failed && (
+      {warning && (
         <p role="alert" className="text-sm text-negative">
-          Não deu para salvar no aparelho, e o servidor não confirmou. Tente de novo.
+          {warning}
         </p>
+      )}
+      {workout.exercises.length === 0 && (
+        <div className={`${cardClass} flex flex-col gap-2`}>
+          <p>Este treino ainda não tem exercícios.</p>
+          <Link to="/treinos/fichas" className={linkButtonClass}>
+            {others.length > 0 ? 'Editar as fichas' : 'Cadastrar exercícios numa ficha'}
+          </Link>
+        </div>
       )}
       {workout.exercises.map((exercise) => (
         <ExerciseCard
@@ -250,7 +259,7 @@ export function StrengthRegister({
       {others.length > 0 && (
         <select
           aria-label="+ exercício"
-          className={controlClass}
+          className={fieldClass}
           value=""
           onChange={(event) => {
             const exercise = others.find((e) => e.id === event.target.value)

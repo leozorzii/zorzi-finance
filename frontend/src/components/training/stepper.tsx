@@ -1,6 +1,6 @@
 import { useId } from 'react'
-import { controlClass } from '@/components/field'
-import { stepButtonClass } from './styles'
+import { cn } from '@/lib/utils'
+import { fieldClass, stepButtonClass } from './styles'
 
 /** Número com − e +. Tocar no campo abre o teclado numérico. */
 export function Stepper({
@@ -34,7 +34,7 @@ export function Stepper({
         </button>
         <input
           id={id}
-          className={`${controlClass} text-center text-lg tabular-nums`}
+          className={cn(fieldClass, 'text-center text-lg tabular-nums')}
           inputMode={decimal ? 'decimal' : 'numeric'}
           autoComplete="off"
           value={value}
