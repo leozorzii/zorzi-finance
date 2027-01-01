@@ -11,6 +11,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Adicionado
 
+- Treinos: histórico por semana e por exercício, com correção e exclusão; divisão semanal; e três anéis em Hoje
+  com o feito e o previsto da semana e do dia (#101)
 - Treinos no celular: fichas, registro de séries já preenchidas com a última vez e de atividades (como um
   esporte), com o que está sendo registrado guardado no aparelho até o servidor confirmar (#101)
 - Treinos: banco e API. Há uma migração nova: faça o backup e rode `uv run alembic upgrade head`

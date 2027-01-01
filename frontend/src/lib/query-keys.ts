@@ -27,6 +27,9 @@ export const queryKeys = {
   trainingStartData: ['training', 'start-data'] as const,
   trainingTemplates: ['training', 'templates'] as const,
   trainingExercises: ['training', 'exercises'] as const,
+  trainingSchedule: ['training', 'schedule'] as const,
+  /** Histórico, treino aberto e histórico por exercício: invalidar pega os três. */
+  trainingHistory: ['training', 'history'] as const,
   transactionsAll: ['transactions'] as const,
   transactions: (filters: TransactionFilters) => ['transactions', filters] as const,
   dashboardAll: ['dashboard'] as const,
