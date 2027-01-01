@@ -10,9 +10,9 @@ import csv
 import io
 import re
 from datetime import date
-from decimal import Decimal, InvalidOperation
 
 from app.importers.base import InvalidRowError, ParsedTransaction, UnknownFormatError
+from app.importers.money import parse_comma_amount
 from app.services.text import normalize_text
 
 HEADER = ["date", "title", "amount"]
@@ -53,7 +53,7 @@ def _parse_row(line_number: int, fields: list[str]) -> ParsedTransaction:
     except ValueError:
         raise InvalidRowError(line_number, "data fora do formato AAAA-MM-DD") from None
 
-    csv_amount = _parse_amount(line_number, raw_amount)
+    csv_amount = parse_comma_amount(line_number, raw_amount)
     amount = -csv_amount  # compra (+) vira saída (-); pagamento (-) vira entrada (+)
 
     description, number, total = _split_installment(line_number, title)
@@ -68,18 +68,6 @@ def _parse_row(line_number: int, fields: list[str]) -> ParsedTransaction:
         total_installments=total,
         is_bill_payment=normalize_text(title).startswith(BILL_PAYMENT_TITLE),
     )
-
-
-def _parse_amount(line_number: int, raw: str) -> Decimal:
-    """'7,97' -> 7.97; '- 821,85' -> -821.85; '1.108,96' -> 1108.96. Nunca usa float."""
-    cleaned = raw.replace(" ", "").replace(".", "").replace(",", ".")
-    try:
-        value = Decimal(cleaned)
-    except InvalidOperation:
-        raise InvalidRowError(line_number, "valor inválido") from None
-    if not value.is_finite() or value == 0:
-        raise InvalidRowError(line_number, "valor inválido ou zerado")
-    return value
 
 
 def _split_installment(line_number: int, title: str) -> tuple[str, int | None, int | None]:
