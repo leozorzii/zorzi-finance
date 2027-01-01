@@ -7,6 +7,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Corrigido
 
+- Arquivos malformados (campo enorme, data impossível, caractere nulo) são recusados com a linha, em vez de
+  erro 500, e um extrato com identificador repetido avisa na prévia qual é a linha (#92)
 - A importação recusa o arquivo, dizendo a linha, quando um valor está fora do formato do banco, tem mais de 2
   casas ou passa de R$ 9.999.999.999,99. Antes, uma fatura com ponto decimal era importada 100 vezes maior (#91)
 - Os históricos de importações, planos anuais e reaplicações de regras mostram o horário no seu fuso; no SQLite

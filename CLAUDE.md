@@ -159,6 +159,8 @@ Fluxo: **upload → detectar formato → parser → normalizar → deduplicar �
 - **Importações simultâneas** do mesmo arquivo: a segunda refaz a conta uma vez e pula o que já entrou; se ainda assim conflitar, 409 em pt-BR, nunca 500.
 - **Valores:** todo parser usa `importers/money.py` (formato estrito, até 2 casas, nunca zero, até o limite de
   `NUMERIC(12, 2)`); na dúvida o arquivo é recusado, sem arredondar nem interpretar (`docs/specs/0091-valores-na-importacao.md`).
+- **Arquivo malformado:** todo parser lê o CSV por `importers/rows.py` e confere as datas com `check_date`; erro é
+  sempre 422 com a linha. `Identificador` repetido no mesmo extrato recusa o arquivo (`docs/specs/0092-arquivos-malformados.md`).
 - Toda regra nova de parser começa com um **teste usando fixture** (TDD).
 - Ao confirmar, crie o `ImportLog` e associe todas as transações a ele. Desfazer = apagar as transações daquele `import_id`.
 
