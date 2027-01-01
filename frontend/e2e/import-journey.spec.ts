@@ -20,13 +20,14 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
   })
 
   await test.step('importar a fatura e o extrato', async () => {
-    await page.getByRole('link', { name: 'Importar' }).click()
+    await page.getByRole('link', { name: 'Transações', exact: true }).click()
+    await page.getByRole('link', { name: 'Importar', exact: true }).click()
     await importFile(page, CARD_FILE, 'Cartão E2E · cartão', 11)
     await importFile(page, STATEMENT_FILE, 'Conta E2E · conta corrente', 78)
   })
 
   await test.step('corrigir a categoria de um lançamento', async () => {
-    await page.getByRole('link', { name: 'Transações' }).click()
+    await page.getByRole('link', { name: 'Lançamentos' }).click()
     // O filtro começa no mês atual; o teste escolhe o mês da fixture para não depender de hoje.
     await page.getByLabel('Mês', { exact: true }).fill('2025-01')
     const category = page.getByRole('combobox', { name: /^Categoria de Papelaria Alfa/ })
@@ -84,7 +85,8 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
   })
 
   await test.step('desfazer as importações', async () => {
-    await page.getByRole('link', { name: 'Importar' }).click()
+    await page.getByRole('link', { name: 'Transações', exact: true }).click()
+    await page.getByRole('link', { name: 'Importar', exact: true }).click()
     await undoImport(page, CARD_FILE, 11)
     await undoImport(page, STATEMENT_FILE, 78)
 
@@ -111,21 +113,6 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
     await deleteAccount(page, 'Cartão E2E')
     await deleteAccount(page, 'Conta E2E')
   })
-})
-
-test('no celular, o menu "Mais" leva às outras páginas', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 700 })
-  await page.goto('/metas')
-  const more = page.getByRole('button', { name: 'Mais' })
-  await expect(page.getByRole('link', { name: 'Regras' })).toBeHidden()
-
-  await more.click()
-  await page.getByRole('link', { name: 'Regras' }).click()
-
-  await expect(page).toHaveURL(/\/regras$/)
-  await expect(more).toHaveAttribute('aria-expanded', 'false')
-  // Sem rolagem lateral na tela estreita.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
 })
 
 async function importFile(page: Page, filename: string, accountOption: string, rows: number) {

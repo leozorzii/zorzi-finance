@@ -8,8 +8,8 @@ import type { AppModule } from '@/lib/modules'
 import { cn } from '@/lib/utils'
 
 /**
- * Troca de módulo, no topo. É um botão com o nome do módulo ativo, que cabe no celular mesmo com
- * vários módulos. Com um módulo só não há o que escolher, então não aparece.
+ * Troca de módulo no celular: um botão no topo, com o nome do módulo ativo, que abre uma folha logo
+ * acima da barra do rodapé. Com um módulo só não há o que escolher, então não aparece.
  */
 export function ModuleSwitcher({ modules = MODULES }: { modules?: AppModule[] }) {
   const [open, setOpen] = useState(false)
@@ -41,7 +41,8 @@ export function ModuleSwitcher({ modules = MODULES }: { modules?: AppModule[] })
         id={listId}
         aria-label="Módulos"
         className={cn(
-          'absolute left-0 top-full z-50 mt-2 w-44 flex-col rounded-2xl border border-border bg-popover p-2 shadow-lg',
+          // Acima do rodapé (3,5rem + a borda), sem cobri-lo: o cabeçalho fica abaixo dele na pilha.
+          'fixed inset-x-0 bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))] z-50 flex-col gap-1 rounded-t-3xl border border-border bg-popover p-3 shadow-[0_-8px_32px_rgb(0_0_0/0.18)]',
           open ? 'flex' : 'hidden',
         )}
       >
@@ -53,10 +54,11 @@ export function ModuleSwitcher({ modules = MODULES }: { modules?: AppModule[] })
                 onClick={close}
                 aria-current={module.id === active.id ? 'true' : undefined}
                 className={cn(
-                  'flex min-h-11 items-center rounded-full px-3 text-sm font-medium',
+                  'flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium',
                   module.id === active.id ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
+                <module.icon aria-hidden className="size-5" />
                 {module.label}
               </Link>
             </li>

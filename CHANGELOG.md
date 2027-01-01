@@ -7,6 +7,9 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Mudou
 
+- Finanças passou a ter 5 seções no menu (Visão geral, Transações, Planejar, Investir e Ajustes), com abas no
+  alto; os endereços não mudaram. No celular acabou o "Mais", e a troca de módulo abre uma folha acima do
+  rodapé (#131)
 - No computador a navegação passou do topo para uma barra lateral, com as páginas agrupadas; em telas médias ela
   mostra só os ícones. No celular a barra do rodapé continua igual (#126)
 - Cores novas no app inteiro, no claro e no escuro: marinho, névoa e menta (#117)
@@ -27,6 +30,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Corrigido
 
+- Um endereço que não existe mostra "Página não encontrada", com o caminho de volta, em vez de uma tela em
+  branco (#131)
 - Arquivos malformados (campo enorme, data impossível, caractere nulo) são recusados com a linha, em vez de
   erro 500, e um extrato com identificador repetido avisa na prévia qual é a linha (#92)
 - A importação recusa o arquivo, dizendo a linha, quando um valor está fora do formato do banco, tem mais de 2

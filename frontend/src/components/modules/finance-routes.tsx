@@ -1,5 +1,6 @@
 import { lazy } from 'react'
 import { Route, Routes } from 'react-router'
+import { NotFoundPage } from '@/components/not-found-page'
 
 // Cada página é um pedaço à parte, baixado na primeira visita.
 const AccountsPage = lazy(() => import('@/pages/accounts-page').then((m) => ({ default: m.AccountsPage })))
@@ -30,6 +31,7 @@ export function FinanceRoutes() {
       <Route path="/regras" element={<RulesPage />} />
       <Route path="/contas" element={<AccountsPage />} />
       <Route path="/senha" element={<PasswordPage />} />
+      <Route path="*" element={<NotFoundPage home="/" homeLabel="Visão geral" />} />
     </Routes>
   )
 }
