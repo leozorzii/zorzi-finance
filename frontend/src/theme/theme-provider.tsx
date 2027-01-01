@@ -31,7 +31,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const resolved = theme === 'system' ? (systemDark ? 'dark' : 'light') : theme
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', resolved === 'dark')
+    const root = document.documentElement
+    root.classList.toggle('dark', resolved === 'dark')
+    // A barra do navegador segue o tema do app, que pode não ser o do sistema. A cor sai do token.
+    const background = getComputedStyle(root).getPropertyValue('--background').trim()
+    if (!background) return
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+      meta.setAttribute('content', background)
+    }
   }, [resolved])
 
   const setTheme = useCallback((next: Theme) => {

@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { controlClass, Field, primaryButtonClass } from '@/components/field'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { APP_NAME } from '@/lib/app-identity'
 
 export function LoginScreen({ onLogin }: { onLogin: (username: string, password: string) => Promise<void> }) {
   const [username, setUsername] = useState('')
@@ -29,7 +30,7 @@ export function LoginScreen({ onLogin }: { onLogin: (username: string, password:
       </div>
       <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 pb-24">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em]">Zorzi Finance</h1>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em]">{APP_NAME}</h1>
           <p className="mt-1 text-sm text-muted-foreground">Entre para ver os seus lançamentos.</p>
         </div>
         <form
