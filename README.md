@@ -45,13 +45,13 @@ prioriza clareza a "esperteza".
 ## Capturas
 
 Todas as imagens são do [modo demo](#experimente-com-dados-fictícios): pessoas, valores, compras e a
-planilha do plano são inventados.
+planilha do plano e treinos são inventados.
 
 ![Visão geral no tema claro, com os gastos do mês, por categoria e por mês](docs/screenshots/dashboard.png)
 
 | Login | Prévia da importação |
 |---|---|
-| ![Tela de login](docs/screenshots/login.png) | ![Prévia com 3 linhas novas e 34 já importadas](docs/screenshots/importacao-previa.png) |
+| ![Tela de login](docs/screenshots/login.png) | ![Prévia com 3 linhas novas e 23 já importadas](docs/screenshots/importacao-previa.png) |
 
 | Metas | Plano anual (.xlsx) |
 |---|---|
@@ -65,6 +65,10 @@ planilha do plano são inventados.
 |---|---|
 | ![Caixinha com valor bruto e líquido estimados e um aporte esperando confirmação](docs/screenshots/investimentos.png) | ![Lista de regras e botão para reaplicar ao histórico](docs/screenshots/regras.png) |
 
+| Treino de hoje | Histórico de treinos |
+|---|---|
+| ![Treino do dia com os anéis da semana e o botão para começar](docs/screenshots/treinos.png) | ![Treinos feitos, agrupados por semana](docs/screenshots/treinos-historico.png) |
+
 <details>
 <summary>Tema escuro</summary>
 
@@ -76,7 +80,7 @@ planilha do plano são inventados.
 
 Para ver o app funcionando sem ter conta em banco, o **modo demo** carrega cerca de seis meses de
 lançamentos inventados (conta e cartão, parcelas, entradas e várias categorias), além de metas, contas
-fixas e uma caixinha, num banco separado, `backend/demo.db`. As taxas do CDI da demo são fictícias e
+fixas, uma caixinha e algumas semanas de treino, num banco separado, `backend/demo.db`. As taxas do CDI da demo são fictícias e
 ela não acessa o Banco Central. Precisa dos mesmos [pré-requisitos](#como-rodar).
 
 ```bash
@@ -127,6 +131,7 @@ primeiro terminal mostrou (`demo`). A API da demo usa a porta
 | ↩️ | **Reembolsos** marcados pelo banco abatem o gasto da categoria | ✅ pronto |
 | 💳 | **Pagamento de fatura** do extrato ligado ao recebimento no cartão, com a sua confirmação (botão na tela Transações) | ✅ pronto |
 | 🏦 | Importar **Banco Inter** (conta e cartão) | ⏳ aguarda CSV de exemplo |
+| 🏋️ | **Treinos**: fichas, divisão semanal, registro de séries e cargas pelo celular, anéis da semana e histórico | ✅ pronto |
 | 📈 | **Investimentos**: caixinhas atreladas ao CDI, com rendimento bruto e líquido de IOF e IR (estimativa) | ✅ pronto |
 | 🔗 | **Open Finance** via Pluggy (Meu Pluggy) | 📝 [planejado](docs/OPEN_FINANCE.md) |
 | 🤖 | Resumo do mês e perguntas sobre os gastos com a API do Claude | ⏳ futuro |
@@ -548,7 +553,8 @@ zorzi-finance/
 │   └── tests/fixtures/    # CSVs de exemplo anonimizados
 ├── frontend/
 │   ├── src/pages/         # Visão geral, Transações, Faturas, Metas, Importar, Gastos fixos,
-│   │                      # Investimentos, Parcelas, Regras, Contas
+│   │                      # Investimentos, Parcelas, Categorias, Regras, Contas, Senha
+│   │                      # e training/ (Hoje, Histórico, Fichas, Semana)
 │   ├── src/components/    # inclusive components/ui
 │   ├── src/lib/           # cliente da API, formatação
 │   ├── src/theme/         # tema por cartão e testes de contraste
