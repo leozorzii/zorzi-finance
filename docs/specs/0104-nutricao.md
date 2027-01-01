@@ -41,7 +41,7 @@ De cima para baixo, com o que mais se usa ao alcance do polegar:
 
 ```
 Nutrição
-Hoje · mudar dia
+Hoje
 
 [ O que você comeu?                      ] (Salvar)
 
@@ -63,7 +63,8 @@ Hoje: 2 refeições · 900 kcal · 55 g de proteína (1 de 2 com valores)
 - **Texto novo:** tocar no campo, escrever, tocar em Salvar (ou "concluído" no teclado). O horário é o de agora.
 - **Favorito, ontem ou recente:** um toque registra com o horário de agora, sem diálogo.
 - Depois de salvar aparece uma faixa: **Salvo · Desfazer · Detalhes**. Ela não bloqueia o próximo registro.
-- **Detalhes** abre os campos opcionais: horário, dia, calorias, proteína e "guardar como favorito".
+- **Detalhes** abre os campos opcionais: horário, dia, calorias, proteína e "guardar como favorito" (desabilitado
+  sem o servidor, porque criar favorito exige conexão).
 - Tocar numa refeição da lista abre os mesmos campos, mais **Excluir**.
 - Campos com fonte de 16 px (o Safari do iPhone dá zoom abaixo disso) e alvos de toque de 44 px ou mais.
 - O teclado **não** abre sozinho ao entrar na tela: favoritos e "ontem" ficam à vista.
@@ -121,12 +122,15 @@ Mesmo comportamento dos treinos ([0101](0101-treinos.md#servidor-fora-do-ar)), c
 
 | Resposta do envio | O que a fila faz |
 |---|---|
-| 200 ou 201, com o mesmo conteúdo | Marca como enviada e remove o rascunho |
-| 200 com conteúdo diferente (mudou em outro aparelho) | Para; **manter a deste aparelho** ou **usar a do servidor** |
+| 200 ou 201 | Se o rascunho ainda está na `revision` enviada, remove como enviado; se já mudou, mantém e envia a nova |
+| 409 (conteúdo diferente no servidor) | Para; **manter a deste aparelho** (reenvia com a `revision` do servidor + 1) ou **usar a do servidor** |
 | Sem resposta, tempo esgotado ou 5xx | Guarda e tenta de novo |
 | 401 | Pausa e mantém o rascunho |
 | 410 (excluída) | Para; **descartar** ou **salvar de novo** (id novo) |
 | 403, 413 ou 422 | Para, mostra a mensagem e mantém o rascunho |
+
+O caso comum de "já mudou": registrar por um favorito e abrir **Detalhes** para pôr as calorias enquanto o primeiro
+envio ainda não respondeu.
 
 Como o iOS não tem envio em segundo plano para web apps, um registro feito sem o servidor só sai quando o app for
 aberto de novo.
@@ -156,7 +160,8 @@ Migração nova (a próxima livre; hoje `0015`). Chaves UUID, sem recurso exclus
 | `meal_favorites` | `id`, `text`, `text_key`, `kcal`, `protein_g`, `last_used_at` | `text_key` único |
 | `deleted_meals` | `id` da refeição, `deleted_at` | um envio atrasado não ressuscita |
 
-Não há ligação entre refeição e favorito: a refeição guarda cópia dos valores.
+Não há ligação entre refeição e favorito: a refeição guarda cópia dos valores. Para a ordem de uso, ao **criar** uma
+refeição (201) o servidor atualiza o `last_used_at` do favorito cujo `text_key` é o texto normalizado dela.
 
 ## API
 
@@ -167,7 +172,7 @@ Tudo atrás do portão de acesso. Arquivos próprios (`models/meal.py`, `schemas
 |---|---|---|
 | `GET /nutrition/start-data` | Favoritos, recentes, refeições de hoje e de ontem | 200 |
 | `GET /nutrition/meals?before=&limit=` | Histórico por dias inteiros (`limit` de dias, até 31) | 200 |
-| `PUT /nutrition/meals/{id}` | Cria ou substitui a refeição | 201, 200, 410, 413, 422 |
+| `PUT /nutrition/meals/{id}` | Cria ou substitui a refeição | 201, 200, 409, 410, 413, 422 |
 | `DELETE /nutrition/meals/{id}` | Exclui e marca, mesmo um id nunca visto | 204 |
 | `GET`, `POST /nutrition/favorites`; `PUT`, `DELETE /nutrition/favorites/{id}` | Favoritos | 404, 409, 422 |
 
@@ -182,10 +187,15 @@ A refeição é pequena e independente, então o protocolo é mais simples que o
 |---|---|
 | Id nunca visto | Cria (201) |
 | `revision` maior que a guardada | Substitui (200) |
-| `revision` igual ou menor | Nada muda (200) e devolve a refeição guardada: repetição ou envio atrasado |
+| `revision` igual ou menor, mesmo conteúdo | Nada muda (200): é repetição |
+| `revision` igual ou menor, conteúdo diferente | Nada muda; 409 com a refeição guardada |
 | Id em `deleted_meals` | 410 |
 
-Gravar e excluir passam por um lock no processo, como nos treinos.
+O conteúdo é comparado **depois de normalizado** (texto aparado; `"55"` e `"55.0"` são o mesmo valor). Gravar e
+excluir passam por um lock no processo, como nos treinos.
+
+**Limitação:** a `revision` é só um contador. Se dois aparelhos corrigirem a mesma refeição sem o servidor, o que
+tiver mais edições pode vencer sem aviso. Para um usuário só, é um caso raro e aceito.
 
 ## Visual
 
@@ -207,10 +217,11 @@ no mesmo PR do banco. Uma integração futura com IA não recebe dados de nutri�
 ## Testes
 
 - **Backend** (SQLite e Postgres): `test_meals.py` (faixas, zero × vazio, data com `get_today` trocado),
-  `test_meals_sync.py` (a tabela de reenvio e a exclusão), `test_meal_favorites.py`, migração e o teste de rotas
+  `test_meals_sync.py` (a tabela de reenvio, `"55"` × `"55.0"` e a exclusão),
+  `test_meal_favorites.py` (inclusive o `last_used_at` ao registrar), migração e o teste de rotas
   sem cookie.
 - **Front, funções puras:** escolha do "ontem" (janela de 3 h, virada do dia, nada perto), recentes (sem repetir
-  favoritos), total parcial, leitura da proteína com vírgula, armazenamento e cada linha da tabela da fila.
+  favoritos), total parcial, leitura da proteína com vírgula, armazenamento, cada linha da tabela da fila e a edição feita durante o envio.
 - **Front, telas:** um toque em favorito, Desfazer, estados vazios e de erro, `AuthGate` em `/nutricao`, aviso ao
   sair.
 - **Ponta a ponta** (`e2e/nutricao.spec.ts`, 375 px): criar favorito, registrar com um toque com a API bloqueada
