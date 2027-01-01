@@ -6,8 +6,10 @@ import { isPending } from '@/lib/training-store'
 import type { DraftRecord } from '@/lib/training-store'
 import { cn } from '@/lib/utils'
 import * as draft from '@/lib/workout-draft'
+import { weekRings } from '@/lib/workout-rings'
 import { formatDay, weekdayOf } from '@/lib/workout-values'
 import type { StartData, Template } from '@/types/workouts'
+import { RingsCard } from './rings-card'
 import { cardClass, fieldClass, linkButtonClass } from './styles'
 
 /** O que já foi registrado no dia: o do servidor (cópia local) e o que ainda está no aparelho. */
@@ -88,6 +90,8 @@ export function TodayOverview({
         )}
       </div>
 
+      {templates.length > 0 && <RingsCard rings={weekRings(data, drafts, today)} />}
+
       {open.map(({ workout }) => (
         <section key={workout.id} className={`${cardClass} flex flex-col gap-2`} aria-label={`Em andamento: ${workout.title}`}>
           <p className="text-sm font-medium">
@@ -125,6 +129,11 @@ export function TodayOverview({
         </div>
       ) : (
         <>
+          {!hasSchedule && (
+            <Link to="/treinos/semana" className={`${linkButtonClass} self-start`}>
+              Montar a semana
+            </Link>
+          )}
           {planned && !open.some((d) => d.workout.template_id === planned.id && d.workout.day === day) && (
             <button type="button" className={cn(primaryButtonClass, 'min-h-14 text-base')} onClick={() => begin(planned)}>
               {planned.kind === 'activity' ? `Registrar ${planned.name}` : `Começar ${planned.name}`}

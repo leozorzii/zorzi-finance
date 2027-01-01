@@ -89,4 +89,6 @@ Planejamento em `docs/OPEN_FINANCE.md`. Uso pessoal: até 5 conexões, atualiza�
 
 - [x] Banco e API (#116)
 - [x] Registro no celular: Hoje, Fichas, musculação e atividade, rascunho no aparelho e fila de envio
-- [ ] Histórico, divisão semanal na tela, card de anéis e edição de treino antigo
+- [x] Histórico, divisão semanal na tela, card de anéis e edição de treino antigo
+- [ ] Cronometrar no iPhone o registro em até 10 s (spec 0101) e ver se o armazenamento local dura dias
+- [ ] Abrir o app sem o servidor (service worker só da casca); ficou fora da primeira versão

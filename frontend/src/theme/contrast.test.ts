@@ -143,6 +143,11 @@ for (const mode of MODES) {
       ['positive', 'card', TEXT],
       ['warning', 'card', TEXT],
       ['warning', 'background', TEXT],
+      ['training-card-ink', 'training-card', TEXT],
+      ['training-card-muted', 'training-card', TEXT],
+      ['training-ring-strength', 'training-card', GRAPHIC],
+      ['training-ring-activity', 'training-card', GRAPHIC],
+      ['training-ring-today', 'training-card', GRAPHIC],
     ] as const)('%s sobre %s (>= %d:1)', (fg, bg, min) => {
       expect(contrast(t[`--${fg}`], t[`--${bg}`])).toBeGreaterThanOrEqual(min)
     })

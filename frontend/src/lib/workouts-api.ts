@@ -1,6 +1,20 @@
 /** Chamadas de `/workouts`, todas com tempo limite: pela rede privada caída o pedido fica pendurado. */
 import { request, REQUEST_TIMEOUT_MS } from '@/lib/api'
-import type { Exercise, StartData, Template, WorkoutKind, WorkoutRead } from '@/types/workouts'
+import type {
+  Exercise,
+  ExerciseDay,
+  StartData,
+  Template,
+  WorkoutKind,
+  WorkoutRead,
+} from '@/types/workouts'
+
+interface Page<T> {
+  workouts: T[]
+  next_before: string | null
+}
+
+const cursor = (before: string | null) => (before ? `?before=${encodeURIComponent(before)}` : '')
 
 function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   return request<T>(path, {
@@ -29,3 +43,10 @@ export const reactivateExercise = (id: string) =>
 export const saveTemplate = (input: TemplateInput, id?: string) =>
   call<Template>(id ? `/workouts/templates/${id}` : '/workouts/templates', id ? 'PUT' : 'POST', input)
 export const deleteTemplate = (id: string) => call<undefined>(`/workouts/templates/${id}`, 'DELETE')
+export const listWorkouts = (before: string | null) => call<Page<WorkoutRead>>(`/workouts${cursor(before)}`)
+export const getWorkout = (id: string) => call<WorkoutRead>(`/workouts/${id}`)
+export const exerciseHistory = (id: string, before: string | null) =>
+  call<Page<ExerciseDay>>(`/workouts/exercises/${id}/history${cursor(before)}`)
+export type Schedule = StartData['schedule']
+export const getSchedule = () => call<Schedule>('/workouts/schedule')
+export const saveSchedule = (days: Schedule) => call<Schedule>('/workouts/schedule', 'PUT', { days })
