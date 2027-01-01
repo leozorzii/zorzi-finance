@@ -5,6 +5,7 @@ import { AppRoutes } from '@/components/app-routes'
 import { AppShell } from '@/components/app-shell'
 import { AccountMenu } from '@/components/auth/account-menu'
 import { AuthGate } from '@/components/auth/auth-gate'
+import { ModuleSwitcher } from '@/components/module-switcher'
 import { ApiError } from '@/lib/api'
 import { BankThemeProvider } from '@/theme/bank-theme-provider'
 import { ThemeProvider } from '@/theme/theme-provider'
@@ -26,7 +27,7 @@ export default function App() {
         <BankThemeProvider>
           <AuthGate>
             <BrowserRouter>
-              <AppShell navbar={<AppNav />} actions={<AccountMenu />}>
+              <AppShell navbar={<AppNav />} switcher={<ModuleSwitcher />} actions={<AccountMenu />}>
                 <AppRoutes />
               </AppShell>
             </BrowserRouter>

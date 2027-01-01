@@ -4,6 +4,8 @@ import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppNav } from '@/components/app-nav'
+import { MODULES } from '@/components/modules/registry'
+import { fakeModule } from '@/test/fake-module'
 import { renderApp } from '@/test/render-app'
 import { AppRoutes } from './app-routes'
 
@@ -69,5 +71,35 @@ describe('AppRoutes', () => {
     await user.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
 
     expect(reload).toHaveBeenCalledOnce()
+  })
+})
+
+describe('AppRoutes por módulo', () => {
+  function Broken(): never {
+    throw new Error('módulo quebrado de propósito')
+  }
+
+  function renderModules(route: string, training = fakeModule()) {
+    const modules = [...MODULES, training]
+    return renderApp(
+      <>
+        <AppNav modules={modules} />
+        <AppRoutes modules={modules} reload={reload} />
+      </>,
+      route,
+    )
+  }
+
+  it('abre as telas do módulo do endereço', async () => {
+    renderModules('/treinos/historico')
+
+    expect(await screen.findByRole('heading', { name: 'Histórico de treinos' })).toBeInTheDocument()
+  })
+
+  it('isola o erro de um módulo: a navegação continua', async () => {
+    renderModules('/treinos', fakeModule(Broken))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível mostrar esta página')
+    expect(screen.getByRole('link', { name: 'Histórico' })).toBeInTheDocument()
   })
 })

@@ -3,6 +3,8 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
+import { MODULES } from '@/components/modules/registry'
+import { fakeModule } from '@/test/fake-module'
 import { renderApp } from '@/test/render-app'
 import { AppNav } from './app-nav'
 
@@ -36,5 +38,27 @@ describe('AppNav', () => {
     await user.click(more())
     await user.click(document.body)
     expect(more()).toHaveAttribute('aria-expanded', 'false')
+  })
+})
+
+describe('AppNav por módulo', () => {
+  const modules = [...MODULES, fakeModule()]
+  const links = () => screen.getAllByRole('link').map((link) => link.getAttribute('aria-label'))
+
+  it('mostra só as páginas do módulo ativo, sem "Mais" quando não sobra nenhuma', () => {
+    renderApp(<AppNav modules={modules} />, '/treinos/historico')
+
+    expect(links()).toEqual(['Hoje', 'Histórico'])
+    expect(screen.queryByRole('button', { name: 'Mais' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Histórico' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Hoje' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('mantém as páginas de finanças nas rotas de sempre', () => {
+    renderApp(<AppNav modules={modules} />, '/metas')
+
+    expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Regras' })).toHaveAttribute('href', '/regras')
+    expect(screen.queryByRole('link', { name: 'Histórico' })).not.toBeInTheDocument()
   })
 })

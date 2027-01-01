@@ -5,6 +5,10 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ## [Não lançado]
 
+### Adicionado
+
+- O app pode ser adicionado à tela de início do celular, com ícone próprio e sem a barra do navegador (#100)
+
 ### Corrigido
 
 - Arquivos malformados (campo enorme, data impossível, caractere nulo) são recusados com a linha, em vez de
