@@ -250,8 +250,13 @@ Regras completas em `docs/specs/0063-importar-plano-anual.md`.
 
 ## Treinos
 
-Regras completas em `docs/specs/0101-treinos.md`. Telas: Hoje (`/treinos`, com o registro) e Fichas; histórico,
-semana e anéis ainda não existem.
+Regras completas em `docs/specs/0101-treinos.md`. Telas: Hoje (`/treinos`, com o registro e os anéis),
+Histórico, Fichas e Semana.
+
+- Os números dos anéis são da função pura `lib/workout-rings.ts` (semana do servidor + rascunhos); as cores são os
+  tokens `--training-*` do `index.css`, nunca hex no componente.
+- Corrigir ou excluir um treino antigo é direto no servidor (`workout-editor.tsx`), sem rascunho nem fila. Treino
+  que ainda tem rascunho no aparelho só é corrigido no registro, para as duas edições não se atropelarem.
 
 - `lib/training-store.ts` é o **único** que mexe no `localStorage` dos treinos (rascunho por chave, cópia de
   `start-data`, `device_id`/`device_seq`), sempre relendo antes de gravar (outra aba). `lib/training-queue.ts`

@@ -125,6 +125,15 @@
   --art-inter-b: #ff7a00;
   --art-inter-ink: #1a0d00;
 
+  /* Card dos anéis: marinho nos dois temas; os anéis são gráficos sobre ele. */
+  --training-card: #12233d;
+  --training-card-ink: #eef2f6;
+  --training-card-muted: #a9b8cc;
+  --training-ring-strength: #2ee6c5;
+  --training-ring-activity: #eef2f6;
+  --training-ring-today: #7da2d6;
+  --training-ring-track: #2a4066;
+
   --navbar-h: 64px;
 
   /* Botão principal: menta com texto marinho nos dois temas, qualquer que seja o cartão.

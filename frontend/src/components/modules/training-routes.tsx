@@ -4,20 +4,27 @@ import { useTrainingSync, useTrainingTheme } from '@/hooks/use-training'
 
 const loadToday = () => import('@/pages/training/today-page')
 const loadTemplates = () => import('@/pages/training/templates-page')
+const loadHistory = () => import('@/pages/training/history-page')
+const loadWeek = () => import('@/pages/training/week-page')
 const TodayPage = lazy(() => loadToday().then((m) => ({ default: m.TodayPage })))
 const TemplatesPage = lazy(() => loadTemplates().then((m) => ({ default: m.TemplatesPage })))
+
+const HistoryPage = lazy(() => loadHistory().then((m) => ({ default: m.HistoryPage })))
+const WeekPage = lazy(() => loadWeek().then((m) => ({ default: m.WeekPage })))
 
 export function TrainingRoutes() {
   useTrainingTheme()
   useTrainingSync()
-  // Baixa as duas páginas já na entrada: sem o servidor não dá mais para buscá-las.
+  // Baixa todas as páginas já na entrada: sem o servidor não dá mais para buscá-las.
   useEffect(() => {
-    void Promise.all([loadToday(), loadTemplates()]).catch(() => {})
+    void Promise.all([loadToday(), loadTemplates(), loadHistory(), loadWeek()]).catch(() => {})
   }, [])
   return (
     <Routes>
       <Route path="/treinos" element={<TodayPage />} />
+      <Route path="/treinos/historico" element={<HistoryPage />} />
       <Route path="/treinos/fichas" element={<TemplatesPage />} />
+      <Route path="/treinos/semana" element={<WeekPage />} />
     </Routes>
   )
 }
