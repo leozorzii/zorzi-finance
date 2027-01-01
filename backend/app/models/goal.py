@@ -36,7 +36,7 @@ class Goal(Base):
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
 
-    versions: Mapped[list["GoalVersion"]] = relationship(
+    versions: Mapped[list[GoalVersion]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True, order_by="GoalVersion.starts_on"
     )
 

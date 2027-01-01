@@ -177,7 +177,7 @@ def load_known_people(path: Path) -> list[str]:
         people = data.get("known_people", []) if isinstance(data, dict) else None
         if not isinstance(people, list) or not all(isinstance(p, str) for p in people):
             raise ValueError
-    except (ValueError, OSError):
+    except ValueError, OSError:
         raise ValueError(
             f'{path.name} inválido: esperado um JSON com "known_people": ["Nome", ...].'
         ) from None
@@ -202,7 +202,7 @@ def load_goals(path: Path) -> list[SeedGoal]:
     try:
         data: Any = json.loads(path.read_text(encoding="utf-8"))
         return [_seed_goal(item) for item in _list(data.get("goals", []))]
-    except (ValueError, OSError, AttributeError, TypeError, KeyError, ArithmeticError):
+    except ValueError, OSError, AttributeError, TypeError, KeyError, ArithmeticError:
         raise ValueError(
             f'{path.name} inválido em "goals": cada meta precisa de "kind" (category, total ou '
             'saving), "amount" em texto (ex.: "100.00") e, na de categoria, "category".'
