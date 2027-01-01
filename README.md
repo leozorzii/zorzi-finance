@@ -45,13 +45,13 @@ prioriza clareza a "esperteza".
 ## Capturas
 
 Todas as imagens são do [modo demo](#experimente-com-dados-fictícios): pessoas, valores, compras e a
-planilha do plano e treinos são inventados.
+planilha do plano são inventados.
 
 ![Visão geral no tema claro, com os gastos do mês, por categoria e por mês](docs/screenshots/dashboard.png)
 
 | Login | Prévia da importação |
 |---|---|
-| ![Tela de login](docs/screenshots/login.png) | ![Prévia com 3 linhas novas e 23 já importadas](docs/screenshots/importacao-previa.png) |
+| ![Tela de login](docs/screenshots/login.png) | ![Prévia com 3 linhas novas e 34 já importadas](docs/screenshots/importacao-previa.png) |
 
 | Metas | Plano anual (.xlsx) |
 |---|---|
@@ -64,10 +64,6 @@ planilha do plano e treinos são inventados.
 | Investimentos | Regras |
 |---|---|
 | ![Caixinha com valor bruto e líquido estimados e um aporte esperando confirmação](docs/screenshots/investimentos.png) | ![Lista de regras e botão para reaplicar ao histórico](docs/screenshots/regras.png) |
-
-| Treino de hoje | Histórico de treinos |
-|---|---|
-| ![Treino do dia com os anéis da semana e o botão para começar](docs/screenshots/treinos.png) | ![Treinos feitos, agrupados por semana](docs/screenshots/treinos-historico.png) |
 
 <details>
 <summary>Tema escuro</summary>
