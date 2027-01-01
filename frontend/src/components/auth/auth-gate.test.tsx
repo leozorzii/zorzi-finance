@@ -7,7 +7,10 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { endSession, request, requestBlob, startSessionEpoch } from '@/lib/api'
 import { PasswordPage } from '@/pages/password-page'
+import * as queue from '@/lib/training-queue'
+import * as store from '@/lib/training-store'
 import { mockApi } from '@/test/fetch-mock'
+import { draftWorkout, serverWorkout } from '@/test/training-fixture'
 import { ThemeProvider } from '@/theme/theme-provider'
 import { AccountMenu } from './account-menu'
 import { AuthGate } from './auth-gate'
@@ -28,20 +31,20 @@ function Secret() {
   )
 }
 
-function renderGate() {
+function renderGate(route = '/') {
   // O jsdom não tem `matchMedia`, que o tema claro/escuro usa.
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
       <ThemeProvider>
-        <AuthGate>
-          <MemoryRouter>
+        <MemoryRouter initialEntries={[route]}>
+          <AuthGate>
             <AccountMenu />
             <Secret />
             <PasswordPage />
-          </MemoryRouter>
-        </AuthGate>
+          </AuthGate>
+        </MemoryRouter>
       </ThemeProvider>
     </QueryClientProvider>,
   )
@@ -59,6 +62,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   // O evento `offline` de um teste deixaria as consultas dos seguintes em pausa.
   onlineManager.setOnline(true)
+  store.clearAll()
 })
 
 describe('AuthGate', () => {
@@ -474,5 +478,82 @@ describe('trocar a senha', () => {
     expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
     expect(screen.getByText('saldo')).not.toBeVisible()
     expect(screen.getByLabelText('Senha nova')).toHaveValue('outra frase comprida')
+  })
+})
+
+describe('AuthGate com treinos', () => {
+  const down = () => new Response('{}', { status: 502 })
+  const unsent = () => store.saveDraft({ ...store.newRecord(draftWorkout()), changedSeq: 1 })
+
+  /** Abre com sessão e depois o servidor para de responder. */
+  async function lose(route: string) {
+    let up = true
+    mockApi({ 'GET /auth/me': () => (up ? me() : down()), 'GET /secret': () => ({ text: 'saldo' }) })
+    renderGate(route)
+    await screen.findByText('saldo')
+    up = false
+    await act(async () => void window.dispatchEvent(new Event('online')))
+  }
+
+  it('em /treinos a tela continua visível sem o servidor', async () => {
+    await lose('/treinos')
+    await waitFor(() => expect(screen.getByText('saldo')).toBeVisible())
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument()
+  })
+
+  it('o aviso sai assim que um treino é enviado, sem esperar o próximo minuto', async () => {
+    let up = true
+    const calls = mockApi({
+      'GET /auth/me': () => (up ? me() : down()),
+      'GET /secret': () => ({ text: 'saldo' }),
+      'PUT /workouts/w1': () => serverWorkout({ version: 1 }),
+    })
+    renderGate('/treinos')
+    await screen.findByText('saldo')
+    up = false
+    await act(async () => void window.dispatchEvent(new Event('online')))
+    up = true
+    const before = calls.filter((c) => c.url.endsWith('/auth/me')).length
+    unsent()
+
+    await act(() => queue.flush())
+
+    expect(calls.filter((c) => c.url.endsWith('/auth/me'))).toHaveLength(before + 1)
+  })
+
+  it('nas outras rotas os dados são escondidos, com o caminho para os treinos', async () => {
+    await lose('/metas')
+    await waitFor(() => expect(screen.getByText('saldo')).not.toBeVisible())
+    expect(screen.getByRole('link', { name: 'Registrar treino sem o servidor' })).toBeInTheDocument()
+  })
+
+  it('um 401 leva ao login e não apaga o rascunho', async () => {
+    unsent()
+    mockApi({ 'GET /auth/me': unauthorized })
+    renderGate('/treinos')
+    await screen.findByRole('button', { name: 'Entrar' })
+    expect(store.listDrafts()).toHaveLength(1)
+  })
+
+  it('sair com treino não enviado avisa antes e só apaga depois do logout', async () => {
+    unsent()
+    mockApi({
+      'GET /auth/me': me,
+      'GET /secret': () => ({ text: 'saldo' }),
+      'PUT /workouts/w1': down,
+      'POST /auth/logout': () => new Response(null, { status: 204 }),
+    })
+    const user = userEvent.setup()
+    renderGate()
+    await screen.findByText('saldo')
+
+    await user.click(screen.getByRole('button', { name: 'Minha conta' }))
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
+    expect(await screen.findByText('Há 1 treino não enviado. Sair apaga.')).toBeInTheDocument()
+    expect(queue.unsentCount()).toBe(1)
+    await user.click(screen.getByRole('button', { name: 'Sair e apagar' }))
+
+    await screen.findByRole('button', { name: 'Entrar' })
+    expect(store.listDrafts()).toEqual([])
   })
 })

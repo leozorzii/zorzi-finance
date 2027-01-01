@@ -4,13 +4,21 @@ export const API_BASE = '/api'
 /** Erro de uma chamada à API, já com mensagem em pt-BR para mostrar ao usuário. */
 export class ApiError extends Error {
   readonly status: number
+  /** O corpo da resposta, quando a tela precisa de mais do que a mensagem. */
+  readonly body: unknown
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, body: unknown = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.body = body
   }
 }
+
+/** Tempo limite dos pedidos que não podem ficar pendurados (treinos e a conferência da sessão). */
+export const REQUEST_TIMEOUT_MS = 8_000
+
+type Init = RequestInit & { timeoutMs?: number }
 
 /**
  * Extrai uma mensagem legível do corpo de erro do FastAPI.
@@ -79,7 +87,7 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
     }
     // No login, 401 é "usuário ou senha errados", e não uma sessão encerrada.
     if (response.status === 401 && path !== '/auth/login' && startedIn === epoch) sessionLost?.()
-    throw new ApiError(messageFromDetail(body, response.status), response.status)
+    throw new ApiError(messageFromDetail(body, response.status), response.status, body)
   }
   return response
 }
@@ -96,13 +104,21 @@ async function inSameSession<T>(read: () => Promise<T>): Promise<T> {
   return result
 }
 
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  return inSameSession(async () => {
-    const response = await send(path, init)
-    // 204 (excluir): deu certo e não há corpo para ler.
-    if (response.status === 204) return undefined as T
-    return (await response.json()) as T
-  })
+export async function request<T>(path: string, init: Init = {}): Promise<T> {
+  const { timeoutMs, ...options } = init
+  const controller = new AbortController()
+  // Cobre também a leitura do corpo.
+  const timer = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : undefined
+  try {
+    return await inSameSession(async () => {
+      const response = await send(path, timeoutMs ? { ...options, signal: controller.signal } : init)
+      // 204 (excluir): deu certo e não há corpo para ler.
+      if (response.status === 204) return undefined as T
+      return (await response.json()) as T
+    })
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 /** Requisição com corpo JSON. */

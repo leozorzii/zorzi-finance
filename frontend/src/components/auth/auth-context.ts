@@ -4,6 +4,8 @@ export interface Auth {
   username: string
   /** Sair no meio de uma troca de senha deixaria a sessão nova aberta. */
   changingPassword: boolean
+  /** A sessão não pôde ser conferida: o servidor não respondeu. */
+  offline: boolean
   logout: () => Promise<void>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
 }

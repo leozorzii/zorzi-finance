@@ -118,3 +118,41 @@ for (const mode of MODES) {
     })
   }
 }
+
+// Módulo de treinos: substitui os tokens do app enquanto está aberto.
+for (const mode of MODES) {
+  describe(`contraste: ${mode} / treinos`, () => {
+    const t = {
+      ...theme(mode, 'all'),
+      ...all.get(':root[data-module="training"]'),
+      ...(mode === 'dark' ? all.get('.dark[data-module="training"]') : {}),
+    }
+    it.each([
+      ['foreground', 'background', TEXT],
+      ['card-foreground', 'card', TEXT],
+      ['muted-foreground', 'card', TEXT],
+      ['muted-foreground', 'background', TEXT],
+      ['muted-foreground', 'muted', TEXT],
+      ['popover-foreground', 'popover', TEXT],
+      ['secondary-foreground', 'secondary', TEXT],
+      ['bank-accent-fg', 'bank-accent', TEXT],
+      ['bank-accent-ink', 'card', TEXT],
+      ['bank-accent-ink', 'background', TEXT],
+      ['negative', 'card', TEXT],
+      ['negative', 'background', TEXT],
+      ['positive', 'card', TEXT],
+      ['warning', 'card', TEXT],
+      ['warning', 'background', TEXT],
+    ] as const)('%s sobre %s (>= %d:1)', (fg, bg, min) => {
+      expect(contrast(t[`--${fg}`], t[`--${bg}`])).toBeGreaterThanOrEqual(min)
+    })
+  })
+}
+
+describe('tema de treinos', () => {
+  it('o bloco escuro define as mesmas chaves do claro', () => {
+    const keys = (selector: string) => Object.keys(all.get(selector) ?? {}).sort()
+    expect(keys(':root[data-module="training"]').length).toBeGreaterThan(0)
+    expect(keys('.dark[data-module="training"]')).toEqual(keys(':root[data-module="training"]'))
+  })
+})

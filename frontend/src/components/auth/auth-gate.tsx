@@ -1,17 +1,21 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, Ref } from 'react'
+import { Link, useLocation } from 'react-router'
 import { primaryButtonClass, StateMessage } from '@/components/field'
 import {
   ApiError,
   endSession,
   onSessionLost,
   request,
+  REQUEST_TIMEOUT_MS,
   SessionEndedError,
   sendJson,
   sessionEpoch,
   startSessionEpoch,
 } from '@/lib/api'
+import { onAnswer } from '@/lib/training-queue'
+import { clearAll as clearTraining, forgetMemory } from '@/lib/training-store'
 import { AuthContext } from './auth-context'
 import { LoginScreen } from './login-screen'
 
@@ -36,7 +40,9 @@ function Unreachable({
   onRetry,
   buttonRef,
   disabled,
+  trainingLink,
 }: {
+  trainingLink?: boolean
   message: string
   onRetry: () => void
   buttonRef?: Ref<HTMLButtonElement>
@@ -48,6 +54,11 @@ function Unreachable({
       <button ref={buttonRef} type="button" className={primaryButtonClass} disabled={disabled} onClick={onRetry}>
         Tentar de novo
       </button>
+      {trainingLink && (
+        <Link to="/treinos" className="text-center text-sm font-medium underline">
+          Registrar treino sem o servidor
+        </Link>
+      )}
     </div>
   )
 }
@@ -64,7 +75,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const content = useRef<HTMLDivElement>(null)
   const retry = useRef<HTMLButtonElement>(null)
   const lastFocus = useRef<HTMLElement | null>(null)
-  const hidden = state.status === 'authenticated' && state.hiddenBecause !== undefined
+  const { pathname } = useLocation()
+  const offline = state.status === 'authenticated' && state.hiddenBecause !== undefined
+  // Só os treinos continuam à vista sem o servidor: o que eles mostram já está no aparelho.
+  // Calculado no desenho, e não num efeito, para finanças não piscarem ao navegar.
+  const hidden = offline && pathname !== '/treinos' && !pathname.startsWith('/treinos/')
 
   const forget = useCallback(() => {
     void queryClient.cancelQueries()
@@ -92,7 +107,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     // No meio da troca de senha o cookie muda: um 401 aqui seria alarme falso.
     if (changing.current) return
     const startedIn = sessionEpoch()
-    request<User>('/auth/me').then(
+    request<User>('/auth/me', { timeoutMs: REQUEST_TIMEOUT_MS }).then(
       (user) => {
         if (startedIn !== sessionEpoch()) return
         setState((current) =>
@@ -116,6 +131,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return unsubscribe
   }, [check, leave])
 
+  // Sem o servidor, uma resposta a um envio de treino é o sinal de que ele voltou.
+  useEffect(() => (offline ? onAnswer(check) : undefined), [offline, check])
+
   // A sessão pode expirar, ser encerrada no terminal ou em outra aba com esta parada.
   const watching = state.status === 'authenticated' || state.status === 'unreachable'
   useEffect(() => {
@@ -129,7 +147,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
       else check()
     }
     const onStorage = (event: StorageEvent) => {
-      if (event.key === LOGOUT_KEY && event.newValue) leave()
+      if (event.key === LOGOUT_KEY && event.newValue) {
+        forgetMemory() // a outra aba apagou o armazenamento; falta o que esta tinha na memória
+        leave()
+      }
     }
     const timer = window.setInterval(check, CHECK_EVERY_MS)
     window.addEventListener('focus', onReturn)
@@ -181,9 +202,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         username: state.username,
+        offline,
         changingPassword,
         logout: async () => {
           await request('/auth/logout', { method: 'POST' })
+          // Só depois de o logout dar certo: um 401 ou uma falha não apagam rascunho nenhum.
+          clearTraining()
           localStorage.setItem(LOGOUT_KEY, String(Date.now()))
           leave()
         },
@@ -217,11 +241,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
         },
       }}
     >
-      {state.hiddenBecause !== undefined && (
+      {hidden && (
         <Unreachable
-          message={state.hiddenBecause}
+          message={state.hiddenBecause!}
           onRetry={check}
           buttonRef={retry}
+          trainingLink
           disabled={changingPassword}
         />
       )}

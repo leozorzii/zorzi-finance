@@ -320,7 +320,7 @@ Consequências:
 - no claro, o foco visível é marinho, e a menta aparece só como fundo com texto marinho;
 - o escuro usa fundo `#0B1628` e card marinho.
 
-Os tokens (`--training-*`) entram em `src/index.css` sob `[data-module="training"]`, sem mexer nos de `data-bank`,
+Os tokens do app são redefinidos em `src/index.css` sob `[data-module="training"]`, sem mexer nos de `data-bank`,
 e o seletor de cartão some no módulo. O `contrast.test.ts` hoje só percorre os bancos: ele ganha os pares de
 treinos no claro e no escuro.
 

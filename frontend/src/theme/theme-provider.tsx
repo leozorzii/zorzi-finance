@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { syncThemeColor } from './theme-color'
 import { ThemeContext, type Theme } from './theme-context'
 
 const STORAGE_KEY = 'zf-theme'
@@ -33,12 +34,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const root = document.documentElement
     root.classList.toggle('dark', resolved === 'dark')
-    // A barra do navegador segue o tema do app, que pode não ser o do sistema. A cor sai do token.
-    const background = getComputedStyle(root).getPropertyValue('--background').trim()
-    if (!background) return
-    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
-      meta.setAttribute('content', background)
-    }
+    syncThemeColor()
   }, [resolved])
 
   const setTheme = useCallback((next: Theme) => {

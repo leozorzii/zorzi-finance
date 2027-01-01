@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
-import { MODULES } from '@/components/modules/registry'
+import { financeModule } from '@/components/modules/finance'
 import { fakeModule } from '@/test/fake-module'
 import { renderApp } from '@/test/render-app'
 import { AppNav } from './app-nav'
@@ -42,7 +42,7 @@ describe('AppNav', () => {
 })
 
 describe('AppNav por módulo', () => {
-  const modules = [...MODULES, fakeModule()]
+  const modules = [financeModule, fakeModule()]
   const links = () => screen.getAllByRole('link').map((link) => link.getAttribute('aria-label'))
 
   it('mostra só as páginas do módulo ativo, sem "Mais" quando não sobra nenhuma', () => {
