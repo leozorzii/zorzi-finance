@@ -60,6 +60,28 @@ jobs:
         env:
           DATABASE_URL: ${{ matrix.migration_url }}
 
+  # O desenvolvimento e o uso são no Windows: codificação, caminhos e os scripts PowerShell.
+  windows:
+    name: Backend (windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --frozen --project backend
+      - name: Testes do backend
+        working-directory: backend
+        run: uv run pytest
+      - name: Migrações no SQLite
+        working-directory: backend
+        run: uv run alembic upgrade head
+        env:
+          DATABASE_URL: sqlite:///ci.db
+      - name: Testes dos scripts
+        run: uv run --project backend pytest scripts
+
   frontend:
     name: Frontend (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
@@ -198,7 +220,7 @@ jobs:
     name: CI Success
     # Sem o always(), uma falha acima deixaria este job "skipped", e o GitHub aceita skipped como verde.
     if: always()
-    needs: [backend, frontend, docker, e2e, workflows, repo]
+    needs: [backend, windows, frontend, docker, e2e, workflows, repo]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
