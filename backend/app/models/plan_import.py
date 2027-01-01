@@ -19,7 +19,7 @@ class PlanImport(Base):
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
 
-    goals: Mapped[list["PlanImportGoal"]] = relationship(
+    goals: Mapped[list[PlanImportGoal]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True
     )
 

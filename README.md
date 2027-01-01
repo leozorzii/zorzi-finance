@@ -76,7 +76,7 @@ planilha do plano são inventados.
 
 Para ver o app funcionando sem ter conta em banco, o **modo demo** carrega cerca de seis meses de
 lançamentos inventados (conta e cartão, parcelas, entradas e várias categorias), além de metas, contas
-fixas e uma caixinha, num banco separado, `backend/demo.db`. As taxas do CDI da demo são fictícias e
+fixas, uma caixinha e algumas semanas de treino, num banco separado, `backend/demo.db`. As taxas do CDI da demo são fictícias e
 ela não acessa o Banco Central. Precisa dos mesmos [pré-requisitos](#como-rodar).
 
 ```bash
@@ -127,6 +127,7 @@ primeiro terminal mostrou (`demo`). A API da demo usa a porta
 | ↩️ | **Reembolsos** marcados pelo banco abatem o gasto da categoria | ✅ pronto |
 | 💳 | **Pagamento de fatura** do extrato ligado ao recebimento no cartão, com a sua confirmação (botão na tela Transações) | ✅ pronto |
 | 🏦 | Importar **Banco Inter** (conta e cartão) | ⏳ aguarda CSV de exemplo |
+| 🏋️ | **Treinos**: fichas, divisão semanal, registro de séries e cargas pelo celular, anéis da semana e histórico | ✅ pronto |
 | 📈 | **Investimentos**: caixinhas atreladas ao CDI, com rendimento bruto e líquido de IOF e IR (estimativa) | ✅ pronto |
 | 🔗 | **Open Finance** via Pluggy (Meu Pluggy) | 📝 [planejado](docs/OPEN_FINANCE.md) |
 | 🤖 | Resumo do mês e perguntas sobre os gastos com a API do Claude | ⏳ futuro |
@@ -548,7 +549,8 @@ zorzi-finance/
 │   └── tests/fixtures/    # CSVs de exemplo anonimizados
 ├── frontend/
 │   ├── src/pages/         # Visão geral, Transações, Faturas, Metas, Importar, Gastos fixos,
-│   │                      # Investimentos, Parcelas, Regras, Contas
+│   │                      # Investimentos, Parcelas, Categorias, Regras, Contas, Senha
+│   │                      # e training/ (Hoje, Histórico, Fichas, Semana)
 │   ├── src/components/    # inclusive components/ui
 │   ├── src/lib/           # cliente da API, formatação
 │   ├── src/theme/         # tema por cartão e testes de contraste

@@ -59,7 +59,7 @@ def _parse_overrides(raw: str) -> dict[int, uuid.UUID]:
     """`{"7": "<uuid>"}` -> {7: UUID}: correções de categoria feitas na prévia."""
     try:
         return {int(index): uuid.UUID(cid) for index, cid in json.loads(raw).items()}
-    except (ValueError, AttributeError, TypeError):
+    except ValueError, AttributeError, TypeError:
         raise _unprocessable("Correções de categoria em formato inválido.") from None
 
 

@@ -150,11 +150,11 @@ def _compile(pattern: str) -> re.Pattern[str]:
     source = strip_accents(pattern)
     try:
         compiled = re.compile(source, re.IGNORECASE)
-    except (re.error, OverflowError, RecursionError):
+    except re.error, OverflowError, RecursionError:
         raise InvalidRuleError("expressão regular inválida") from None
     try:
         cost = max_paths(source, re.IGNORECASE, MAX_REGEX_TEXT, MAX_REGEX_PATHS)
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         cost = MAX_REGEX_PATHS + 1  # o que não dá para medir também é recusado
     if cost > MAX_REGEX_PATHS:
         raise InvalidRuleError(

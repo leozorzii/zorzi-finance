@@ -17,7 +17,7 @@ class RuleRun(Base):
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
 
-    changes: Mapped[list["RuleRunChange"]] = relationship(
+    changes: Mapped[list[RuleRunChange]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True
     )
 

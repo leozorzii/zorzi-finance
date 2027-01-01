@@ -96,7 +96,7 @@ def _revision_of(inside: str) -> str:
         lines = _in_db(script, inside).splitlines()
         start = next(i for i, line in enumerate(lines) if line.startswith("COPY "))
         return lines[start + 1].strip()
-    except (backup.BackupError, StopIteration, IndexError):
+    except backup.BackupError, StopIteration, IndexError:
         raise backup.BackupError(backup.NOT_A_BACKUP) from None
 
 

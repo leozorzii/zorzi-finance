@@ -58,7 +58,7 @@ def _parse_choices(raw: str) -> dict[int, service.Destination]:
         }
         if len(choices) != len(pairs):
             raise ValueError
-    except (ValueError, AttributeError, TypeError, RecursionError):
+    except ValueError, AttributeError, TypeError, RecursionError:
         raise _error(422, "Escolhas de destino em formato inválido.") from None
     return choices
 
