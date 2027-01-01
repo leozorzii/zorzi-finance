@@ -41,3 +41,5 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+# Uma thread que morre perde a saída de um subprocesso: o aviso vira falha.
+filterwarnings = ["error::pytest.PytestUnhandledThreadExceptionWarning"]
