@@ -200,7 +200,7 @@ Hoje **não há detecção automática** de transferências entre contas (`trans
   - `CANTINA|RESTAURANTE|PADARIA|…` → Alimentação; `FARMACIA|LABORATORIO|ODONTO|SAUDE|ACADEMIA|…` → Saúde; `UNIVERSIDADE|ESCOLA|…` → Educação; `BAR|LOUNGE|CLUBE|…` → Lazer; `MARKETPLACE|STRIPE|TIKTOK|…` → Compras online; Pix enviado a pessoa (`(Transferência enviada)` ou CPF mascarado, só saídas) → Pix para pessoas
   - sem regra → `Outros`
 
-- **Regra inválida** (regex que não compila, categoria inexistente) é recusada ao salvar (422) e, se já estiver no banco, é ignorada com aviso na prévia e na tela Regras: uma regra quebrada nunca derruba a importação.
+- **Regra inválida** (regex que não compila, categoria inexistente) é recusada ao salvar (422) e, se já estiver no banco, é ignorada com aviso na prévia e na tela Regras: uma regra quebrada nunca derruba a importação. Regex cara demais conta como inválida: `services/regex_cost.py` calcula o teto de caminhos sem executar, e a regex só lê os primeiros 300 caracteres (`docs/specs/0093-limite-das-regex.md`).
 - **Reaplicar ao histórico** (`services/rule_runs.py`): mudar uma regra não altera o que já foi importado. O usuário vê a prévia, escolhe e pode desfazer. Nunca se propõe mexer em `category_chosen_by_user = true`; o servidor confere de novo cada mudança e recusa (409) uma prévia velha. Desfazer é de trás para frente: se algum lançamento do lote aparece num lote mais novo ainda não desfeito, responde 409 dizendo qual desfazer antes. A importação e a reaplicação usam a mesma função, `services/categorization.py::categorize`.
 - Pagamento de fatura fica fora dos relatórios em qualquer categoria (`services/reports_scope.py`), senão a compra contaria duas vezes.
 

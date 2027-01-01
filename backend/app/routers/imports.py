@@ -48,8 +48,8 @@ def _get_account(session: Session, account_id: uuid.UUID) -> Account:
     return account
 
 
-async def _read_upload(file: UploadFile) -> bytes:
-    content = await file.read(MAX_FILE_BYTES + 1)
+def _read_upload(file: UploadFile) -> bytes:
+    content = file.file.read(MAX_FILE_BYTES + 1)
     if len(content) > MAX_FILE_BYTES:
         raise HTTPException(status_code=413, detail=TOO_LARGE)
     return content
@@ -93,15 +93,16 @@ def _to_read(account_id: uuid.UUID, preview: ImportPreview) -> ImportPreviewRead
     )
 
 
+# `def`, não `async def`: categorizar um arquivo grande roda numa thread e não prende o loop.
 @router.post("/preview", response_model=ImportPreviewRead)
-async def preview_import(
+def preview_import(
     account_id: Annotated[uuid.UUID, Form()],
     file: Annotated[UploadFile, File()],
     session: Session = Depends(get_session),
 ) -> ImportPreviewRead:
     """Mostra o que seria importado. Não grava nada."""
     account = _get_account(session, account_id)
-    content = await _read_upload(file)
+    content = _read_upload(file)
     try:
         return _to_read(account.id, build_preview(session, account, content))
     except ImportFileError as error:
@@ -109,7 +110,7 @@ async def preview_import(
 
 
 @router.post("", response_model=ImportConfirmRead, status_code=status.HTTP_201_CREATED)
-async def confirm_import_endpoint(
+def confirm_import_endpoint(
     account_id: Annotated[uuid.UUID, Form()],
     file: Annotated[UploadFile, File()],
     category_overrides: Annotated[str, Form()] = "{}",
@@ -117,7 +118,7 @@ async def confirm_import_endpoint(
 ) -> ImportConfirmRead:
     """Confirma: reenvie o mesmo arquivo da prévia (mais as correções de categoria, se houver)."""
     account = _get_account(session, account_id)
-    content = await _read_upload(file)
+    content = _read_upload(file)
     overrides = _parse_overrides(category_overrides)
     try:
         result = confirm_import(
