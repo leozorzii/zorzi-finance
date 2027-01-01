@@ -22,7 +22,7 @@ class Investment(Base):
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
 
-    movements: Mapped[list["InvestmentMovement"]] = relationship(
+    movements: Mapped[list[InvestmentMovement]] = relationship(
         cascade="all, delete-orphan",
         passive_deletes=True,
         order_by="InvestmentMovement.date, InvestmentMovement.created_at",

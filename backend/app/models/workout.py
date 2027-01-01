@@ -63,7 +63,7 @@ class WorkoutTemplate(Base):
     kind: Mapped[str] = mapped_column(String(10))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
-    exercises: Mapped[list["WorkoutTemplateExercise"]] = relationship(
+    exercises: Mapped[list[WorkoutTemplateExercise]] = relationship(
         cascade="all, delete-orphan",
         passive_deletes=True,
         order_by="WorkoutTemplateExercise.position",
@@ -154,7 +154,7 @@ class Workout(Base):
     device_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     device_seq: Mapped[int] = mapped_column(Integer)
 
-    sets: Mapped[list["WorkoutSet"]] = relationship(
+    sets: Mapped[list[WorkoutSet]] = relationship(
         cascade="all, delete-orphan",
         passive_deletes=True,
         order_by="(WorkoutSet.exercise_position, WorkoutSet.exercise_id, WorkoutSet.set_number)",

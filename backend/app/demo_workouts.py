@@ -111,5 +111,5 @@ def load_workouts(session: Session, today: date) -> None:
         data = WorkoutWrite.model_validate(_workout(template, day, week))
         try:
             workouts.save(session, uuid.uuid5(_NAMESPACE, f"{day}"), data, today=today)
-        except (workouts.WorkoutDeletedError, workouts.WorkoutConflictError):
+        except workouts.WorkoutDeletedError, workouts.WorkoutConflictError:
             continue  # excluído ou editado na tela: fica como a pessoa deixou

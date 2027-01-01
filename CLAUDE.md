@@ -45,7 +45,7 @@ data/             # banco SQLite e CSVs reais (fora do git)
 
 ## Stack
 
-**Backend:** Python 3.14 (instalado do python.org no Windows; o do uv deixa o login lento), FastAPI, SQLAlchemy 2 (síncrono, estilo Mapped[]), Alembic, pandas, openpyxl (só para ler o plano anual), Pydantic v2 para os schemas da API, pytest, ruff. Config via `pydantic-settings` (`backend/.env`).
+**Backend:** Python 3.14 (instalado do python.org no Windows; o do uv deixa o login lento), FastAPI, SQLAlchemy 2 (síncrono, estilo Mapped[]), Alembic, openpyxl (só para ler o plano anual), Pydantic v2 para os schemas da API, pytest, ruff. Config via `pydantic-settings` (`backend/.env`).
 **Banco:** SQLite em desenvolvimento, Postgres em produção. Nunca use recursos exclusivos do SQLite.
 **Frontend:** Vite, React, TypeScript (strict), Tailwind, shadcn/ui, TanStack Query, Recharts, Vitest, Playwright (ponta a ponta).
 **Gerenciador Python:** uv (se o projeto já usar outro, siga o existente).
@@ -132,13 +132,13 @@ Convenções: chave primária **UUID** (`sqlalchemy.Uuid`, funciona em SQLite e 
 
 **Transaction** também tem `category_chosen_by_user` (`true` = escolhida à mão; `false` = veio de regra; `null` = lançamento anterior a esse campo, origem desconhecida) e `search_text` (descrição, tipo e nota sem acento e em maiúsculas, preenchido pelo modelo; é nele que a busca procura, igual nos dois bancos).
 
-**Goal** (com **GoalVersion**, o valor por vigência; ver Metas) já existe. **FixedExpense**, **Investment** e **Contribution** completam o modelo nas fases seguintes.
+**Goal** (com **GoalVersion**, o valor por vigência; ver Metas) já existe. **FixedExpense** (ver Gastos fixos), **Investment** e **InvestmentMovement** (aportes e resgates; ver Investimentos) completam o modelo.
 
 ## Importação de CSV
 
 Fluxo: **upload → detectar formato → parser → normalizar → deduplicar → categorizar → prévia → confirmar**. Nada é salvo antes da confirmação do usuário.
 
-- Um arquivo por formato em `importers/`, todos devolvendo a mesma estrutura normalizada (`ParsedTransaction` em `importers/base.py`). Parsers são funções puras sobre texto, usando o módulo `csv` da biblioteca padrão (pandas não é necessário para importar). Erros de arquivo (`ImportFileError`) têm mensagem em pt-BR com número da linha, nunca com descrição ou valor. `importers/detect.py` escolhe o parser pelo cabeçalho.
+- Um arquivo por formato em `importers/`, todos devolvendo a mesma estrutura normalizada (`ParsedTransaction` em `importers/base.py`). Parsers são funções puras sobre texto, usando o módulo `csv` da biblioteca padrão. Erros de arquivo (`ImportFileError`) têm mensagem em pt-BR com número da linha, nunca com descrição ou valor. `importers/detect.py` escolhe o parser pelo cabeçalho.
 - Fixture `tests/fixtures/nubank_card_sample.csv` mantém as marcas públicas usadas pelas regras iniciais (Uber, 99, Spotify); todo o resto, valores e datas são fictícios.
 - Detecção pelo cabeçalho/conteúdo, nunca pelo nome do arquivo. Formato desconhecido → erro claro, não chute.
 - **Nubank cartão:** cabeçalho `date,title,amount`; datas `YYYY-MM-DD`; valores com **vírgula decimal entre aspas** (`"7,97"`) e às vezes com espaço após o sinal (`"- 821,85"`). Não faça `split(',')` ingênuo: use um parser de CSV de verdade.
