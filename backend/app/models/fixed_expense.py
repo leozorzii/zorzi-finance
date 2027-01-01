@@ -24,10 +24,10 @@ class FixedExpense(Base):
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
 
-    versions: Mapped[list["FixedExpenseVersion"]] = relationship(
+    versions: Mapped[list[FixedExpenseVersion]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True, order_by="FixedExpenseVersion.starts_on"
     )
-    payments: Mapped[list["FixedExpensePayment"]] = relationship(
+    payments: Mapped[list[FixedExpensePayment]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True
     )
 

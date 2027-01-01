@@ -101,7 +101,7 @@ class WorkoutWrite(_Body):
     sets: Annotated[list[SetWrite], Field(max_length=MAX_SETS)]
 
     @model_validator(mode="after")
-    def _consistent(self) -> "WorkoutWrite":
+    def _consistent(self) -> WorkoutWrite:
         if self.kind == "activity":
             if self.sets:
                 raise ValueError("atividade não tem séries")
@@ -175,7 +175,7 @@ class ExerciseUpdate(_Body):
     archived: bool | None = None
 
     @model_validator(mode="after")
-    def _something_to_change(self) -> "ExerciseUpdate":
+    def _something_to_change(self) -> ExerciseUpdate:
         sent = self.model_fields_set
         if not sent or any(getattr(self, field) is None for field in sent):
             raise ValueError("informe o nome ou se está arquivado")
@@ -208,7 +208,7 @@ class TemplateWrite(_Body):
     exercises: Annotated[list[TemplateExerciseWrite], Field(max_length=MAX_TEMPLATE_EXERCISES)] = []
 
     @model_validator(mode="after")
-    def _consistent(self) -> "TemplateWrite":
+    def _consistent(self) -> TemplateWrite:
         if self.kind == "activity" and self.exercises:
             raise ValueError("atividade não tem exercícios")
         if len({e.exercise_id for e in self.exercises}) != len(self.exercises):
@@ -240,7 +240,7 @@ class ScheduleWrite(_Body):
     days: Annotated[list[ScheduleDay], Field(min_length=7, max_length=7)]
 
     @model_validator(mode="after")
-    def _each_day_once(self) -> "ScheduleWrite":
+    def _each_day_once(self) -> ScheduleWrite:
         if len({d.weekday for d in self.days}) != 7:
             raise ValueError("envie cada dia da semana uma vez")
         return self
