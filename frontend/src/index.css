@@ -16,50 +16,55 @@
 
 /* Variáveis de destaque registradas: o navegador interpola a cor na troca de cartão
    e tudo que usa var(--bank-*) acompanha a transição. */
-@property --bank-accent { syntax: "<color>"; inherits: true; initial-value: #334155; }
-@property --bank-accent-fg { syntax: "<color>"; inherits: true; initial-value: #f8fafc; }
-@property --bank-accent-ink { syntax: "<color>"; inherits: true; initial-value: #334155; }
-@property --bank-grad-a { syntax: "<color>"; inherits: true; initial-value: #64748b; }
-@property --bank-grad-b { syntax: "<color>"; inherits: true; initial-value: #334155; }
-@property --cat-1 { syntax: "<color>"; inherits: true; initial-value: #2563eb; }
-@property --cat-1-ink { syntax: "<color>"; inherits: true; initial-value: #ffffff; }
+@property --bank-accent { syntax: "<color>"; inherits: true; initial-value: #12233d; }
+@property --bank-accent-fg { syntax: "<color>"; inherits: true; initial-value: #eef2f6; }
+@property --bank-accent-ink { syntax: "<color>"; inherits: true; initial-value: #12233d; }
+@property --bank-grad-a { syntax: "<color>"; inherits: true; initial-value: #47658f; }
+@property --bank-grad-b { syntax: "<color>"; inherits: true; initial-value: #12233d; }
+@property --cat-1 { syntax: "<color>"; inherits: true; initial-value: #12233d; }
+@property --cat-1-ink { syntax: "<color>"; inherits: true; initial-value: #eef2f6; }
 
+/*
+ * Paleta do app: marinho #12233d, névoa #eef2f6 e menta #2ee6c5 (cerca de 45%, 45% e 10%).
+ * A menta é só fundo de botão, progresso ou gráfico; no tema claro, nunca texto nem linha fina.
+ * Nubank e Inter mantêm as próprias cores, que identificam o cartão escolhido.
+ */
 /* ---------- Base: claro, cartão "Todos" (neutro) ---------- */
 :root {
   --radius: 0.875rem;
 
-  --background: #f5f5f6;
-  --foreground: #0f0f11;
+  --background: #eef2f6;
+  --foreground: #12233d;
   --card: #ffffff;
-  --card-foreground: #0f0f11;
+  --card-foreground: #12233d;
   --popover: #ffffff;
-  --popover-foreground: #0f0f11;
-  --secondary: #ececee;
-  --secondary-foreground: #0f0f11;
-  --muted: #ececee;
-  --muted-foreground: #5b5b64;
-  --accent: #ececee;
-  --accent-foreground: #0f0f11;
+  --popover-foreground: #12233d;
+  --secondary: #e2e8f0;
+  --secondary-foreground: #12233d;
+  --muted: #e2e8f0;
+  --muted-foreground: #4a5a73;
+  --accent: #e2e8f0;
+  --accent-foreground: #12233d;
   --destructive: #c81e1e;
-  --border: #e2e2e6;
-  --input: #e2e2e6;
+  --border: #d6dee8;
+  --input: #d6dee8;
 
   /* Gasto subiu = ruim (vermelho); gasto caiu = bom (verde). */
-  --positive: #15803d;
+  --positive: #3f6b12;
   --negative: #c81e1e;
   /* Meta perto do limite (80% a 100%). */
-  --warning: #a16207;
+  --warning: #8a5208;
 
   /* Destaque do cartão selecionado */
-  --bank-accent: #334155;
-  --bank-accent-fg: #f8fafc;
-  --bank-accent-ink: #334155;
-  --bank-grad-a: #64748b;
-  --bank-grad-b: #334155;
+  --bank-accent: #12233d;
+  --bank-accent-fg: #eef2f6;
+  --bank-accent-ink: #12233d;
+  --bank-grad-a: #47658f;
+  --bank-grad-b: #12233d;
 
   /* Categorias do treemap: a 1ª segue o cartão; as outras são fixas. */
-  --cat-1: #2563eb;
-  --cat-1-ink: #ffffff;
+  --cat-1: #12233d;
+  --cat-1-ink: #eef2f6;
   --cat-2: #2dd4bf;
   --cat-2-ink: #04201c;
   --cat-3: #fbbf24;
@@ -122,42 +127,44 @@
 
   --navbar-h: 64px;
 
-  /* Em uso nos componentes (shadcn) */
-  --primary: var(--bank-accent);
-  --primary-foreground: var(--bank-accent-fg);
-  --ring: var(--bank-accent-ink);
+  /* Botão principal: menta com texto marinho nos dois temas, qualquer que seja o cartão.
+     No claro a menta é só fundo: texto, linha e contorno de foco são marinho. */
+  --primary: #2ee6c5;
+  --primary-foreground: #12233d;
+  --ring: #12233d;
 }
 
 /* ---------- Base: escuro ---------- */
 .dark {
-  --background: #0b0b0d;
-  --foreground: #f4f4f5;
-  --card: #141416;
-  --card-foreground: #f4f4f5;
-  --popover: #1a1a1d;
-  --popover-foreground: #f4f4f5;
-  --secondary: #1f1f23;
-  --secondary-foreground: #f4f4f5;
-  --muted: #1c1c1f;
-  --muted-foreground: #a1a1aa;
-  --accent: #1f1f23;
-  --accent-foreground: #f4f4f5;
+  --background: #0b1628;
+  --foreground: #eef2f6;
+  --card: #12233d;
+  --card-foreground: #eef2f6;
+  --popover: #172b49;
+  --popover-foreground: #eef2f6;
+  --secondary: #1c3152;
+  --secondary-foreground: #eef2f6;
+  --muted: #1a2d4b;
+  --muted-foreground: #a7b5c9;
+  --accent: #1c3152;
+  --accent-foreground: #eef2f6;
   --destructive: #f87171;
-  --border: #26262a;
-  --input: #2f2f34;
+  --border: #243a5e;
+  --input: #2d466e;
 
-  --positive: #4ade80;
+  --positive: #8fdc4c;
   --negative: #f87171;
   --warning: #fbbf24;
+  --ring: #2ee6c5;
 
-  --bank-accent: #e2e8f0;
-  --bank-accent-fg: #0f172a;
-  --bank-accent-ink: #cbd5e1;
-  --bank-grad-a: #94a3b8;
-  --bank-grad-b: #e2e8f0;
+  --bank-accent: #2ee6c5;
+  --bank-accent-fg: #12233d;
+  --bank-accent-ink: #2ee6c5;
+  --bank-grad-a: #8ff2df;
+  --bank-grad-b: #2ee6c5;
 
-  --cat-1: #60a5fa;
-  --cat-1-ink: #06142e;
+  --cat-1: #7da2d6;
+  --cat-1-ink: #0b1628;
 
   --wave-nubank-a: #c99bff;
   --wave-nubank-b: #9b3fe6;

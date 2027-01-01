@@ -303,7 +303,7 @@ processo (o app roda com um worker só), e a chave primária garante que não h�
 
 ## Visual
 
-Paleta do módulo: **marinho** `#12233D` (45%), **névoa** `#EEF2F6` (45%) e **menta** `#2EE6C5` (10%). A menta é
+Paleta do app inteiro (#117), usada também aqui: **marinho** `#12233D` (45%), **névoa** `#EEF2F6` (45%) e **menta** `#2EE6C5` (10%). A menta é
 **só fundo ou gráfico, nunca texto no tema claro**.
 
 | Par | Contraste | Serve para |
@@ -320,9 +320,9 @@ Consequências:
 - no claro, o foco visível é marinho, e a menta aparece só como fundo com texto marinho;
 - o escuro usa fundo `#0B1628` e card marinho.
 
-Os tokens (`--training-*`) entram em `src/index.css` sob `[data-module="training"]`, sem mexer nos de `data-bank`,
-e o seletor de cartão some no módulo. O `contrast.test.ts` hoje só percorre os bancos: ele ganha os pares de
-treinos no claro e no escuro.
+As cores vêm dos tokens do app em `src/index.css` (`card`, `primary`, `ring` etc.); um token `--training-*` só
+entra se os anéis precisarem de algo que o tema não tem. O seletor de cartão some no módulo, e par de cores novo
+entra no `contrast.test.ts` no claro e no escuro.
 
 ### Card de anéis e lista do dia
 
@@ -421,7 +421,7 @@ Rascunho e fila entram junto do registro (PR 2), porque são critério de aceite
 | Sessão mais longa no aparelho de confiança (cerca de 30 dias) | Sim, em spec própria (#110), ligada à [0015](0015-login.md); não faz parte desta entrega |
 | Os três anéis (musculação, atividade, hoje) | Servem; não pedem cadastrar meta |
 | Esforço de 1 a 10 | Opcional, para não atrasar o registro |
-| Paleta marinho, névoa e menta | Só no módulo de treinos por ora; mudar a de finanças é outro PR, com o contraste revisto |
+| Paleta marinho, névoa e menta | No app inteiro, inclusive finanças, nos dois temas (#117) |
 | Treinos visíveis sem dar para conferir a sessão | Aceito: os dados já estão no aparelho, e o bloqueio de tela é a proteção |
 
 ## Em aberto

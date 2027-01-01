@@ -5,6 +5,10 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ## [Não lançado]
 
+### Mudou
+
+- Cores novas no app inteiro, no claro e no escuro: marinho, névoa e menta (#117)
+
 ### Adicionado
 
 - Treinos: banco e API (ainda sem tela). Há uma migração nova: faça o backup e rode `uv run alembic upgrade head`
