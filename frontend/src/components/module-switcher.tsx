@@ -32,7 +32,7 @@ export function ModuleSwitcher({ modules = MODULES }: { modules?: AppModule[] })
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full border border-border px-3 text-sm font-medium text-muted-foreground hover:text-foreground"
+        className="inline-flex min-h-11 md:max-2xl:min-h-8 cursor-pointer items-center gap-1 rounded-full border border-border px-3 text-sm font-medium text-muted-foreground hover:text-foreground"
       >
         {active.label}
         <ChevronDown aria-hidden className="size-4" />
