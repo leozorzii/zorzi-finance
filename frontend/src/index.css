@@ -135,12 +135,20 @@
   --training-ring-track: #2a4066;
 
   --navbar-h: 64px;
+  /* Largura da barra lateral: só ícones até `xl`, com rótulos dali em diante. */
+  --sidebar-w: 72px;
 
   /* Botão principal: menta com texto marinho nos dois temas, qualquer que seja o cartão.
      No claro a menta é só fundo: texto, linha e contorno de foco são marinho. */
   --primary: #2ee6c5;
   --primary-foreground: #12233d;
   --ring: #12233d;
+}
+
+@media (width >= 80rem) {
+  :root {
+    --sidebar-w: 232px;
+  }
 }
 
 /* ---------- Base: escuro ---------- */

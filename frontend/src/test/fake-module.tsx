@@ -4,15 +4,18 @@ import type { AppModule } from '@/lib/modules'
 
 /** Segundo módulo de mentira: só existe nos testes, porque o app ainda tem um módulo. */
 export function fakeModule(screens: AppModule['Routes'] = FakeRoutes): AppModule {
+  const pages = [
+    { to: '/treinos', label: 'Hoje', short: 'Hoje', icon: BookOpen },
+    { to: '/treinos/historico', label: 'Histórico', short: 'Histórico', icon: NotebookPen },
+  ]
   return {
     id: 'training',
     label: 'Treinos',
     home: '/treinos',
     prefix: '/treinos',
-    main: [
-      { to: '/treinos', label: 'Hoje', short: 'Hoje', icon: BookOpen },
-      { to: '/treinos/historico', label: 'Histórico', short: 'Histórico', icon: NotebookPen },
-    ],
+    icon: BookOpen,
+    groups: [{ label: 'Treinos', items: pages }],
+    main: pages,
     more: [],
     Routes: screens,
   }

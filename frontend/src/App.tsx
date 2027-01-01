@@ -3,6 +3,7 @@ import { BrowserRouter } from 'react-router'
 import { AppNav } from '@/components/app-nav'
 import { AppRoutes } from '@/components/app-routes'
 import { AppShell } from '@/components/app-shell'
+import { AppSidebar } from '@/components/app-sidebar'
 import { AccountMenu } from '@/components/auth/account-menu'
 import { AuthGate } from '@/components/auth/auth-gate'
 import { ModuleSwitcher } from '@/components/module-switcher'
@@ -28,7 +29,7 @@ export default function App() {
           {/* O roteador por fora: o `AuthGate` precisa saber em que módulo está. */}
           <BrowserRouter>
             <AuthGate>
-              <AppShell navbar={<AppNav />} switcher={<ModuleSwitcher />} actions={<AccountMenu />}>
+              <AppShell sidebar={<AppSidebar />} navbar={<AppNav />} switcher={<ModuleSwitcher />} actions={<AccountMenu />}>
                 <AppRoutes />
               </AppShell>
             </AuthGate>

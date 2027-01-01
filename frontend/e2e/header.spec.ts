@@ -1,46 +1,39 @@
 import { expect, test } from '@playwright/test'
 import { logIn } from './login.ts'
 
-test('o nome fica no topo sem quebrar nem espremer os links', async ({ page }) => {
+test('a barra lateral fica no lugar sem cobrir o conteúdo nem o topo', async ({ page }) => {
   await logIn(page)
 
-  // 768 e 1279/1280 são as bordas em que a barra muda; 1536 volta a ter folga.
+  // 768 é onde a barra aparece; 1279/1280 é onde ela ganha os rótulos.
   for (const width of [768, 1024, 1279, 1280, 1366, 1536]) {
     await page.setViewportSize({ width, height: 800 })
-    // /categorias mostra o menu de finanças, o mais comprido.
     await page.goto('/categorias')
     // O Chromium dos testes não tem barra de rolagem; no Windows ela tira largura da página.
     await page.addStyleTag({ content: 'body { padding-right: 17px !important }' })
-    await expect(page.getByRole('button', { name: /Módulo/ })).toBeVisible()
+    const sidebar = page.locator('[data-slot="sidebar"]')
+    await expect(sidebar.getByRole('link', { name: 'Regras' })).toBeVisible()
+    await expect(page.getByText('Zorzi Finance').filter({ visible: true })).toHaveCount(1)
     await page.evaluate(() => document.fonts.ready)
 
-    const header = await page.evaluate(() => {
-      const nav = document.querySelector('nav[aria-label="Principal"]')!
-      const name = nav.parentElement!.querySelector('span')!
-      const items = [...nav.querySelectorAll<HTMLElement>('a, button')].filter((item) => item.offsetParent)
-      const actions = nav.nextElementSibling!.getBoundingClientRect()
-      const switcher = name.nextElementSibling!.getBoundingClientRect()
+    const layout = await page.evaluate(() => {
+      const bar = document.querySelector<HTMLElement>('[data-slot="sidebar"]')!
+      const right = bar.getBoundingClientRect().right
+      const covered = [...document.querySelectorAll('header button, main')].filter(
+        (item) => item.getBoundingClientRect().width > 0 && item.getBoundingClientRect().left < right,
+      )
       return {
-        name: name.getBoundingClientRect().width,
-        // Duas linhas de texto cabem nos 44 px do link: o que se mede é a altura do texto.
-        wrapped: items
-          .filter((item) => [...item.querySelectorAll('span')].some((text) => text.offsetHeight > 24))
-          .map((item) => item.textContent),
-        // Nome e seletor dividem a altura da barra.
-        overTop: Math.round(Math.max(0, -name.getBoundingClientRect().top)),
-        underBottom: Math.round(Math.max(0, switcher.bottom - nav.parentElement!.getBoundingClientRect().bottom)),
-        beforeSwitcher: Math.round(items[0].getBoundingClientRect().left - switcher.right),
-        beforeActions: Math.round(actions.left - Math.max(...items.map((item) => item.getBoundingClientRect().right))),
+        width: Math.round(bar.getBoundingClientRect().width),
+        covered: covered.length,
+        barOverflow: bar.scrollWidth - bar.clientWidth,
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       }
     })
 
-    // Fora de vista (`sr-only`) o nome teria 1 px.
-    expect(header.name, `nome em ${width}`).toBeGreaterThan(70)
-    expect(header.wrapped, `links quebrados em ${width}`).toEqual([])
-    expect(header.beforeSwitcher, `links sobre o seletor em ${width}`).toBeGreaterThanOrEqual(0)
-    expect(header.beforeActions, `links sobre os botões em ${width}`).toBeGreaterThanOrEqual(0)
-    expect([header.overTop, header.underBottom], `altura em ${width}`).toEqual([0, 0])
-    expect(header.overflow, `rolagem lateral em ${width}`).toBe(0)
+    expect(layout, `largura ${width}`).toEqual({
+      width: width < 1280 ? 72 : 232,
+      covered: 0,
+      barOverflow: 0,
+      overflow: 0,
+    })
   }
 })

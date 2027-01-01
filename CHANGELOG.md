@@ -7,6 +7,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Mudou
 
+- No computador a navegação passou do topo para uma barra lateral, com as páginas agrupadas; em telas médias ela
+  mostra só os ícones. No celular a barra do rodapé continua igual (#126)
 - Cores novas no app inteiro, no claro e no escuro: marinho, névoa e menta (#117)
 
 ### Adicionado

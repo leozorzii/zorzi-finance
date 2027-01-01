@@ -20,7 +20,7 @@ export function BankCardSelector({
   const legendId = `${name}-legend`
 
   return (
-    <div className={className}>
+    <div className={cn('min-w-0', className)}>
       <div id={legendId} className="mb-2.5 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
         Cartão
       </div>
@@ -29,7 +29,7 @@ export function BankCardSelector({
           <label
             key={bank}
             className={cn(
-              'group relative block cursor-pointer rounded-[18px] outline-none transition-[transform,box-shadow] duration-300 [transition-timing-function:cubic-bezier(.2,.9,.25,1)] sm:w-[212px]',
+              'group relative block cursor-pointer rounded-[18px] outline-none transition-[transform,box-shadow] duration-300 [transition-timing-function:cubic-bezier(.2,.9,.25,1)] sm:w-[212px] sm:min-w-0',
               'hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0',
               'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background',
               value === bank
