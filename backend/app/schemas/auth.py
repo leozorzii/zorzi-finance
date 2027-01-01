@@ -7,6 +7,7 @@ _PASSWORD = Field(max_length=1024)
 class LoginInput(BaseModel):
     username: str = Field(max_length=64)
     password: str = _PASSWORD
+    trusted_device: bool = False
 
     @field_validator("username")
     @classmethod

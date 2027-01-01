@@ -245,8 +245,8 @@ Desta spec:
 - [ ] Dado um app sem nenhum cadastro, o primeiro registro pede só o texto.
 - [ ] Dado um texto já registrado, ele volta em "Recentes" sem virar favorito.
 - [ ] Dada uma refeição excluída, um envio atrasado não a recria.
-- [ ] No iPhone, favorito em um toque e texto novo em até 10 segundos, já com sessão aberta. Enquanto a #110 não
-  for feita, o primeiro registro depois de 12 h sem uso pede login antes.
+- [ ] No iPhone, favorito em um toque e texto novo em até 10 segundos, já com sessão aberta. Sem marcar o aparelho de confiança (#110),
+  o primeiro registro depois de 12 h sem uso pede login antes.
 
 ## Entrega
 
@@ -282,6 +282,6 @@ Perguntas de produto. A spec segue a recomendação até haver outra resposta.
 | Separar por café, almoço, jantar? | Não; o horário basta |
 | Meta diária de proteína ou calorias? | Não agora; primeiro o hábito de registrar |
 | "Recentes" automáticos além dos favoritos? | Sim: funcionam desde o primeiro dia, sem cadastro |
-| Fazer a #110 (sessão mais longa) antes do PR 3? | Sim: o registro é várias vezes ao dia, e pedir senha de manhã quebra o hábito |
+| Fazer a #110 (sessão mais longa) antes do PR 3? | Feita ([0110](0110-aparelho-de-confianca.md)): marcar o aparelho de confiança no login |
 
 Depende de testar no aparelho: se o iOS preserva o armazenamento local depois de dias sem uso.

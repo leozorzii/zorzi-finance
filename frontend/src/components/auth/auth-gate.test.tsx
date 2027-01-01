@@ -65,6 +65,9 @@ afterEach(() => {
   store.clearAll()
 })
 
+const down = () => new Response('{}', { status: 502 })
+const unsent = () => store.saveDraft({ ...store.newRecord(draftWorkout()), changedSeq: 1 })
+
 describe('AuthGate', () => {
   it('sem sessão mostra só o login, e entrar abre o app', async () => {
     const calls = mockApi({
@@ -482,9 +485,6 @@ describe('trocar a senha', () => {
 })
 
 describe('AuthGate com treinos', () => {
-  const down = () => new Response('{}', { status: 502 })
-  const unsent = () => store.saveDraft({ ...store.newRecord(draftWorkout()), changedSeq: 1 })
-
   /** Abre com sessão e depois o servidor para de responder. */
   async function lose(route: string) {
     let up = true
@@ -557,3 +557,70 @@ describe('AuthGate com treinos', () => {
     expect(store.listDrafts()).toEqual([])
   })
 })
+
+describe('aparelho de confiança', () => {
+  it.each([
+    ['sem marcar', false],
+    ['marcando a caixa', true],
+  ])('%s, o login manda a escolha', async (_, trusted) => {
+    const calls = mockApi({ 'GET /auth/me': unauthorized, 'POST /auth/login': me, 'GET /secret': () => ({ text: 'x' }) })
+    const user = userEvent.setup()
+    renderGate()
+    const box = await screen.findByRole('checkbox', { name: 'Confiar neste aparelho por 30 dias' })
+    expect(box).not.toBeChecked()
+
+    if (trusted) await user.click(box)
+    await fillLogin(user)
+    await screen.findByRole('button', { name: 'Minha conta' })
+
+    const login = calls.find((call) => call.url === '/api/auth/login')!
+    expect(JSON.parse(login.body as string).trusted_device).toBe(trusted)
+  })
+
+  function signedIn() {
+    return mockApi({
+      'GET /auth/me': me,
+      'GET /secret': () => ({ text: 'saldo' }),
+      'PUT /workouts/w1': down,
+      'POST /auth/logout-all': () => new Response(null, { status: 204 }),
+    })
+  }
+
+  const everywhere = { name: 'Sair de todos os aparelhos' }
+
+  it('sair de todos os aparelhos pede confirmação e volta ao login', async () => {
+    const calls = signedIn()
+    const sent = () => calls.some((call) => call.url === '/api/auth/logout-all')
+    const user = userEvent.setup()
+    const client = renderGate()
+    await screen.findByText('saldo')
+
+    await user.click(screen.getByRole('button', everywhere))
+    await user.click(await screen.findByRole('button', { name: 'Cancelar' }))
+    expect(sent()).toBe(false)
+
+    await user.click(screen.getByRole('button', everywhere))
+    await user.click(await screen.findByRole('button', { name: 'Sair de todos' }))
+
+    await screen.findByRole('button', { name: 'Entrar' })
+    expect(sent()).toBe(true)
+    expect(client.getQueryCache().getAll()).toEqual([])
+  })
+
+  it('sair de todos os aparelhos avisa do treino não enviado antes de apagar', async () => {
+    unsent()
+    signedIn()
+    const user = userEvent.setup()
+    renderGate()
+    await screen.findByText('saldo')
+
+    await user.click(screen.getByRole('button', everywhere))
+    expect(await screen.findByText(/Há 1 treino não enviado neste aparelho/)).toBeInTheDocument()
+    expect(store.listDrafts()).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Sair de todos' }))
+
+    await screen.findByRole('button', { name: 'Entrar' })
+    expect(store.listDrafts()).toEqual([])
+  })
+})
+

@@ -50,7 +50,7 @@ class CategoryUpdate(BaseModel):
     color: Color | None = None
 
     @model_validator(mode="after")
-    def _something_to_change(self) -> "CategoryUpdate":
+    def _something_to_change(self) -> CategoryUpdate:
         sent = self.model_fields_set
         if not sent or any(getattr(self, field) is None for field in sent):
             raise ValueError("informe o nome ou a cor")

@@ -28,4 +28,4 @@ class ImportLog(Base):
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
 
-    transactions: Mapped[list["Transaction"]] = relationship(back_populates="import_log")
+    transactions: Mapped[list[Transaction]] = relationship(back_populates="import_log")

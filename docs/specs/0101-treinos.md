@@ -392,8 +392,8 @@ Desta spec:
 - [x] Dada uma divisão semanal vazia ou editada, nada no código impõe dias ou fichas.
 - [x] Dado o servidor fora do ar em `/treinos`, o registro continua e nenhuma tela de finanças aparece.
 - [x] Dado um treino excluído, um envio atrasado não o recria.
-- [ ] Registro comum em até 10 segundos no iPhone, com uma mão, já com sessão aberta. Enquanto a #110 não for
-  feita, o primeiro registro depois de 12 h sem uso pede login antes.
+- [ ] Registro comum em até 10 segundos no iPhone, com uma mão, já com sessão aberta. Sem marcar o aparelho de confiança (#110),
+  o primeiro registro depois de 12 h sem uso pede login antes.
 
 ## Entrega
 

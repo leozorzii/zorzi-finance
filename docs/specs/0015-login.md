@@ -33,7 +33,7 @@ nome único, hash), `sessions` (hash SHA-256 do token, usuário, criada em,
 | Senha | 15 a 128 caracteres, qualquer caractere, sem regra de composição |
 | Usuário inexistente | Mesmo 401, mesma mensagem, e calcula um scrypt de mesmo custo |
 | Token | `secrets.token_urlsafe(32)`, novo a cada login; o banco guarda só o hash |
-| Expiração | 12 h sem uso ou 7 dias desde o login; o último uso é gravado no máximo a cada 5 min |
+| Expiração | 12 h sem uso ou 7 dias desde o login; em aparelho de confiança, 30 dias desde o login ([0110](0110-aparelho-de-confianca.md)); o último uso é gravado no máximo a cada 5 min |
 | Conferir a sessão | `GET /auth/me` não conta como uso; o front pergunta a cada minuto e ao voltar o foco, e esconde os dados se não conseguir confirmar, sem desmontar a tela; o cache só é apagado quando a sessão acaba (401 ou saída) |
 | Sair durante a troca de senha | A troca não abre sessão nova se a atual foi encerrada; o botão fica desabilitado |
 | Cookie | `HttpOnly`, `SameSite=Strict`, `Path=/`, sem `Domain`; nome configurável (a demo usa outro, porque portas não isolam cookies); `Secure` por padrão (`SESSION_COOKIE_SECURE=false` só para HTTP local) |
@@ -46,7 +46,7 @@ nome único, hash), `sessions` (hash SHA-256 do token, usuário, criada em,
 | Sucesso | Apaga só a própria tentativa; os erros anteriores contam até sair da janela |
 | Falha durante um `reset-password` | A falha é gravada de novo se a redefinição apagou a tentativa em andamento |
 | Senha atual errada | 403 em `POST /auth/password`: 401 significa "sem sessão" e levaria à tela de login |
-| Sessão | `logout` e `logout-all` sem sessão respondem 401; o cookie tem `Max-Age` de 7 dias; o último uso nunca anda para trás |
+| Sessão | `logout` e `logout-all` sem sessão respondem 401; o cookie tem `Max-Age` de 7 dias (30 no aparelho de confiança); o último uso nunca anda para trás |
 | Entrada inválida | O 422 de `/auth` é genérico e não devolve o que foi enviado; NUL ou surrogate no nome é 422 |
 | Memória | No máximo 2 scrypt ao mesmo tempo |
 | IP | Só usa `X-Real-IP` se `TRUST_PROXY=true` (Compose); o nginx sobrescreve o cabeçalho, a API deixa de publicar porta no Compose e o Uvicorn roda com `--no-proxy-headers` |

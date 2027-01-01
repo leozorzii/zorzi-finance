@@ -73,6 +73,14 @@ Planejamento em `docs/OPEN_FINANCE.md`. Uso pessoal: até 5 conexões, atualiza�
 - [ ] Aviso de vencimento da autorização (`consentExpiresAt`) e do client secret (180 dias)
 
 ## Fase 6: integração com Claude
+
+Nada começou. O modelo só é chamado pelo backend e recebe o mínimo de dados necessário.
+
+- [ ] SDK oficial da Anthropic no backend, com chave e modelo no `backend/.env`
+- [ ] Sugerir categoria para os lançamentos que caíram em `Outros`, com confirmação do usuário
+- [ ] Resumo do mês
+- [ ] Perguntas sobre os gastos via *tool use*: o modelo chama funções do backend, sem receber o banco inteiro
+
 ## Fase 7: deploy (Docker, Postgres, autenticação, domínio)
 
 - [x] Docker Compose com Postgres, API, front, healthchecks e `/ready`
@@ -83,6 +91,7 @@ Planejamento em `docs/OPEN_FINANCE.md`. Uso pessoal: até 5 conexões, atualiza�
 - [x] Backup automático do SQLite, com retenção e tarefa diária (#79)
 - [ ] Autenticação, HTTPS e domínio
   - [x] Login, parte 1: usuário, sessões, limite de tentativas e `/auth/*` (spec 0015)
+  - [x] Sessão de 30 dias em aparelho de confiança (spec 0110, #110)
   - [x] Login, parte 2: bloquear as outras rotas, `Origin`/`Host`/CORS, tela, demo, e2e, Compose e nginx
 
 ## Treinos (módulo à parte, spec 0101, #101)

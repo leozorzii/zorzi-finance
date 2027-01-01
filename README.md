@@ -76,7 +76,7 @@ planilha do plano são inventados.
 
 Para ver o app funcionando sem ter conta em banco, o **modo demo** carrega cerca de seis meses de
 lançamentos inventados (conta e cartão, parcelas, entradas e várias categorias), além de metas, contas
-fixas e uma caixinha, num banco separado, `backend/demo.db`. As taxas do CDI da demo são fictícias e
+fixas, uma caixinha e algumas semanas de treino, num banco separado, `backend/demo.db`. As taxas do CDI da demo são fictícias e
 ela não acessa o Banco Central. Precisa dos mesmos [pré-requisitos](#como-rodar).
 
 ```bash
@@ -127,6 +127,7 @@ primeiro terminal mostrou (`demo`). A API da demo usa a porta
 | ↩️ | **Reembolsos** marcados pelo banco abatem o gasto da categoria | ✅ pronto |
 | 💳 | **Pagamento de fatura** do extrato ligado ao recebimento no cartão, com a sua confirmação (botão na tela Transações) | ✅ pronto |
 | 🏦 | Importar **Banco Inter** (conta e cartão) | ⏳ aguarda CSV de exemplo |
+| 🏋️ | **Treinos**: fichas, divisão semanal, registro de séries e cargas pelo celular, anéis da semana e histórico | ✅ pronto |
 | 📈 | **Investimentos**: caixinhas atreladas ao CDI, com rendimento bruto e líquido de IOF e IR (estimativa) | ✅ pronto |
 | 🔗 | **Open Finance** via Pluggy (Meu Pluggy) | 📝 [planejado](docs/OPEN_FINANCE.md) |
 | 🤖 | Resumo do mês e perguntas sobre os gastos com a API do Claude | ⏳ futuro |
@@ -370,7 +371,8 @@ uv run python -m app.auth create-user       # pede o nome e a senha (15 a 128 ca
 uv run python -m app.auth reset-password    # troca a senha e encerra as sessões
 ```
 
-Dá para trocar a senha e sair pelo botão da conta, no topo. A sessão dura 12 horas sem uso ou 7 dias.
+Dá para trocar a senha e sair pelo botão da conta, no topo. A sessão dura 12 horas sem uso ou 7 dias; marcando
+"Confiar neste aparelho" no login, dura 30 dias. Em Trocar senha há "Sair de todos os aparelhos".
 
 - Abra o app por `http://localhost:5173`. Se o navegador não guardar a sessão em HTTP (o Safari não guarda cookie
   `Secure` fora do HTTPS), ponha `SESSION_COOKIE_SECURE=false` em `backend/.env`.
@@ -548,7 +550,8 @@ zorzi-finance/
 │   └── tests/fixtures/    # CSVs de exemplo anonimizados
 ├── frontend/
 │   ├── src/pages/         # Visão geral, Transações, Faturas, Metas, Importar, Gastos fixos,
-│   │                      # Investimentos, Parcelas, Regras, Contas
+│   │                      # Investimentos, Parcelas, Categorias, Regras, Contas, Senha
+│   │                      # e training/ (Hoje, Histórico, Fichas, Semana)
 │   ├── src/components/    # inclusive components/ui
 │   ├── src/lib/           # cliente da API, formatação
 │   ├── src/theme/         # tema por cartão e testes de contraste

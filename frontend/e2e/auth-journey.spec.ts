@@ -23,7 +23,21 @@ test('sem login não há app; sair e perder a sessão voltam para a tela de logi
 
   await test.step('sair', async () => {
     await page.getByRole('button', { name: 'Minha conta' }).click()
-    await page.getByRole('button', { name: 'Sair' }).click()
+    await page.getByRole('button', { name: 'Sair', exact: true }).click()
+    await expect(enter).toBeVisible()
+    expect((await page.request.get('/api/accounts')).status()).toBe(401)
+  })
+
+  await test.step('confiar no aparelho guarda o cookie por 30 dias; sair de todos o encerra', async () => {
+    await page.getByRole('checkbox', { name: 'Confiar neste aparelho por 30 dias' }).check()
+    await fillLogin(page)
+    const [cookie] = await context.cookies()
+    const days = (cookie!.expires - Date.now() / 1000) / 86_400
+    expect(days).toBeGreaterThan(29)
+    expect(days).toBeLessThanOrEqual(30)
+    await page.goto('/senha')
+    await page.getByRole('button', { name: 'Sair de todos os aparelhos' }).click()
+    await page.getByRole('button', { name: 'Sair de todos', exact: true }).click()
     await expect(enter).toBeVisible()
     expect((await page.request.get('/api/accounts')).status()).toBe(401)
   })

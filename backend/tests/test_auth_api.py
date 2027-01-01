@@ -15,6 +15,7 @@ from sqlalchemy import Engine, delete, func, select, text, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
+from app import auth as cli
 from app.core.config import settings
 from app.core.database import get_session, make_engine
 from app.main import app
@@ -568,3 +569,103 @@ def test_database_errors_do_not_carry_the_parameters(tmp_path: Path) -> None:
 
     engine.dispose()
     assert "segredo-do-hash" not in str(error.value)
+
+
+# Aparelho de confiança (docs/specs/0110-aparelho-de-confianca.md)
+
+THIRTY_DAYS = "max-age=2592000"
+
+
+def trusted_login(api: TestClient):
+    body = {"username": "dona", "password": PASSWORD, "trusted_device": True}
+    return api.post("/auth/login", json=body)
+
+
+def trusted_flags(session: Session) -> list[bool]:
+    session.expire_all()
+    return sorted(session.scalars(select(LoginSession.trusted)))
+
+
+def test_trusted_login_asks_the_browser_to_keep_the_cookie_30_days(
+    api: TestClient, session: Session
+) -> None:
+    cookie = trusted_login(api).headers["set-cookie"].lower()
+
+    for attribute in ("httponly", "samesite=strict", "secure", THIRTY_DAYS):
+        assert attribute in cookie
+    assert trusted_flags(session) == [True]
+
+
+def test_without_the_field_the_session_is_the_usual_one(api: TestClient, session: Session) -> None:
+    assert "max-age=604800" in login(api).headers["set-cookie"].lower()
+    assert trusted_flags(session) == [False]
+
+
+def test_trusted_session_has_no_idle_limit_and_ends_30_days_after_login(
+    api: TestClient, clock: Clock
+) -> None:
+    trusted_login(api)
+
+    clock.advance(days=8)
+    assert api.get("/accounts").status_code == 200
+    clock.advance(days=21, hours=23)
+    assert api.get("/accounts").status_code == 200
+    clock.advance(hours=1)  # usar não renova: 30 dias desde o login
+    assert api.get("/accounts").status_code == 401
+
+
+def test_another_login_keeps_the_trusted_session_and_drops_the_expired_usual_one(
+    api: TestClient, clock: Clock, session: Session
+) -> None:
+    trusted = trusted_login(api).cookies["zorzi_session"]
+    login(api)
+
+    clock.advance(days=2)
+    login(api)  # abrir uma sessão limpa as vencidas
+
+    assert trusted_flags(session) == [False, True]
+    assert me_with(trusted) == 200
+
+
+def test_logout_all_ends_trusted_sessions(api: TestClient, session: Session) -> None:
+    trusted = trusted_login(api).cookies["zorzi_session"]
+    login(api)
+
+    assert api.post("/auth/logout-all").status_code == 204
+    assert me_with(trusted) == 401
+    assert count(session, LoginSession) == 0
+
+
+def test_password_change_ends_the_other_trusted_device_and_keeps_this_one_trusted(
+    api: TestClient, session: Session
+) -> None:
+    other = trusted_login(api).cookies["zorzi_session"]
+    old = trusted_login(api).cookies["zorzi_session"]
+
+    response = change(api)
+
+    assert response.status_code == 200
+    assert THIRTY_DAYS in response.headers["set-cookie"].lower()
+    assert me_with(other) == me_with(old) == 401
+    assert trusted_flags(session) == [True]
+
+
+def test_password_change_does_not_make_a_usual_session_trusted(
+    api: TestClient, session: Session
+) -> None:
+    trusted_login(api)
+    login(api)  # a sessão deste aparelho
+
+    assert "max-age=604800" in change(api).headers["set-cookie"].lower()
+    assert trusted_flags(session) == [False]
+
+
+def test_reset_password_ends_trusted_sessions(
+    api: TestClient, session: Session, user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    trusted = trusted_login(api).cookies["zorzi_session"]
+    monkeypatch.setattr(cli, "_read_password", lambda _from_stdin: NEW_PASSWORD)
+
+    cli._reset_access(session, from_stdin=True)
+
+    assert me_with(trusted) == 401

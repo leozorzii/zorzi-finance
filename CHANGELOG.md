@@ -10,9 +10,13 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 - No computador a navegação passou do topo para uma barra lateral, com as páginas agrupadas; em telas médias ela
   mostra só os ícones. No celular a barra do rodapé continua igual (#126)
 - Cores novas no app inteiro, no claro e no escuro: marinho, névoa e menta (#117)
+- O backend passa a exigir Python 3.14, a versão que o projeto já usava; no Windows, instale-o pelo python.org, porque com o do `uv` o login fica lento (#97)
 
 ### Adicionado
 
+- Ao entrar, dá para confiar no aparelho e não digitar a senha por 30 dias; a tela Trocar senha ganhou
+  "Sair de todos os aparelhos". Há uma migração nova: faça o backup e rode `uv run alembic upgrade head`
+  em `backend/`; o Docker Compose faz a migração sozinho (#110)
 - Treinos: histórico por semana e por exercício, com correção e exclusão; divisão semanal; e três anéis em Hoje
   com o feito e o previsto da semana e do dia (#101)
 - Treinos no celular: fichas, registro de séries já preenchidas com a última vez e de atividades (como um

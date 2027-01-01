@@ -7,6 +7,8 @@ export interface Auth {
   /** A sessão não pôde ser conferida: o servidor não respondeu. */
   offline: boolean
   logout: () => Promise<void>
+  /** Encerra todas as sessões, inclusive a deste aparelho e as de confiança. */
+  logoutEverywhere: () => Promise<void>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
 }
 
