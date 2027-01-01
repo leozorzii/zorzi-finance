@@ -90,6 +90,23 @@ describe('AppRoutes por módulo', () => {
     )
   }
 
+  it('mostra as abas da seção e marca a página atual', async () => {
+    renderModules('/parcelas')
+
+    const tabs = screen.getByRole('navigation', { name: 'Páginas de Planejar' })
+    expect(tabs).toHaveTextContent('MetasGastos fixosParcelas')
+    expect(screen.getByRole('link', { name: 'Parcelas' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('heading', { name: 'Parcelas' })).toBeInTheDocument()
+  })
+
+  it('avisa num endereço que não existe, com o caminho de volta', () => {
+    renderModules('/saude')
+
+    expect(screen.getByRole('heading', { name: 'Página não encontrada' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir para Visão geral' })).toHaveAttribute('href', '/')
+    expect(screen.queryByRole('navigation', { name: /^Páginas de/ })).not.toBeInTheDocument()
+  })
+
   it('abre as telas do módulo do endereço', async () => {
     renderModules('/treinos/historico')
 

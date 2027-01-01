@@ -14,9 +14,7 @@ export function fakeModule(screens: AppModule['Routes'] = FakeRoutes): AppModule
     home: '/treinos',
     prefix: '/treinos',
     icon: BookOpen,
-    groups: [{ label: 'Treinos', items: pages }],
-    main: pages,
-    more: [],
+    sections: pages,
     Routes: screens,
   }
 }

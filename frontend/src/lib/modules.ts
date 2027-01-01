@@ -1,35 +1,35 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 
-export interface NavItem {
+/** Uma página dentro de uma seção: aparece como aba no alto da tela. */
+export interface NavTab {
+  to: string
+  label: string
+}
+
+/** Um item do menu (barra lateral e rodapé do celular). */
+export interface NavSection {
+  /** Página que abre ao escolher a seção. */
   to: string
   label: string
   /** Rótulo da barra do rodapé, no celular. */
   short: string
   icon: LucideIcon
-}
-
-/** Um bloco da barra lateral, com o título dele. */
-export interface NavGroup {
-  label: string
-  items: NavItem[]
+  /** Páginas da seção, quando há mais de uma. A primeira é a própria `to`. */
+  tabs?: NavTab[]
 }
 
 export interface AppModule {
   id: string
   label: string
-  /** Ícone do módulo na barra lateral. */
+  /** Ícone do módulo na barra lateral e na folha de módulos. */
   icon: LucideIcon
   /** Página que abre ao escolher o módulo. */
   home: string
   /** Começo de todos os endereços do módulo. `null`: fica com o que sobrar (Finanças). */
   prefix: string | null
-  /** As páginas na barra lateral (computador). São as mesmas de `main` + `more`, em outra ordem. */
-  groups: NavGroup[]
-  /** Rodapé do celular: páginas sempre à vista. */
-  main: NavItem[]
-  /** Rodapé do celular: páginas atrás de "Mais". */
-  more: NavItem[]
+  /** No máximo cinco, para caberem no rodapé do celular. */
+  sections: NavSection[]
   /** As rotas do módulo. Cada página entra com `lazy`. */
   Routes: ComponentType
 }
@@ -40,4 +40,17 @@ export function moduleForPath(pathname: string, modules: AppModule[]): AppModule
     ({ prefix }) => prefix !== null && (pathname === prefix || pathname.startsWith(`${prefix}/`)),
   )
   return owner ?? modules.find((module) => module.prefix === null) ?? modules[0]
+}
+
+/** Como o roteador, que ignora maiúsculas e a barra no fim. */
+export function samePath(a: string, b: string): boolean {
+  const clean = (path: string) => path.toLowerCase().replace(/(?<=.)\/+$/, '')
+  return clean(a) === clean(b)
+}
+
+/** A seção do endereço, seja ele a página dela ou uma das abas. Endereço desconhecido: nenhuma. */
+export function sectionForPath(pathname: string, module: AppModule): NavSection | undefined {
+  return module.sections.find(
+    ({ to, tabs }) => samePath(to, pathname) || tabs?.some((tab) => samePath(tab.to, pathname)),
+  )
 }

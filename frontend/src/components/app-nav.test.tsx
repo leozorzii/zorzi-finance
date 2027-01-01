@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import { cleanup, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { financeModule } from '@/components/modules/finance'
 import { fakeModule } from '@/test/fake-module'
@@ -10,46 +9,30 @@ import { AppNav } from './app-nav'
 
 afterEach(cleanup)
 
-const more = () => screen.getByRole('button', { name: 'Mais' })
+const links = () => screen.getAllByRole('link').map((link) => link.getAttribute('aria-label'))
 
 describe('AppNav', () => {
-  it('abre o menu "Mais" e fecha com Esc, devolvendo o foco', async () => {
-    const user = userEvent.setup()
+  it('mostra as cinco seções de finanças, sem "Mais"', () => {
     renderApp(<AppNav />)
-    expect(more()).toHaveAttribute('aria-expanded', 'false')
 
-    await user.click(more())
-    expect(more()).toHaveAttribute('aria-expanded', 'true')
-    screen.getByRole('link', { name: 'Regras' }).focus()
-    await user.keyboard('{Escape}')
-
-    expect(more()).toHaveAttribute('aria-expanded', 'false')
-    expect(more()).toHaveFocus()
+    expect(links()).toEqual(['Visão geral', 'Transações', 'Planejar', 'Investir', 'Ajustes'])
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('fecha ao escolher uma página e ao clicar fora', async () => {
-    const user = userEvent.setup()
-    renderApp(<AppNav />)
+  it('mantém a seção marcada numa aba dela', () => {
+    renderApp(<AppNav />, '/regras')
 
-    await user.click(more())
-    await user.click(screen.getByRole('link', { name: 'Gastos fixos' }))
-    expect(more()).toHaveAttribute('aria-expanded', 'false')
-
-    await user.click(more())
-    await user.click(document.body)
-    expect(more()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('link', { name: 'Visão geral' })).not.toHaveAttribute('aria-current')
   })
 })
 
 describe('AppNav por módulo', () => {
   const modules = [financeModule, fakeModule()]
-  const links = () => screen.getAllByRole('link').map((link) => link.getAttribute('aria-label'))
-
-  it('mostra só as páginas do módulo ativo, sem "Mais" quando não sobra nenhuma', () => {
+  it('mostra só as páginas do módulo ativo', () => {
     renderApp(<AppNav modules={modules} />, '/treinos/historico')
 
     expect(links()).toEqual(['Hoje', 'Histórico'])
-    expect(screen.queryByRole('button', { name: 'Mais' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Histórico' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Hoje' })).not.toHaveAttribute('aria-current')
   })
@@ -58,7 +41,7 @@ describe('AppNav por módulo', () => {
     renderApp(<AppNav modules={modules} />, '/metas')
 
     expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveAttribute('href', '/')
-    expect(screen.getByRole('link', { name: 'Regras' })).toHaveAttribute('href', '/regras')
+    expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/categorias')
     expect(screen.queryByRole('link', { name: 'Histórico' })).not.toBeInTheDocument()
   })
 })

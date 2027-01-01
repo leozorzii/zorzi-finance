@@ -45,7 +45,7 @@ test('sem login não há app; sair e perder a sessão voltam para a tela de logi
   await test.step('sem o cookie, a próxima chamada volta ao login', async () => {
     await fillLogin(page)
     await context.clearCookies()
-    await page.getByRole('link', { name: 'Metas', exact: true }).click()
+    await page.getByRole('link', { name: 'Planejar', exact: true }).click()
     await expect(enter).toBeVisible()
   })
 })
