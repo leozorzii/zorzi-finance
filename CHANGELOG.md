@@ -5,6 +5,10 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ## [Não lançado]
 
+### Mudou
+
+- Cores novas no app inteiro, no claro e no escuro: marinho, névoa e menta (#117)
+
 ### Adicionado
 
 - Treinos: histórico por semana e por exercício, com correção e exclusão; divisão semanal; e três anéis em Hoje
