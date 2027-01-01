@@ -8,6 +8,7 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 ### Mudou
 
 - Cores novas no app inteiro, no claro e no escuro: marinho, névoa e menta (#117)
+- O backend passa a exigir Python 3.14, a versão que o projeto já usava; o `uv` baixa se faltar (#97)
 
 ### Adicionado
 
