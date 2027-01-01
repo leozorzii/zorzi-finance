@@ -34,6 +34,8 @@ describe('nome e cores do app', () => {
     expect(html).toContain(`<title>${APP_NAME}</title>`)
     expect(html).toContain(`<meta name="apple-mobile-web-app-title" content="${APP_NAME}" />`)
     expect(manifest.name).toBe(APP_NAME)
+    // O nome curto é o que aparece embaixo do ícone.
+    expect(APP_NAME.startsWith(manifest.short_name)).toBe(true)
   })
 
   it('usa o fundo do tema atual no manifest e na barra do navegador', () => {

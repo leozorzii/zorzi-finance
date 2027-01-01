@@ -268,6 +268,8 @@
   body {
     margin: 0;
     min-height: 100dvh;
+    /* Com `viewport-fit=cover`, o celular deitado desenharia por baixo do recorte da câmera. */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     background-color: var(--background);
     /* Pontilhado sutil, na linguagem do bento de referência. */
     background-image: radial-gradient(circle at 1px 1px, var(--border) 1px, transparent 0);
