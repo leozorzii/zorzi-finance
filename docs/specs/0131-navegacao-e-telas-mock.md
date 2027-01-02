@@ -13,6 +13,9 @@ backend para elas.
 
 ## Navegação
 
+> A tabela de finanças abaixo foi substituída pela [0140](0140-financas-enxuta.md) (quatro seções e Ajustes na
+> engrenagem).
+
 Nenhuma URL muda. Finanças passa a ter 5 **seções**; as que têm mais de uma página mostram **abas** no alto.
 
 | Seção | Rótulo no rodapé | Abas (endereços) |
