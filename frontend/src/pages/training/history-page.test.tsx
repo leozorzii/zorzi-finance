@@ -174,6 +174,25 @@ describe('Histórico', () => {
     })
   })
 
+  it('se a lista de exercícios não vem, diz e deixa tentar de novo', async () => {
+    let fail = true
+    mockApi({
+      ...routes,
+      'GET /workouts/exercises': () =>
+        fail ? new Response('{"detail":"Fora do ar."}', { status: 503 }) : [{ id: 'remada', name: 'Remada', archived: false }],
+    })
+    const user = userEvent.setup()
+    renderApp(<HistoryPage />)
+
+    await open(user)
+    await user.click(await screen.findByRole('button', { name: 'Corrigir' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível buscar os exercícios.')
+
+    fail = false
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(await screen.findByRole('option', { name: 'Remada' })).toBeInTheDocument()
+  })
+
   it('mudança em outro aparelho não é sobrescrita: avisa', async () => {
     const user = userEvent.setup()
     mockApi({ ...routes, 'PUT /workouts/w1': () => new Response('{"detail":"mudou"}', { status: 409 }) })
