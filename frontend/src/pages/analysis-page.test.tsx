@@ -126,6 +126,22 @@ describe('banco no Início', () => {
   })
 })
 
+describe('análise no celular', () => {
+  it('mostra barras dos últimos 6 meses e as categorias, sem o bento', async () => {
+    mockHome({ 'GET /dashboard': () => dashboardFixture() })
+    renderAnalysis()
+
+    const months = within(await screen.findByRole('region', { name: 'Gasto por mês' })).getAllByRole('listitem')
+    expect(months.map((item) => item.textContent?.slice(0, 6))).toEqual(['jun/26', 'jul/26', 'ago/26', 'set/26', 'out/26', 'nov/26'])
+    // Mês sem importação não é gasto zero.
+    expect(months[0]).toHaveTextContent('sem dados')
+    expect(months[5]).toHaveTextContent(/R\$/)
+    expect(screen.getByRole('region', { name: 'Gasto por categoria' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Ver gráficos' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /2026/ })).not.toBeInTheDocument()
+  })
+})
+
 describe('relatório mensal', () => {
   it('mostra as categorias, o dia a dia e o link do CSV do período que está na tela', async () => {
     mockHome({ 'GET /dashboard': () => dashboardFixture({ bank: 'nubank', basis: 'effective_date' }) })

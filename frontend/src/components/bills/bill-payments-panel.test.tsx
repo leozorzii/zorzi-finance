@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, screen, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockApi } from '@/test/fetch-mock'
@@ -86,6 +86,52 @@ describe('pagamentos de fatura', () => {
     await user.click(screen.getByRole('button', { name: 'Sim, desligar' }))
 
     expect(calls.some((call) => call.method === 'DELETE')).toBe(true)
+  })
+
+  it('liga em lote só as sugestões de par único, uma a uma', async () => {
+    const calls = mockApi({
+      'GET /bill-payments': () => ({
+        ...empty,
+        suggestions: [
+          suggestion('p1', 'r1', 'Cartão'),
+          suggestion('p2', 'r2', 'Cartão'),
+          suggestion('p3', 'r3', 'Cartão A', true),
+          suggestion('p3', 'r4', 'Cartão B', true),
+        ],
+      }),
+      'POST /bill-payments/links': () => ({ pair_id: 'x' }),
+    })
+    renderApp(<BillPaymentsPanel />)
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Ligar as 2 de par único' }))
+    expect(calls.some((call) => call.method === 'POST')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Sim, ligar todas' }))
+
+    await waitFor(() => expect(calls.filter((call) => call.method === 'POST')).toHaveLength(2))
+    expect(calls.filter((call) => call.method === 'POST').map((call) => JSON.parse(String(call.body)).payment_id)).toEqual(['p1', 'p2'])
+  })
+
+  it('no lote, para na primeira falha e diz quantas ligou', async () => {
+    let posts = 0
+    mockApi({
+      'GET /bill-payments': () => ({
+        ...empty,
+        suggestions: [suggestion('p1', 'r1', 'Cartão'), suggestion('p2', 'r2', 'Cartão'), suggestion('p3', 'r3', 'Cartão')],
+      }),
+      'POST /bill-payments/links': () =>
+        ++posts === 2
+          ? new Response(JSON.stringify({ detail: 'Esse lançamento já está ligado.' }), { status: 409 })
+          : { pair_id: 'x' },
+    })
+    renderApp(<BillPaymentsPanel />)
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Ligar as 3 de par único' }))
+    await user.click(screen.getByRole('button', { name: 'Sim, ligar todas' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe('1 de 3 ligadas. Esse lançamento já está ligado.')
+    expect(posts).toBe(2)
   })
 
   it('mostra o estado vazio', async () => {

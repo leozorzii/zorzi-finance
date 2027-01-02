@@ -352,6 +352,8 @@ Regras completas em `docs/specs/0015-login.md`.
 - Suporte a tema claro e escuro desde o início.
 - Toda a interface em **português do Brasil**.
 - Gráficos: a análise (`/analise`) usa o **Analytics Bento** (SVG próprio, de vasnev.art, em `components/ui/analytics-bento.tsx`), uma exceção deliberada ao Recharts; gráficos novos fora do bento usam Recharts. Sempre com tooltip formatado em R$ e estado vazio/carregando/erro.
+- **Celular (abaixo de `md`):** a análise mostra `simple-analysis.tsx` (barras por mês e categorias em lista, em CSS)
+  e o bento nem é montado (`hooks/use-is-wide.ts`).
 - **Caminhos dos gráficos** (`lib/chart-paths.ts`, funções puras testadas): as curvas nunca passam dos valores (nada abaixo de zero, o acumulado não cai); o radar parte do zero e só liga meses com dado, sem desenhar meses futuros.
 - **Paleta:** marinho `#12233d`, névoa `#eef2f6` e menta `#2ee6c5`, no app inteiro. A menta é só fundo de botão, progresso ou gráfico, **nunca texto nem linha fina no claro**; o botão (`--primary`) não muda com o cartão. Entrada e saída têm verde e vermelho próprios, o verde longe da menta.
 - **Tema por cartão:** `BankThemeProvider` grava `data-bank="all|nubank|inter"` no `<html>`; o claro/escuro é a classe `dark`. Todas as cores vivem como variáveis em `src/index.css` (hex, em blocos `:root`, `.dark`, `[data-bank]`). `src/theme/contrast.test.ts` confere o contraste WCAG de cada par em todas as combinações: ao mexer em cor, rode os testes.
