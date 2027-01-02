@@ -34,7 +34,7 @@ export function BillPaymentsPage() {
           o que você confirmar. Ligado ou não, o pagamento fica fora dos relatórios: as compras já contam no cartão.
         </p>
         <Link to="/transacoes" className="mt-2 inline-flex min-h-11 items-center text-sm underline">
-          Voltar para Transações
+          Voltar para Lançamentos
         </Link>
       </header>
 

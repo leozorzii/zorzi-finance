@@ -2,11 +2,12 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockApi } from '@/test/fetch-mock'
 import { renderApp } from '@/test/render-app'
 import type { Rule } from '@/types/api'
-import { RulesPage } from './rules-page'
+import { RulesSection, type RuleEditing } from './rules-section'
 
 const categories = [
   { id: 'cat-fun', name: 'Lazer', color: 'tag-3', kind: 'expense' },
@@ -37,7 +38,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('RulesPage', () => {
+function RulesPage() {
+  const [editing, setEditing] = useState<RuleEditing>(null)
+  return <RulesSection editing={editing} onEditingChange={setEditing} defaultOpen />
+}
+
+describe('RulesSection', () => {
   it('lista as regras na ordem e diz qual está sendo ignorada', async () => {
     mockApi(base)
     renderApp(<RulesPage />)

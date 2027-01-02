@@ -1,4 +1,4 @@
-import { ChartPie, PiggyBank, ReceiptText, Settings, Target, Wallet } from 'lucide-react'
+import { House, PiggyBank, ReceiptText, Settings, Target, Wallet } from 'lucide-react'
 import type { AppModule } from '@/lib/modules'
 import { FinanceRoutes } from './finance-routes'
 
@@ -10,17 +10,13 @@ export const financeModule: AppModule = {
   home: '/',
   prefix: null,
   sections: [
-    { to: '/', label: 'Visão geral', short: 'Geral', icon: ChartPie },
+    { to: '/', label: 'Início', short: 'Início', icon: House },
     {
       to: '/transacoes',
-      label: 'Transações',
-      short: 'Transações',
+      label: 'Lançamentos',
+      short: 'Lançamentos',
       icon: ReceiptText,
-      tabs: [
-        { to: '/transacoes', label: 'Lançamentos' },
-        { to: '/importar', label: 'Importar' },
-        { to: '/faturas', label: 'Faturas' },
-      ],
+      also: ['/importar', '/faturas'],
     },
     {
       to: '/metas',
@@ -29,23 +25,21 @@ export const financeModule: AppModule = {
       icon: Target,
       tabs: [
         { to: '/metas', label: 'Metas' },
-        { to: '/gastos-fixos', label: 'Gastos fixos' },
-        { to: '/parcelas', label: 'Parcelas' },
+        { to: '/compromissos', label: 'Compromissos' },
       ],
     },
     { to: '/investimentos', label: 'Investir', short: 'Investir', icon: PiggyBank },
-    {
-      to: '/categorias',
-      label: 'Ajustes',
-      short: 'Ajustes',
-      icon: Settings,
-      tabs: [
-        { to: '/categorias', label: 'Categorias' },
-        { to: '/regras', label: 'Regras' },
-        { to: '/contas', label: 'Contas' },
-        { to: '/senha', label: 'Senha' },
-      ],
-    },
   ],
+  settings: {
+    to: '/categorias',
+    label: 'Ajustes',
+    short: 'Ajustes',
+    icon: Settings,
+    tabs: [
+      { to: '/categorias', label: 'Categorias' },
+      { to: '/contas', label: 'Contas' },
+      { to: '/senha', label: 'Senha' },
+    ],
+  },
   Routes: FinanceRoutes,
 }

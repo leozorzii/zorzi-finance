@@ -49,7 +49,17 @@ export function FixedExpensesPage() {
         <MonthPicker
           label="Mês dos gastos fixos"
           value={month ?? list.data?.month ?? ''}
-          onChange={(next) => setParams({ mes: next }, { replace: true })}
+          onChange={(next) =>
+            setParams(
+              (current) => {
+                const updated = new URLSearchParams(current)
+                if (next) updated.set('mes', next)
+                else updated.delete('mes')
+                return updated
+              },
+              { replace: true },
+            )
+          }
         />
       </header>
 

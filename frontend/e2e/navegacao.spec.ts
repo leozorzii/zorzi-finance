@@ -1,35 +1,33 @@
 import { expect, test, type Page } from '@playwright/test'
 import { logIn } from './login.ts'
 
-// Finanças: cada seção do menu, as abas dela e o título de cada página.
+// Finanças: cada seção, as abas dela e o título de cada página. Os ajustes abrem pela engrenagem do topo.
 const FINANCE = [
-  { section: 'Visão geral', pages: [['/', 'Visão geral']] },
-  {
-    section: 'Transações',
-    pages: [
-      ['/transacoes', 'Transações', 'Lançamentos'],
-      ['/importar', 'Importar', 'Importar'],
-      ['/faturas', 'Pagamentos de fatura', 'Faturas'],
-    ],
-  },
+  { section: 'Início', pages: [['/', 'Início']] },
+  { section: 'Lançamentos', pages: [['/transacoes', 'Lançamentos']] },
   {
     section: 'Planejar',
     pages: [
       ['/metas', 'Metas', 'Metas'],
-      ['/gastos-fixos', 'Gastos fixos', 'Gastos fixos'],
-      ['/parcelas', 'Parcelas', 'Parcelas'],
+      ['/compromissos', 'Gastos fixos', 'Compromissos'],
     ],
   },
   { section: 'Investir', pages: [['/investimentos', 'Investimentos']] },
   {
     section: 'Ajustes',
     pages: [
-      ['/categorias', 'Categorias', 'Categorias'],
-      ['/regras', 'Regras', 'Regras'],
+      ['/categorias', 'Categorias e regras', 'Categorias'],
       ['/contas', 'Contas', 'Contas'],
       ['/senha', 'Trocar senha', 'Senha'],
     ],
   },
+] as const
+
+// Os endereços de antes, com a consulta que precisa sobreviver.
+const OLD_ADDRESSES = [
+  ['/gastos-fixos?mes=2026-11', '/compromissos?mes=2026-11', 'Gastos fixos'],
+  ['/parcelas?mes=2026-11', '/compromissos?ver=parcelas&mes=2026-11', 'Parcelas'],
+  ['/regras', '/categorias#regras', 'Categorias e regras'],
 ] as const
 
 const TRAINING = [
@@ -58,7 +56,8 @@ for (const width of [375, 1440]) {
 
     await test.step('finanças: seção e aba', async () => {
       for (const { section, pages } of FINANCE) {
-        const item = menu(page).getByRole('link', { name: section, exact: true })
+        const parent = section === 'Ajustes' ? page.getByRole('banner') : menu(page)
+        const item = parent.getByRole('link', { name: section, exact: true })
         await item.click()
         for (const [address, heading, tab] of pages) {
           if (tab) {
@@ -77,13 +76,31 @@ for (const width of [375, 1440]) {
       }
     })
 
-    await test.step('o endereço direto marca a seção e a aba', async () => {
-      await page.goto('/faturas')
-      await expect(menu(page).getByRole('link', { name: 'Transações', exact: true })).toHaveAttribute(
-        'aria-current',
-        'true',
-      )
-      await expect(page.getByRole('link', { name: 'Faturas', exact: true })).toHaveAttribute('aria-current', 'page')
+    await test.step('lançamentos leva à importação e às faturas, e a seção continua marcada', async () => {
+      for (const [name, address, heading] of [
+        ['Importar CSV', '/importar', 'Importar'],
+        ['Ligar pagamentos de fatura', '/faturas', 'Pagamentos de fatura'],
+      ]) {
+        await menu(page).getByRole('link', { name: 'Lançamentos', exact: true }).click()
+        await page.getByRole('main').getByRole('link', { name }).click()
+        await expect(title(page)).toHaveText(heading)
+        expect(path(page)).toBe(address)
+        await expect(menu(page).getByRole('link', { name: 'Lançamentos', exact: true })).toHaveAttribute(
+          'aria-current',
+          'true',
+        )
+        expect(await overflow(page), address).toBeLessThanOrEqual(0)
+      }
+    })
+
+    await test.step('os endereços antigos levam ao lugar novo', async () => {
+      for (const [before, after, heading] of OLD_ADDRESSES) {
+        await page.goto(before)
+        await expect(title(page)).toHaveText(heading)
+        const url = new URL(page.url())
+        expect(url.pathname + url.search + url.hash).toBe(after)
+        expect(await overflow(page), before).toBeLessThanOrEqual(0)
+      }
     })
 
     await test.step('treinos e volta', async () => {
@@ -95,12 +112,12 @@ for (const width of [375, 1440]) {
         expect(await overflow(page), address).toBeLessThanOrEqual(0)
       }
       await chooseModule(page, 'Finanças', width)
-      await expect(title(page)).toHaveText('Visão geral')
+      await expect(title(page)).toHaveText('Início')
     })
 
     await test.step('endereço que não existe', async () => {
       for (const [address, back, heading] of [
-        ['/saude', 'Ir para Visão geral', 'Visão geral'],
+        ['/saude', 'Ir para Início', 'Início'],
         ['/treinos/nada', 'Ir para Treinos', 'Treinos'],
       ]) {
         await page.goto(address)

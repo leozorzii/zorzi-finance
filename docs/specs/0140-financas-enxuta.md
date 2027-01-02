@@ -54,7 +54,8 @@ Redirecionamentos usam `replace` (o voltar não fica preso) e preservam a consul
 Cada categoria mostra as regras que mandam para ela, em português ("Nome contém IFOOD"), com editar e nova
 regra. A **ordem é global** e a primeira regra que casa vence, então existe também a lista "Ordem das regras"
 (mover, ativar, excluir), a mesma de hoje, com o "Reaplicar ao histórico". Regra sem categoria válida aparece
-nessa lista, com o aviso de hoje.
+nessa lista, com o aviso de hoje. No resumo da categoria, uma condição por expressão regular aparece só como
+"Padrão de texto": a expressão é vista ao editar a regra.
 
 ### Início
 

@@ -17,6 +17,8 @@ export interface NavSection {
   icon: LucideIcon
   /** Páginas da seção, quando há mais de uma. A primeira é a própria `to`. */
   tabs?: NavTab[]
+  /** Páginas da seção sem aba (abrem por um botão): a seção continua marcada nelas. */
+  also?: string[]
 }
 
 export interface AppModule {
@@ -30,6 +32,8 @@ export interface AppModule {
   prefix: string | null
   /** No máximo cinco, para caberem no rodapé do celular. */
   sections: NavSection[]
+  /** Ajustes do módulo: fora do menu, abre pela engrenagem do topo. */
+  settings?: NavSection
   /** As rotas do módulo. Cada página entra com `lazy`. */
   Routes: ComponentType
 }
@@ -50,7 +54,11 @@ export function samePath(a: string, b: string): boolean {
 
 /** A seção do endereço, seja ele a página dela ou uma das abas. Endereço desconhecido: nenhuma. */
 export function sectionForPath(pathname: string, module: AppModule): NavSection | undefined {
-  return module.sections.find(
-    ({ to, tabs }) => samePath(to, pathname) || tabs?.some((tab) => samePath(tab.to, pathname)),
+  const sections = module.settings ? [...module.sections, module.settings] : module.sections
+  return sections.find(
+    ({ to, tabs, also }) =>
+      samePath(to, pathname) ||
+      tabs?.some((tab) => samePath(tab.to, pathname)) ||
+      also?.some((path) => samePath(path, pathname)),
   )
 }

@@ -20,12 +20,12 @@ describe('AppSidebar', () => {
     renderApp(<AppSidebar modules={modules} />, '/')
 
     expect(screen.getByText(APP_NAME)).toBeInTheDocument()
-    expect(linksIn('Finanças')).toEqual(['Visão geral', 'Transações', 'Planejar', 'Investir', 'Ajustes'])
-    expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveAttribute('aria-current', 'page')
+    expect(linksIn('Finanças')).toEqual(['Início', 'Lançamentos', 'Planejar', 'Investir'])
+    expect(screen.getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('mantém a seção marcada numa aba dela', () => {
-    renderApp(<AppSidebar modules={modules} />, '/parcelas')
+    renderApp(<AppSidebar modules={modules} />, '/compromissos')
 
     expect(screen.getByRole('link', { name: 'Planejar' })).toHaveAttribute('aria-current', 'true')
   })

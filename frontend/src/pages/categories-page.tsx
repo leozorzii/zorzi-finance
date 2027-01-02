@@ -1,13 +1,16 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { CategoryForm } from '@/components/categories/category-form'
+import { RulesSection, type RuleEditing } from '@/components/rules/rules-section'
 import { CategoryBadge } from '@/components/category-chip'
 import { ConfirmButton } from '@/components/confirm-button'
 import { ghostButtonClass, primaryButtonClass, StateMessage } from '@/components/field'
+import { useScrollToHash } from '@/hooks/use-scroll-to-hash'
 import { useCategories } from '@/hooks/use-reference-data'
-import { createCategory, deleteCategory, updateCategory } from '@/lib/api-client'
-import { invalidateCategoryData } from '@/lib/query-keys'
-import type { Category, CategoryInput } from '@/types/api'
+import { createCategory, deleteCategory, fetchRules, updateCategory } from '@/lib/api-client'
+import { invalidateCategoryData, queryKeys } from '@/lib/query-keys'
+import { describeCondition } from '@/lib/rule-text'
+import type { Category, CategoryInput, Rule } from '@/types/api'
 
 const KINDS: { kind: Category['kind']; title: string; hint: string }[] = [
   { kind: 'expense', title: 'Gasto', hint: 'Entram no painel e nas metas.' },
@@ -20,6 +23,9 @@ const KINDS: { kind: Category['kind']; title: string; hint: string }[] = [
 export function CategoriesPage() {
   const client = useQueryClient()
   const categories = useCategories()
+  const rules = useQuery({ queryKey: queryKeys.rules, queryFn: fetchRules })
+  const [editingRule, setEditingRule] = useState<RuleEditing>(null)
+  const toRules = useScrollToHash('regras', !categories.isPending && !rules.isPending)
   const [editing, setEditing] = useState<Category | 'new' | null>(null)
   // Quando o elemento com foco some da tela, o foco vai para o título.
   const heading = useRef<HTMLHeadingElement>(null)
@@ -58,7 +64,7 @@ export function CategoriesPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
           <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-[-0.03em] outline-none">
-            Categorias
+            Categorias e regras
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Uma categoria nova é de gasto. Para os lançamentos entrarem nela, crie uma regra ou escolha à mão.
@@ -136,6 +142,12 @@ export function CategoriesPage() {
                         />
                       )}
                     </span>
+                    <CategoryRules
+                      rules={(rules.data ?? []).filter((rule) => rule.category_id === category.id)}
+                      onEdit={setEditingRule}
+                      categoryName={category.name}
+                      onAdd={() => setEditingRule({ categoryId: category.id })}
+                    />
                   </li>
                 ))}
               </ul>
@@ -143,6 +155,59 @@ export function CategoriesPage() {
           )
         })
       )}
+
+      <RulesSection editing={editingRule} onEditingChange={setEditingRule} defaultOpen={toRules} />
     </div>
   )
+}
+
+/** As regras que mandam para a categoria, em português; a expressão regular só aparece ao editar. */
+function CategoryRules({
+  rules,
+  categoryName,
+  onEdit,
+  onAdd,
+}: {
+  rules: Rule[]
+  categoryName: string
+  onEdit: (rule: Rule) => void
+  onAdd: () => void
+}) {
+  return (
+    <div className="flex w-full flex-col border-t border-border pt-1">
+      <ul>
+        {rules.map((rule) => (
+          <li key={rule.id}>
+            <button
+              type="button"
+              aria-label={`Editar regra ${rule.name}`}
+              onClick={() => onEdit(rule)}
+              className="flex min-h-11 w-full flex-col justify-center rounded-lg text-left text-sm hover:bg-secondary"
+            >
+              <span className="font-medium">
+                {rule.name}
+                {!rule.is_active && <span className="text-muted-foreground"> · desativada</span>}
+              </span>
+              <span className="line-clamp-1 break-all text-xs text-muted-foreground">{summary(rule)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        aria-label={`Adicionar regra em ${categoryName}`}
+        onClick={onAdd}
+        className="min-h-11 self-start rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground"
+      >
+        + Regra
+      </button>
+    </div>
+  )
+}
+
+function summary(rule: Rule) {
+  const conditions = Array.isArray(rule.conditions) ? rule.conditions : []
+  const plain = conditions.filter((condition) => condition?.op !== 'regex').map(describeCondition)
+  // Várias expressões numa regra contam uma vez só: repetir o aviso não informa nada.
+  return [...(plain.length < conditions.length ? ['Padrão de texto'] : []), ...plain].join(' e ')
 }

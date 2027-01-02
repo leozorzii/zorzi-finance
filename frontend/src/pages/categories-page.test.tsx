@@ -2,6 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Link } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockApi } from '@/test/fetch-mock'
 import { renderApp } from '@/test/render-app'
@@ -21,7 +22,7 @@ const categories = [
   category('c2', 'Moradia'),
   category('c3', 'Renda', { kind: 'income', is_default: true }),
 ]
-const base = { 'GET /categories': () => categories }
+const base = { 'GET /categories': () => categories, 'GET /rules': () => [], 'GET /rule-runs': () => [] }
 const bodyOf = (calls: ReturnType<typeof mockApi>, method: string) =>
   JSON.parse(String(calls.find((call) => call.method === method)?.body))
 
@@ -85,6 +86,50 @@ describe('CategoriesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Sim, excluir' }))
 
     await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
+  })
+
+  it('mostra as regras da categoria em português e abre a edição dela', async () => {
+    mockApi({
+      ...base,
+      'GET /rules': () => [
+        {
+          id: 'r1',
+          name: 'Cinema',
+          priority: 1,
+          conditions: [{ field: 'description', op: 'contains', value: 'CINE' }],
+          category_id: 'c1',
+          is_active: true,
+          problem: null,
+        },
+      ],
+    })
+    const user = userEvent.setup()
+    renderApp(<CategoriesPage />)
+
+    const rule = await screen.findByRole('button', { name: 'Editar regra Cinema' })
+    expect(rule).toHaveTextContent('CINE')
+    await user.click(rule)
+
+    expect(screen.getByRole('form', { name: 'Editar regra Cinema' })).toBeInTheDocument()
+  })
+
+  it('abre a lista de regras quando o endereço passa a pedir por elas', async () => {
+    const rule = { id: 'r1', name: 'Cinema', conditions: [], category_id: 'c1', is_active: true, problem: null }
+    mockApi({ ...base, 'GET /rules': () => [rule] })
+    const user = userEvent.setup()
+    renderApp(
+      <>
+        <Link to="/categorias#regras">ir às regras</Link>
+        <CategoriesPage />
+      </>,
+      '/categorias',
+    )
+    const toggle = await screen.findByRole('button', { name: /Ver a ordem das regras/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(screen.getByRole('link', { name: 'ir às regras' }))
+
+    expect(screen.getByRole('region', { name: 'Lista de regras' })).toBeInTheDocument()
   })
 
   it('diz por que não excluiu', async () => {

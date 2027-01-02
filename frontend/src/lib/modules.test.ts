@@ -35,22 +35,22 @@ describe('seções do menu', () => {
     const sections = finance.sections.map(({ label, tabs }) => [label, tabs?.map((tab) => tab.label) ?? []])
 
     expect(sections).toEqual([
-      ['Visão geral', []],
-      ['Transações', ['Lançamentos', 'Importar', 'Faturas']],
-      ['Planejar', ['Metas', 'Gastos fixos', 'Parcelas']],
+      ['Início', []],
+      ['Lançamentos', []],
+      ['Planejar', ['Metas', 'Compromissos']],
       ['Investir', []],
-      ['Ajustes', ['Categorias', 'Regras', 'Contas', 'Senha']],
     ])
+    expect(finance.settings?.tabs?.map((tab) => tab.label)).toEqual(['Categorias', 'Contas', 'Senha'])
   })
 
   it('marca a seção pela página dela ou por qualquer aba', () => {
-    expect(section('/')).toBe('Visão geral')
-    expect(section('/importar')).toBe('Transações')
-    expect(section('/faturas')).toBe('Transações')
-    expect(section('/parcelas')).toBe('Planejar')
+    expect(section('/')).toBe('Início')
+    expect(section('/importar')).toBe('Lançamentos')
+    expect(section('/faturas')).toBe('Lançamentos')
+    expect(section('/compromissos')).toBe('Planejar')
     expect(section('/senha')).toBe('Ajustes')
     // O roteador aceita a barra no fim e maiúsculas.
-    expect(section('/Regras/')).toBe('Ajustes')
+    expect(section('/Categorias/')).toBe('Ajustes')
   })
 
   it('não marca nada num endereço desconhecido', () => {

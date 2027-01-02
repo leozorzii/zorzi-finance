@@ -50,7 +50,7 @@ export function DashboardPage() {
     <div>
       <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="m-0 text-[28px] font-semibold tracking-[-0.03em] sm:text-[34px]">Visão geral</h1>
+          <h1 className="m-0 text-[28px] font-semibold tracking-[-0.03em] sm:text-[34px]">Início</h1>
           <p className="mt-1 text-sm text-muted-foreground">{data ? monthTitle(data.period) : 'Gastos do mês'}</p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <MonthPicker value={shownMonth} onChange={(next) => setParam('mes', next)} />

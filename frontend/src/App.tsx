@@ -7,6 +7,7 @@ import { AppSidebar } from '@/components/app-sidebar'
 import { AccountMenu } from '@/components/auth/account-menu'
 import { AuthGate } from '@/components/auth/auth-gate'
 import { ModuleSwitcher } from '@/components/module-switcher'
+import { SettingsLink } from '@/components/settings-link'
 import { useModules } from '@/components/modules/use-modules'
 import { ApiError } from '@/lib/api'
 import { BankThemeProvider } from '@/theme/bank-theme-provider'
@@ -30,7 +31,12 @@ function SignedInApp() {
       sidebar={<AppSidebar modules={modules} />}
       navbar={<AppNav modules={modules} />}
       switcher={<ModuleSwitcher modules={modules} />}
-      actions={<AccountMenu />}
+      actions={
+        <>
+          <SettingsLink modules={modules} />
+          <AccountMenu />
+        </>
+      }
     >
       <AppRoutes modules={modules} />
     </AppShell>

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { DescriptionText } from '@/components/description-text'
 import { CategoryChipSelect } from '@/components/category-chip'
-import { CategorySelect, Field, StateMessage, controlClass, ghostButtonClass } from '@/components/field'
+import { CategorySelect, Field, StateMessage, controlClass, ghostButtonClass, primaryButtonClass } from '@/components/field'
 import { SegmentedRadio } from '@/components/segmented-radio'
 import { NoteInput } from '@/components/transactions/note-input'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
@@ -101,10 +101,15 @@ export function TransactionsPage() {
     <div className="flex flex-col gap-6">
       <header>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold tracking-[-0.03em]">Transações</h1>
-          <Link to="/faturas" className={ghostButtonClass}>
-            Ligar pagamentos de fatura
-          </Link>
+          <h1 className="text-2xl font-semibold tracking-[-0.03em]">Lançamentos</h1>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/faturas" className={ghostButtonClass}>
+              Ligar pagamentos de fatura
+            </Link>
+            <Link to="/importar" className={primaryButtonClass}>
+              Importar CSV
+            </Link>
+          </div>
         </div>
         <div className="mt-4">
           <SegmentedRadio legend="Filtrar o mês pela" options={BASIS_OPTIONS} value={basis} onChange={changeBasis} />
