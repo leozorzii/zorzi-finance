@@ -9,13 +9,18 @@ export function NoteInput({
   label,
   value,
   onSave,
+  unsaved,
+  onDraft,
 }: {
   id: string
   label: string
   value: string
   onSave: (note: string) => void
+  /** Texto digitado que o servidor ainda não confirmou: o campo volta com ele ao ser reaberto. */
+  unsaved?: string
+  onDraft: (note: string | null) => void
 }) {
-  const [draft, setDraft] = useState(value)
+  const [draft, setDraft] = useState(unsaved ?? value)
   const [lastValue, setLastValue] = useState(value)
   // Se o servidor devolver outro valor (ex.: depois de salvar), o rascunho acompanha.
   if (value !== lastValue) {
@@ -35,7 +40,11 @@ export function NoteInput({
       placeholder="Adicionar nota"
       maxLength={500}
       value={draft}
-      onChange={(event) => setDraft(event.target.value)}
+      onChange={(event) => {
+        const text = event.target.value
+        setDraft(text)
+        onDraft(text.trim() === value.trim() ? null : text)
+      }}
       onBlur={commit}
       onKeyDown={(event) => {
         if (event.key === 'Enter') event.currentTarget.blur()

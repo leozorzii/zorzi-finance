@@ -87,7 +87,8 @@ export function TransactionsPage() {
 
   const list = useQuery({
     queryKey: queryKeys.transactions(filters),
-    queryFn: () => fetchTransactions(filters),
+    // A visão vai junto da resposta: enquanto o filtro novo carrega, as linhas antigas seguem agrupadas por ela.
+    queryFn: async () => ({ ...(await fetchTransactions(filters)), basis: filters.basis }),
     placeholderData: keepPreviousData,
   })
 
@@ -97,10 +98,31 @@ export function TransactionsPage() {
     onSuccess: () => invalidateTransactionData(queryClient),
   })
 
+  // A nota digitada fica aqui, por lançamento, até o servidor confirmar: fechar a linha desmonta o campo.
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({})
+  const [failedNotes, setFailedNotes] = useState<string[]>([])
+  const setNoteDraft = (id: string, note: string | null) =>
+    setNoteDrafts((drafts) => {
+      const next = { ...drafts }
+      if (note === null) delete next[id]
+      else next[id] = note
+      return next
+    })
   const changeNote = useMutation({
     mutationFn: ({ id, note }: { id: string; note: string }) =>
       updateTransactionNote(id, note.trim() || null),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll }),
+    onMutate: ({ id }) => setFailedNotes((ids) => ids.filter((other) => other !== id)),
+    onError: (_error, { id }) => setFailedNotes((ids) => [...ids, id]),
+    onSuccess: (_saved, { id, note }) => {
+      // Se a pessoa seguiu digitando, o rascunho novo continua.
+      setNoteDrafts((drafts) => {
+        if (drafts[id] !== note) return drafts
+        const next = { ...drafts }
+        delete next[id]
+        return next
+      })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll })
+    },
   })
 
   // Qualquer mudança de filtro volta para a primeira página.
@@ -237,8 +259,18 @@ export function TransactionsPage() {
         </StateMessage>
       ) : (
         <>
-          <section aria-label="Totais do filtro" className="rounded-[28px] border border-border bg-card p-4 sm:px-6">
-            <dl className="flex flex-wrap gap-x-8 gap-y-2">
+          <section
+            aria-label="Totais do filtro"
+            aria-busy={list.isPlaceholderData}
+            className="rounded-[28px] border border-border bg-card p-4 sm:px-6"
+          >
+            {/* Enquanto o filtro novo não responde, estes números ainda são do anterior. */}
+            {list.isPlaceholderData && (
+              <p role="status" className="mb-2 text-xs font-medium text-muted-foreground">
+                Atualizando…
+              </p>
+            )}
+            <dl className={`flex flex-wrap gap-x-8 gap-y-2 ${list.isPlaceholderData ? 'opacity-50' : ''}`}>
               <div>
                 <dt className="text-xs text-muted-foreground">Lançamentos</dt>
                 <dd className="text-lg font-semibold tabular-nums">{total}</dd>
@@ -272,7 +304,7 @@ export function TransactionsPage() {
               </tr>
             </thead>
             {/* Um bloco por dia. Sem soma por dia: uma página pode cortar o dia no meio. */}
-            {groupByDay(list.data.items, basis).map(([day, items]) => (
+            {groupByDay(list.data.items, list.data.basis ?? basis).map(([day, items]) => (
               <tbody key={day} role="rowgroup" className={responsiveTable.body}>
                 <tr role="row" className="border-b border-border max-lg:block">
                   <th
@@ -303,6 +335,9 @@ export function TransactionsPage() {
                             <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
                               Fora dos relatórios
                             </span>
+                          )}
+                          {failedNotes.includes(transaction.id) && !expanded && (
+                            <span className="block text-xs text-negative">Nota não salva</span>
                           )}
                           {transaction.note && !expanded && (
                             <span className="line-clamp-1 break-all text-xs text-muted-foreground">
@@ -354,7 +389,20 @@ export function TransactionsPage() {
                                   label={`Nota de ${name}`}
                                   value={transaction.note ?? ''}
                                   onSave={(note) => changeNote.mutate({ id: transaction.id, note })}
+                                  unsaved={noteDrafts[transaction.id]}
+                                  onDraft={(note) => setNoteDraft(transaction.id, note)}
                                 />
+                                {failedNotes.includes(transaction.id) && noteDrafts[transaction.id] !== undefined && (
+                                  <button
+                                    type="button"
+                                    className="min-h-11 text-sm underline"
+                                    onClick={() =>
+                                      changeNote.mutate({ id: transaction.id, note: noteDrafts[transaction.id] })
+                                    }
+                                  >
+                                    Tentar salvar a nota
+                                  </button>
+                                )}
                               </div>
                             </div>
                           </td>
