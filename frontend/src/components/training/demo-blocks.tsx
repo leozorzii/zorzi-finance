@@ -1,7 +1,7 @@
 import { Component, Suspense } from 'react'
 import type { ReactNode } from 'react'
 import { useDemoMocks } from '@/components/modules/use-modules'
-import { TrainingDemo, TrainingProgress } from '@/mocks/registry'
+import { TrainingDemo, TrainingProgress, TrainingSuggestion } from '@/mocks/registry'
 
 /** Um bloco fictício que falha some: o registro de treino continua de pé. */
 class Silent extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -16,6 +16,23 @@ class Silent extends Component<{ children: ReactNode }, { failed: boolean }> {
 
 function Gate({ children }: { children: ReactNode }) {
   return useDemoMocks() ? children : null
+}
+
+/**
+ * A carga sugerida dentro do registro, com as duas travas. Sem `VITE_DEMO_MOCKS` nem pergunta quem
+ * é o usuário: o registro de verdade não muda em nada.
+ */
+export function DemoSuggestion({ exercise }: { exercise: string }) {
+  if (!TrainingSuggestion || import.meta.env.VITE_DEMO_MOCKS !== '1') return null
+  return (
+    <Gate>
+      <Silent>
+        <Suspense fallback={null}>
+          <TrainingSuggestion exercise={exercise} />
+        </Suspense>
+      </Silent>
+    </Gate>
+  )
 }
 
 /** A página Progresso, com as duas travas; sem elas, `fallback`. */

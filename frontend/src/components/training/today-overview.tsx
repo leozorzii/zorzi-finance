@@ -32,6 +32,17 @@ function registered(data: StartData, drafts: DraftRecord[], day: string) {
 const describe = (minutes: number | null, sets: number) =>
   sets ? `${sets} ${sets === 1 ? 'série' : 'séries'}` : `${minutes} min`
 
+/** Já há registro terminado desta ficha no dia (no aparelho ou no servidor)? */
+function isDone(data: StartData, drafts: DraftRecord[], day: string, templateId: string) {
+  const onDevice = new Set(drafts.map((d) => d.workout.id))
+  const finished = (w: { template_id: string | null; day: string; kind: string; finished_at: string | null }) =>
+    w.template_id === templateId && w.day === day && (w.kind === 'activity' || w.finished_at !== null)
+  return (
+    drafts.some((d) => !d.removed && d.changedSeq > 0 && finished(d.workout)) ||
+    data.week.some((w) => !onDevice.has(w.id) && finished(w))
+  )
+}
+
 export function TodayOverview({
   data,
   drafts,
@@ -52,6 +63,7 @@ export function TodayOverview({
 }) {
   const [pickingDay, setPickingDay] = useState(false)
   const [anyway, setAnyway] = useState(false)
+  const [others, setOthers] = useState(false)
   const { templates, schedule } = data
   const hasSchedule = schedule.some((s) => s.template_id)
   const planned = templates.find((t) => t.id === schedule.find((s) => s.weekday === weekdayOf(day))?.template_id)
@@ -60,6 +72,8 @@ export function TodayOverview({
   )
   const done = registered(data, drafts, day)
   const rest = hasSchedule && !planned
+  // Com o previsto já feito, ele deixa de ser a ação principal da tela.
+  const plannedDone = planned !== undefined && isDone(data, drafts, day, planned.id)
 
   const begin = (template: Template | null) => {
     if (template?.kind === 'activity') onActivity(template)
@@ -134,7 +148,7 @@ export function TodayOverview({
               Montar a semana
             </Link>
           )}
-          {planned && !open.some((d) => d.workout.template_id === planned.id && d.workout.day === day) && (
+          {planned && !plannedDone && !open.some((d) => d.workout.template_id === planned.id && d.workout.day === day) && (
             <button type="button" className={cn(primaryButtonClass, 'min-h-14 text-base')} onClick={() => begin(planned)}>
               {planned.kind === 'activity' ? `Registrar ${planned.name}` : `Começar ${planned.name}`}
             </button>
@@ -149,13 +163,31 @@ export function TodayOverview({
               )}
             </div>
           )}
-          {(!rest || anyway) && (
-            <section className="flex flex-col gap-2" aria-labelledby="other-workout">
-              <h2 id="other-workout" className="text-sm font-medium text-muted-foreground">
-                {planned ? 'Outro treino' : 'Escolha o treino'}
-              </h2>
+          {planned && (
+            <button
+              type="button"
+              className={plannedDone && open.length === 0 ? primaryButtonClass : ghostButtonClass}
+              aria-expanded={others}
+              aria-controls="other-workout-list"
+              onClick={() => setOthers((value) => !value)}
+            >
+              Outro treino
+            </button>
+          )}
+          {(planned ? others : !rest || anyway) && (
+            <section
+              id="other-workout-list"
+              className="flex flex-col gap-2"
+              aria-label={planned ? 'Outros treinos' : undefined}
+              aria-labelledby={planned ? undefined : 'other-workout'}
+            >
+              {!planned && (
+                <h2 id="other-workout" className="text-sm font-medium text-muted-foreground">
+                  Escolha o treino
+                </h2>
+              )}
               {templates
-                .filter((t) => t.id !== planned?.id)
+                .filter((t) => plannedDone || t.id !== planned?.id)
                 .map((template) => (
                   <button key={template.id} type="button" className={ghostButtonClass} onClick={() => begin(template)}>
                     {template.name}

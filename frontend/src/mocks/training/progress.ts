@@ -111,6 +111,13 @@ interface LiftSession {
  * O rank de um levantamento, percorrendo o histórico em ordem: só é reavaliado numa nova melhor 1RM
  * (ou na primeira pesagem), divide pelo maior peso desde a última promoção e nunca cai.
  */
+/** Entre os ranks ainda com próximo degrau, o que falta menos em proporção. */
+export function closestRank<T extends { rank: Rank | null }>(items: T[]): (T & { rank: Rank & { missing: number } }) | null {
+  const share = (rank: Rank) => rank.missing! / (rank.best + rank.missing!)
+  const open = items.filter((item): item is T & { rank: Rank & { missing: number } } => item.rank?.missing != null)
+  return open.sort((a, b) => share(a.rank) - share(b.rank))[0] ?? null
+}
+
 export function liftRank(ratios: readonly number[], history: LiftSession[], weighings: Weighing[]): Rank | null {
   // No mesmo dia, a pesagem vem antes do treino.
   const events = byDate<{ date: string; kg?: number; sets?: DoneSet[] }>([...weighings, ...history])

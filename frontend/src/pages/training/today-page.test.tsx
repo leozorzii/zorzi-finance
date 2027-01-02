@@ -100,6 +100,33 @@ describe('Hoje', () => {
     expect(sent(calls)[0]).toMatchObject({ kind: 'activity', duration_minutes: 75, sets: [] })
   })
 
+  it('os outros treinos ficam atrás de "Outro treino"', async () => {
+    const user = userEvent.setup()
+    open(planned({ templates: [template(), template({ id: 'treino-b', name: 'Treino B' })] }))
+
+    const other = await screen.findByRole('button', { name: 'Outro treino' })
+    expect(screen.queryByRole('button', { name: 'Treino B' })).not.toBeInTheDocument()
+    await user.click(other)
+
+    expect(other).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Treino B' })).toBeInTheDocument()
+  })
+
+  it('com o previsto já feito, "Outro treino" vira a ação principal', async () => {
+    const sport = template({ id: 'volei', name: 'Futevôlei', kind: 'activity', exercises: [] })
+    open(
+      startData({
+        templates: [sport],
+        schedule: everyDay('volei'),
+        week: [serverWorkout({ template_id: 'volei', title: 'Futevôlei', kind: 'activity', day: '2027-01-01', sets: [] })],
+      }),
+    )
+
+    const other = await screen.findByRole('button', { name: 'Outro treino' })
+    expect(screen.queryByRole('button', { name: 'Registrar Futevôlei' })).not.toBeInTheDocument()
+    expect(other).toHaveClass('bg-primary')
+  })
+
   it('descanso esconde as opções até "Treinar mesmo assim"', async () => {
     const user = userEvent.setup()
     open(planned({ schedule: everyDay('treino-a').map((d) => (d.weekday === 4 ? { ...d, template_id: null } : d)) }))

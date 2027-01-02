@@ -4,23 +4,15 @@ import { NotSavedArea } from '../not-saved-area'
 import { ScenarioSelect, ScenarioView } from '../scenario'
 import { useScenario } from '../use-scenario'
 import { HistoryBlocks } from './history-blocks'
-import { TodayBlocks } from './today-blocks'
 
 const PAGES = {
-  '/treinos': {
-    Blocks: TodayBlocks,
-    empty: {
-      first: 'Nenhum treino com carga ainda: a sugestão, a evolução e os recordes aparecem depois dos primeiros.',
-      none: 'Nenhum treino com carga neste período.',
-    },
-  },
   '/treinos/historico': {
     Blocks: HistoryBlocks,
     empty: { first: 'Nenhuma corrida ou caminhada registrada ainda.', none: 'Nenhuma corrida ou caminhada neste período.' },
   },
 }
 
-/** Os blocos fictícios da tela de treinos aberta; as outras não têm. */
+/** Os blocos fictícios da tela de treinos aberta: só o Histórico tem. */
 export default function TrainingBlocks() {
   const { pathname } = useLocation()
   const page = PAGES[pathname.toLowerCase().replace(/\/+$/, '') as keyof typeof PAGES]

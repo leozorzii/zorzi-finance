@@ -12,6 +12,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Mudou
 
+- Em Treinos, Hoje, os outros treinos ficam atrás de "Outro treino", e com o previsto já feito ele vira a ação
+  principal
 - No Início, o banco vira um controle pequeno (Todas, Nubank, Inter), compra ou caixa vai para "Filtros", e o
   gasto fica de um lado e o que pede decisão do outro
 - Lançamentos agrupa por dia, e a categoria e a nota se editam ao abrir a linha

@@ -17,6 +17,9 @@ export const MOCK_MODULES: AppModule[] = [healthModule, nutritionModule, studyMo
 /** Blocos fictícios dentro das telas de treino, que são de verdade. */
 export const TrainingDemo: ComponentType | null = lazy(() => import('./training/blocks'))
 
+/** A carga sugerida dentro do registro de treino (só texto). */
+export const TrainingSuggestion: ComponentType<{ exercise: string }> | null = lazy(() => import('./training/suggestion'))
+
 /** A seção Progresso de Treinos (spec 0101): o item de menu e a página, ainda só com dados inventados. */
 export const TRAINING_SECTIONS: NavSection[] = [
   { to: '/treinos/progresso', label: 'Progresso', short: 'Progresso', icon: Trophy },
