@@ -237,8 +237,18 @@ export function TransactionsPage() {
         </StateMessage>
       ) : (
         <>
-          <section aria-label="Totais do filtro" className="rounded-[28px] border border-border bg-card p-4 sm:px-6">
-            <dl className="flex flex-wrap gap-x-8 gap-y-2">
+          <section
+            aria-label="Totais do filtro"
+            aria-busy={list.isPlaceholderData}
+            className="rounded-[28px] border border-border bg-card p-4 sm:px-6"
+          >
+            {/* Enquanto o filtro novo não responde, estes números ainda são do anterior. */}
+            {list.isPlaceholderData && (
+              <p role="status" className="mb-2 text-xs font-medium text-muted-foreground">
+                Atualizando…
+              </p>
+            )}
+            <dl className={`flex flex-wrap gap-x-8 gap-y-2 ${list.isPlaceholderData ? 'opacity-50' : ''}`}>
               <div>
                 <dt className="text-xs text-muted-foreground">Lançamentos</dt>
                 <dd className="text-lg font-semibold tabular-nums">{total}</dd>

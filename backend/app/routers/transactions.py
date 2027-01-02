@@ -3,7 +3,7 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, select, true
 from sqlalchemy.orm import Session
 
 from app.core.database import get_session
@@ -57,32 +57,39 @@ def list_transactions(
 
     # Contagem e somas saem da mesma consulta, sem página: valem para tudo o que o filtro encontra.
     # Em centavos inteiros, porque o SQLite guarda NUMERIC como ponto flutuante.
+    # Na data de caixa, a fatura inteira cai no mesmo dia: a data da compra ordena dentro dela.
+    # O id no fim desempata de vez, para a paginação não repetir nem pular linhas.
+    order = (
+        day.desc(),
+        Transaction.date.desc(),
+        Transaction.created_at.desc(),
+        Transaction.id.desc(),
+    )
     cents = amount_in_cents(Transaction.amount)
-    total, cents_in, cents_out = session.execute(
+    totals = (
         select(
-            func.count(),
-            func.sum(case((Transaction.amount > 0, cents), else_=0)),
-            func.sum(case((Transaction.amount < 0, cents), else_=0)),
+            func.count().label("total"),
+            func.sum(case((Transaction.amount > 0, cents), else_=0)).label("cents_in"),
+            func.sum(case((Transaction.amount < 0, cents), else_=0)).label("cents_out"),
         )
         .select_from(Transaction)
         .where(*filters)
-    ).one()
-    items = session.scalars(
-        select(Transaction)
-        .where(*filters)
-        # Na data de caixa, a fatura inteira cai no mesmo dia: a data da compra ordena dentro
-        # dela. O id no fim desempata de vez, para a paginação não repetir nem pular linhas.
-        .order_by(
-            day.desc(),
-            Transaction.date.desc(),
-            Transaction.created_at.desc(),
-            Transaction.id.desc(),
-        )
-        .limit(limit)
-        .offset(offset)
+        .subquery()
     )
+    page = select(Transaction.id).where(*filters).order_by(*order).limit(limit).offset(offset)
+    page = page.subquery()
+    # Uma consulta só: totais e página saem da mesma visão do banco, mesmo com uma importação no
+    # meio. O `outerjoin` mantém a linha dos totais quando a página vem vazia.
+    rows = session.execute(
+        select(totals, Transaction)
+        .select_from(totals)
+        .outerjoin(page, true())
+        .outerjoin(Transaction, Transaction.id == page.c.id)
+        .order_by(*order)
+    ).all()
+    total, cents_in, cents_out = rows[0][:3]
     return TransactionList(
-        items=[TransactionRead.model_validate(t) for t in items],
+        items=[TransactionRead.model_validate(row[3]) for row in rows if row[3] is not None],
         total=total,
         total_in=_money(cents_in),
         total_out=_money(cents_out),
