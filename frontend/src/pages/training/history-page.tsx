@@ -8,7 +8,8 @@ import { SyncStatus } from '@/components/training/sync-status'
 import { WorkoutEditor } from '@/components/training/workout-editor'
 import { useDrafts } from '@/hooks/use-training'
 import { queryKeys } from '@/lib/query-keys'
-import { removeDraft, saveStartData } from '@/lib/training-store'
+import { refreshStartData } from '@/lib/start-data'
+import { removeDraft } from '@/lib/training-store'
 import { byWeek, describeSet, summary } from '@/lib/workout-history'
 import { formatDay } from '@/lib/workout-values'
 import * as api from '@/lib/workouts-api'
@@ -107,7 +108,7 @@ function Detail({
   // A "última vez" e os anéis mudam junto. Sem resposta, o próximo `start-data` resolve.
   const refresh = async () => {
     await client.invalidateQueries({ queryKey: queryKeys.trainingHistory })
-    await api.getStartData().then(saveStartData, () => {})
+    await refreshStartData().catch(() => {})
   }
   const remove = useMutation({
     networkMode: 'always',

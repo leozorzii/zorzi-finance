@@ -38,8 +38,9 @@ export const deleteWorkout = (id: string) => call<WorkoutRead | undefined>(`/wor
 export const listTemplates = () => call<Template[]>('/workouts/templates')
 export const listExercises = () => call<Exercise[]>('/workouts/exercises')
 export const createExercise = (name: string) => call<Exercise>('/workouts/exercises', 'POST', { name })
-export const reactivateExercise = (id: string) =>
-  call<Exercise>(`/workouts/exercises/${id}`, 'PATCH', { archived: false })
+export const updateExercise = (id: string, changes: { name?: string; archived?: boolean }) =>
+  call<Exercise>(`/workouts/exercises/${id}`, 'PATCH', changes)
+export const reactivateExercise = (id: string) => updateExercise(id, { archived: false })
 export const saveTemplate = (input: TemplateInput, id?: string) =>
   call<Template>(id ? `/workouts/templates/${id}` : '/workouts/templates', id ? 'PUT' : 'POST', input)
 export const deleteTemplate = (id: string) => call<undefined>(`/workouts/templates/${id}`, 'DELETE')
