@@ -4,6 +4,7 @@
 
 **Finanças pessoais que rodam no seu computador: importe os extratos do banco, categorize e veja para onde o dinheiro vai.**
 
+[![CI](https://github.com/leozorzii/zorzi-finance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/leozorzii/zorzi-finance/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0-D71F00?logo=sqlalchemy&logoColor=white)
@@ -32,6 +33,9 @@ prioriza clareza a "esperteza".
 <sub>Demo com dados fictícios: escolher a fatura, conferir a prévia (o que já existe é pulado), confirmar e abrir o painel.</sub>
 
 ## Destaques técnicos
+
+As quatro decisões mais difíceis são deduplicação, as duas datas, as regras reversíveis e a API negada por
+padrão. O porquê de cada uma está em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
 | Problema | Como foi resolvido |
 |---|---|
@@ -599,6 +603,7 @@ valores não vão para logs. O app tem login, mas **ainda não é para publicar 
 ## Documentação
 
 - [CHANGELOG.md](CHANGELOG.md): o que mudou em cada versão ([como publicar](docs/RELEASE.md))
+- [docs/ARQUITETURA.md](docs/ARQUITETURA.md): as decisões de arquitetura e o porquê
 - [docs/ROADMAP.md](docs/ROADMAP.md): fases, tarefas e o que já foi feito
 - [docs/OPEN_FINANCE.md](docs/OPEN_FINANCE.md): planejamento da integração com a Pluggy
 - [docs/REFERENCIAS.md](docs/REFERENCIAS.md): ideias aproveitadas de projetos de referência
