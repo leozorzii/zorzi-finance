@@ -3,12 +3,18 @@ import type { Meal } from './data'
 export const values = ({ kcal, protein }: Omit<Meal, 'time'>) =>
   [kcal !== undefined && `${kcal} kcal`, protein !== undefined && `${protein} g de proteína`].filter(Boolean).join(' · ')
 
-/** "2 refeições · 520 kcal · 31 g de proteína (1 de 2 com valores)". */
+/**
+ * "3 refeições · 700 kcal (em 2 de 3) · proteína —". Cada nutriente soma só o que é conhecido: sem valor não é
+ * zero, e a soma parcial diz de quantas refeições saiu.
+ */
 export function totals(meals: Meal[]): string {
   const count = meals.length === 1 ? '1 refeição' : `${meals.length} refeições`
-  const filled = meals.filter((meal) => meal.kcal !== undefined || meal.protein !== undefined)
-  if (filled.length === 0) return count
-  const sum = (key: 'kcal' | 'protein') => filled.reduce((total, meal) => total + (meal[key] ?? 0), 0)
-  const partial = filled.length < meals.length ? ` (${filled.length} de ${meals.length} com valores)` : ''
-  return `${count} · ${values({ text: '', kcal: sum('kcal'), protein: sum('protein') })}${partial}`
+  const part = (key: 'kcal' | 'protein', unit: string, missing: string) => {
+    const known = meals.flatMap((meal) => meal[key] ?? [])
+    if (known.length === 0) return `${missing} —`
+    const sum = known.reduce((total, value) => total + value, 0)
+    const partial = known.length < meals.length ? ` (em ${known.length} de ${meals.length})` : ''
+    return `${sum} ${unit}${partial}`
+  }
+  return [count, part('kcal', 'kcal', 'calorias'), part('protein', 'g de proteína', 'proteína')].join(' · ')
 }

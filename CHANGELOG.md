@@ -5,6 +5,11 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ## [Não lançado]
 
+### Corrigido
+
+- No celular (375 e 390 px), o nome do app voltou a aparecer no topo (#146)
+- Endereço de Treinos escrito com maiúsculas (`/TREINOS`) abre Treinos, e não "página não encontrada" (#148)
+
 ### Mudou
 
 - A primeira tela agora é o Início: gasto do mês, o que há para revisar, contas a vencer, metas em atenção e

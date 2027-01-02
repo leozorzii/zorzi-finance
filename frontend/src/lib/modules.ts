@@ -38,11 +38,16 @@ export interface AppModule {
   Routes: ComponentType
 }
 
+/** O endereço é `prefix` ou está dentro dele, por trechos inteiros e sem diferenciar maiúsculas, como o roteador. */
+export function isUnder(pathname: string, prefix: string): boolean {
+  const path = pathname.toLowerCase()
+  const start = prefix.toLowerCase()
+  return path === start || path.startsWith(`${start}/`)
+}
+
 /** O módulo ativo sai do endereço, então link direto, voltar e recarregar funcionam sozinhos. */
 export function moduleForPath(pathname: string, modules: AppModule[]): AppModule {
-  const owner = modules.find(
-    ({ prefix }) => prefix !== null && (pathname === prefix || pathname.startsWith(`${prefix}/`)),
-  )
+  const owner = modules.find(({ prefix }) => prefix !== null && isUnder(pathname, prefix))
   return owner ?? modules.find((module) => module.prefix === null) ?? modules[0]
 }
 

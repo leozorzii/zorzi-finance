@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { evolution, pace, record, suggestLoad, type Done } from './rules'
+import { evolution, pace, record, suggestLoad, unitOf, type Done } from './rules'
 
 const done = (daysAgo: number, weight: number | null, ...reps: number[]): Done => ({
   daysAgo,
@@ -39,6 +39,18 @@ describe('recorde e evolução', () => {
     expect(record([done(2, 40, 8), done(9, 40, 8), done(16, 35, 12)])).toEqual({ daysAgo: 9, reps: 8, weight: 40 })
     expect(record([done(2, null, 12, 15), done(9, null, 14)])).toEqual({ daysAgo: 2, reps: 15, weight: null })
     expect(record([])).toBeNull()
+  })
+
+  it('não mistura quilos com repetições no mesmo exercício', () => {
+    // Um dia sem carga (20 repetições) não vira recorde nem ponto da evolução em quilos.
+    const history = [done(2, null, 20), done(9, 30, 8), { daysAgo: 16, sets: [...done(0, 20, 10).sets, ...done(0, null, 25).sets] }]
+    expect(unitOf(history)).toBe('kg')
+    expect(record(history)).toEqual({ daysAgo: 9, reps: 8, weight: 30 })
+    expect(evolution(history)).toEqual([
+      { daysAgo: 16, value: 20 },
+      { daysAgo: 9, value: 30 },
+    ])
+    expect(unitOf([done(2, null, 12)])).toBe('reps')
   })
 
   it('mostra o melhor de cada dia, dos 12 mais recentes, em ordem de data', () => {
