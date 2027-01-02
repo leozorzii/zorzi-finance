@@ -43,6 +43,16 @@ export async function confirmImport(page: Page, rows: number) {
   await expect(page.getByText(`${rows} lançamento(s) importado(s)`)).toBeVisible()
 }
 
+/**
+ * Abre o lançamento na tela de Lançamentos e devolve o seletor de categoria dele. Fechada, a
+ * linha só mostra a etiqueta.
+ */
+export async function openCategory(page: Page, name: string) {
+  const toggle = page.getByRole('button', { name: `Categoria e nota: ${name}` }).first()
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+  return page.getByRole('combobox', { name: `Categoria de ${name}` })
+}
+
 /** Desfaz a importação do arquivo, no histórico da tela de importação. */
 export async function undoImport(page: Page, filename: string, rows: number) {
   const entry = page.getByRole('listitem').filter({ hasText: filename })

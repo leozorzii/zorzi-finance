@@ -32,6 +32,11 @@ const transaction = {
   import_id: 'imp-1',
 }
 
+/** Abre a linha, onde ficam a categoria e a nota. */
+async function openRow(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(await screen.findByRole('button', { name: `Categoria e nota: ${name}` }))
+}
+
 function renderPage(route = '/transacoes') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -128,7 +133,40 @@ describe('TransactionsPage', () => {
     expect(button).toHaveAccessibleName('Filtros (2)')
   })
 
-  it('no celular, a nota aparece na linha fechada', async () => {
+  it('agrupa por dia, e só a linha aberta tem categoria e nota para editar', async () => {
+    mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({
+        items: [
+          transaction,
+          { ...transaction, id: 'tx-2', description: 'Lanche Teste' },
+          { ...transaction, id: 'tx-3', description: 'Livro Teste', date: '2026-03-01' },
+        ],
+        total: 3,
+        total_in: '0.00',
+        total_out: '-56.70',
+      }),
+    })
+    const user = userEvent.setup()
+    renderPage()
+
+    await screen.findByText('Lanche Teste')
+    expect(screen.getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual([
+      'Segunda-feira, 02/03/2026',
+      'Domingo, 01/03/2026',
+    ])
+    expect(screen.queryByLabelText(/^Categoria de /)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Nota de /)).not.toBeInTheDocument()
+
+    await openRow(user, 'Lanche Teste')
+
+    expect(screen.getByLabelText('Categoria de Lanche Teste')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nota de Lanche Teste')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Categoria de Corrida Teste')).not.toBeInTheDocument()
+  })
+
+  it('a nota aparece na linha fechada', async () => {
     mockApi({
       'GET /accounts': () => accounts,
       'GET /categories': () => categories,
@@ -139,7 +177,7 @@ describe('TransactionsPage', () => {
     expect(await screen.findByText('Nota: Volta da prova')).toBeInTheDocument()
   })
 
-  it('no celular, o botão da linha abre a categoria e a nota', async () => {
+  it('o botão da linha abre e fecha', async () => {
     mockApi({
       'GET /accounts': () => accounts,
       'GET /categories': () => categories,
@@ -150,8 +188,11 @@ describe('TransactionsPage', () => {
 
     const row = await screen.findByRole('button', { name: 'Categoria e nota: Corrida Teste' })
     await user.click(row)
-
     expect(row).toHaveAttribute('aria-expanded', 'true')
+
+    await user.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByLabelText('Nota de Corrida Teste')).not.toBeInTheDocument()
   })
 
   it('usa a data da compra por padrão e troca para a data de caixa', async () => {
@@ -163,12 +204,12 @@ describe('TransactionsPage', () => {
     const user = userEvent.setup()
     renderPage()
     await screen.findByText('Corrida Teste')
-    expect(screen.getByRole('cell', { name: '02/03/2026' })).toBeInTheDocument()
+    expect(screen.getByRole('rowheader', { name: 'Segunda-feira, 02/03/2026' })).toBeInTheDocument()
     expect(calls.some((call) => call.url.includes('basis='))).toBe(false)
 
     await user.click(screen.getByRole('radio', { name: 'Data de caixa' }))
 
-    expect(await screen.findByRole('cell', { name: '12/04/2026' })).toBeInTheDocument()
+    expect(await screen.findByRole('rowheader', { name: 'Domingo, 12/04/2026' })).toBeInTheDocument()
     await waitFor(() => expect(calls.at(-1)?.url).toContain('basis=effective_date'))
   })
 
@@ -180,7 +221,7 @@ describe('TransactionsPage', () => {
     })
     renderPage('/transacoes?visao=caixa')
 
-    expect(await screen.findByRole('cell', { name: '12/04/2026' })).toBeInTheDocument()
+    expect(await screen.findByRole('rowheader', { name: 'Domingo, 12/04/2026' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Data de caixa' })).toBeChecked()
     expect(calls.find((call) => call.url.startsWith('/api/transactions?'))?.url).toContain('basis=effective_date')
   })
@@ -259,6 +300,7 @@ describe('TransactionsPage', () => {
     renderPage()
 
     expect(await screen.findByText('Pagamento de fatura')).toBeInTheDocument()
+    await openRow(userEvent.setup(), 'Pagamento de fatura')
     expect(screen.getByLabelText('Categoria de Pagamento de fatura')).toBeInTheDocument()
   })
 
@@ -272,7 +314,8 @@ describe('TransactionsPage', () => {
     const user = userEvent.setup()
     renderPage()
 
-    const input = await screen.findByLabelText('Nota de Corrida Teste')
+    await openRow(user, 'Corrida Teste')
+    const input = screen.getByLabelText('Nota de Corrida Teste')
     await user.type(input, 'almoço')
     await user.tab()
 
@@ -281,6 +324,54 @@ describe('TransactionsPage', () => {
       expect(JSON.parse(String(patch?.body))).toEqual({ note: 'almoço' })
     })
     expect(screen.getByText('Corrida Teste')).toBeInTheDocument()
+  })
+
+  it('não perde a nota quando a gravação falha e a linha é fechada', async () => {
+    let fail = true
+    const calls = mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({ items: [transaction], total: 1, total_in: '0.00', total_out: '-99.00' }),
+      'PATCH /transactions/tx-1/note': () =>
+        fail ? new Response('{"detail":"Indisponível."}', { status: 503 }) : { ...transaction, note: 'almoço' },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    const row = await screen.findByRole('button', { name: 'Categoria e nota: Corrida Teste' })
+
+    await user.click(row)
+    await user.type(screen.getByLabelText('Nota de Corrida Teste'), 'almoço')
+    await user.click(row)
+
+    expect(await screen.findByText('Nota não salva')).toBeInTheDocument()
+    await user.click(row)
+    expect(screen.getByLabelText('Nota de Corrida Teste')).toHaveValue('almoço')
+
+    fail = false
+    await user.click(screen.getByRole('button', { name: 'Tentar salvar a nota' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Tentar salvar a nota' })).not.toBeInTheDocument())
+    expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(2)
+  })
+
+  it('agrupa as linhas antigas pela visão delas enquanto a visão nova carrega', async () => {
+    let requests = 0
+    mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () =>
+        ++requests === 1
+          ? { items: [transaction], total: 1, total_in: '0.00', total_out: '-18.90' }
+          : new Promise(() => {}),
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Corrida Teste')
+
+    await user.click(screen.getByRole('button', { name: /^Filtros/ }))
+    await user.click(screen.getByRole('radio', { name: 'Data de caixa' }))
+
+    await waitFor(() => expect(requests).toBe(2))
+    expect(screen.getByRole('rowheader')).toHaveTextContent('Segunda-feira, 02/03/2026')
   })
 
   it('troca a categoria de um lançamento via PATCH', async () => {
@@ -293,7 +384,8 @@ describe('TransactionsPage', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await user.selectOptions(await screen.findByLabelText('Categoria de Corrida Teste'), 'cat-app')
+    await openRow(user, 'Corrida Teste')
+    await user.selectOptions(screen.getByLabelText('Categoria de Corrida Teste'), 'cat-app')
 
     await waitFor(() => {
       const patch = calls.find((call) => call.method === 'PATCH')

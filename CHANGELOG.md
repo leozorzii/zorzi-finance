@@ -12,6 +12,7 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Mudou
 
+- Lançamentos agrupa por dia, e a categoria e a nota se editam ao abrir a linha
 - O Início diz o mês, o banco e a visão do gasto, e não confunde "sem meta" ou "sem gasto fixo" com "tudo em
   dia"; Lançamentos vazio aponta para a importação (#155)
 - A seção aberta fica marcada também por um traço no rodapé do celular; em telas médias o nome do módulo aparece
