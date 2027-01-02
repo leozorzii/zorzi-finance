@@ -53,6 +53,7 @@ export default function HealthPage() {
 function HealthCards() {
   const say = useNotSaved()
   const weights = WEIGHTS.map(([days, value]) => ({
+    daysAgo: days,
     label: shortDate(days),
     value,
     text: `${value.toLocaleString('pt-BR', { minimumFractionDigits: 1 })} kg`,

@@ -16,6 +16,7 @@ import {
 } from '@/lib/api'
 import { onAnswer } from '@/lib/training-queue'
 import { clearAll as clearTraining, forgetMemory } from '@/lib/training-store'
+import { isUnder } from '@/lib/modules'
 import { AuthContext } from './auth-context'
 import { LoginScreen } from './login-screen'
 
@@ -79,7 +80,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const offline = state.status === 'authenticated' && state.hiddenBecause !== undefined
   // Só os treinos continuam à vista sem o servidor: o que eles mostram já está no aparelho.
   // Calculado no desenho, e não num efeito, para finanças não piscarem ao navegar.
-  const hidden = offline && pathname !== '/treinos' && !pathname.startsWith('/treinos/')
+  const hidden = offline && !isUnder(pathname, '/treinos')
 
   const forget = useCallback(() => {
     void queryClient.cancelQueries()

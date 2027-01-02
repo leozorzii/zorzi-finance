@@ -151,6 +151,7 @@ distância pede um campo novo no banco e na API, num PR de backend, depois.
 | Exercício com carga | A maior carga já registrada, com as repetições e o dia |
 | Peso do corpo | O maior número de repetições numa série |
 | Empate | Fica o mais antigo |
+| Exercício com séries com e sem carga | A unidade é o quilo: série sem carga não entra no recorde nem na evolução |
 | Treino excluído ou corrigido | O recorde é recalculado; nada é gravado |
 
 ### Evolução de carga

@@ -12,6 +12,12 @@ describe('moduleForPath', () => {
     expect(idFor('/treinos/historico')).toBe('training')
   })
 
+  it('ignora maiúsculas, como o roteador e as seções', () => {
+    expect(idFor('/TREINOS')).toBe('training')
+    expect(idFor('/Treinos/Historico')).toBe('training')
+    expect(idFor('/TREINOSX')).toBe('finance')
+  })
+
   it('compara por trecho inteiro, não por letras', () => {
     expect(idFor('/treinosx')).toBe('finance')
   })

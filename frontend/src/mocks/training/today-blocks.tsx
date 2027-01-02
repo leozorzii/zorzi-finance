@@ -8,7 +8,7 @@ import { Line } from '../charts'
 import { shortDate } from '../dates'
 import { useNotSaved } from '../not-saved'
 import { EXERCISES } from './data'
-import { evolution, pace, record, suggestLoad } from './rules'
+import { evolution, pace, record, suggestLoad, unitOf } from './rules'
 
 const kg = (value: number) => `${value.toLocaleString('pt-BR')} kg`
 const input = cn(controlClass, 'text-base')
@@ -77,8 +77,9 @@ function Suggestions() {
 function Evolution() {
   const [name, setName] = useState(EXERCISES[1].name)
   const { history } = EXERCISES.find((exercise) => exercise.name === name)!
-  const bodyweight = history[0].sets[0].weight === null
+  const bodyweight = unitOf(history) === 'reps'
   const points = evolution(history).map(({ daysAgo, value }) => ({
+    daysAgo,
     label: shortDate(daysAgo),
     value,
     text: bodyweight ? `${value} repetições` : kg(value),

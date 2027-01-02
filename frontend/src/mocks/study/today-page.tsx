@@ -1,6 +1,6 @@
 import { Play, Square } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { primaryButtonClass } from '@/components/field'
+import { ghostButtonClass, primaryButtonClass } from '@/components/field'
 import { cardClass, stepButtonClass } from '@/components/training/styles'
 import { cn } from '@/lib/utils'
 import { Bars } from '../charts'
@@ -60,10 +60,22 @@ function Study({ today }: { today: Date }) {
         <p className="my-2 text-5xl font-semibold tabular-nums tracking-tight">
           {clock(running ? Math.floor((now - running.since) / 1000) : 0)}
         </p>
-        <button type="button" disabled={!running} onClick={stop} className={cn(primaryButtonClass, 'gap-2')}>
-          <Square aria-hidden className="size-4" />
-          Parar e salvar
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={!running} onClick={stop} className={cn(primaryButtonClass, 'gap-2')}>
+            <Square aria-hidden className="size-4" />
+            Parar e salvar
+          </button>
+          {running && (
+            <button type="button" onClick={() => setRunning(null)} className={ghostButtonClass}>
+              Descartar
+            </button>
+          )}
+        </div>
+        {running && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Para iniciar outra matéria, pare e salve ou descarte esta.
+          </p>
+        )}
       </section>
 
       <section aria-label="Meta semanal" className={cardClass}>
@@ -88,7 +100,13 @@ function Study({ today }: { today: Date }) {
                   {duration(done)} de {goal} h
                 </p>
               </div>
-              <button type="button" aria-label={`Iniciar ${name}`} onClick={() => start(id)} className={stepButtonClass}>
+              <button
+                type="button"
+                aria-label={`Iniciar ${name}`}
+                disabled={running !== null}
+                onClick={() => start(id)}
+                className={cn(stepButtonClass, 'disabled:cursor-default disabled:opacity-40')}
+              >
                 <Play aria-hidden className="size-4" />
               </button>
             </li>

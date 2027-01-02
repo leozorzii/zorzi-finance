@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Suspense } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderApp } from '@/test/render-app'
+import { Line } from './charts'
 import { healthModule } from './health/module'
 import { nutritionModule } from './nutrition/module'
 import { studyModule } from './study/module'
@@ -53,6 +54,44 @@ describe('cronômetro fictício', () => {
     expect(stop).toBeDisabled()
     expect(network).not.toHaveBeenCalled()
     expect(localStorage.setItem).not.toHaveBeenCalled()
+  })
+})
+
+describe('cronômetro fictício em andamento', () => {
+  it('não troca de matéria sem a pessoa parar ou descartar', async () => {
+    const user = userEvent.setup()
+    renderApp(
+      <Suspense fallback={null}>
+        <studyModule.Routes />
+      </Suspense>,
+      '/estudos',
+    )
+    await user.click(await screen.findByRole('button', { name: 'Iniciar Inglês' }))
+    const timer = screen.getByRole('region', { name: 'Cronômetro' })
+
+    for (const button of screen.getAllByRole('button', { name: /^Iniciar / })) expect(button).toBeDisabled()
+    expect(timer).toHaveTextContent('Para iniciar outra matéria, pare e salve ou descarte esta.')
+    expect(timer).toHaveTextContent('Inglês')
+
+    await user.click(screen.getByRole('button', { name: 'Descartar' }))
+    for (const button of screen.getAllByRole('button', { name: /^Iniciar / })) expect(button).toBeEnabled()
+    expect(screen.queryByRole('status', { name: /nada é salvo/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('gráfico de peso', () => {
+  it('posiciona pela data e escreve todos os valores', () => {
+    const point = (daysAgo: number, value: number) => ({ daysAgo, value, label: `há ${daysAgo}`, text: `${value} kg` })
+    const { container } = render(<Line name="Peso" points={[point(30, 70), point(27, 71), point(0, 72)]} />)
+
+    const [a, b, c] = [...container.querySelectorAll('circle')].map((circle) => Number(circle.getAttribute('cx')))
+    expect((b - a) / (c - a)).toBeCloseTo(0.1)
+    expect(screen.getByRole('list', { name: 'Valores de Peso' })).toHaveTextContent('há 27: 71 kg')
+  })
+
+  it('aceita um ponto só', () => {
+    const { container } = render(<Line name="Peso" points={[{ daysAgo: 3, value: 70, label: 'x', text: '70 kg' }]} />)
+    expect(container.querySelector('circle')).toHaveAttribute('cx', '150')
   })
 })
 

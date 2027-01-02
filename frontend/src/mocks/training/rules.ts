@@ -37,10 +37,23 @@ const heaviest = (sets: DoneSet[]) =>
     (set.weight ?? 0) > (best.weight ?? 0) || (set.weight === best.weight && set.reps > best.reps) ? set : best,
   )
 
+/** Uma unidade por exercício: se alguma série dele teve carga, é em quilos; senão, em repetições. */
+export function unitOf(history: Done[]): 'kg' | 'reps' {
+  return history.some((day) => day.sets.some((set) => set.weight !== null)) ? 'kg' : 'reps'
+}
+
+/** Os dias que entram na comparação: em quilos, só as séries com carga (e os dias que têm alguma). */
+function comparable(history: Done[]): Done[] {
+  if (unitOf(history) === 'reps') return history
+  return history
+    .map(({ daysAgo, sets }) => ({ daysAgo, sets: sets.filter((set) => set.weight !== null) }))
+    .filter((day) => day.sets.length > 0)
+}
+
 /** A maior carga (peso do corpo: mais repetições numa série). No empate, fica o mais antigo. */
 export function record(history: Done[]): (DoneSet & { daysAgo: number }) | null {
   let best: (DoneSet & { daysAgo: number }) | null = null
-  for (const { daysAgo, sets } of [...history].sort((a, b) => b.daysAgo - a.daysAgo)) {
+  for (const { daysAgo, sets } of [...comparable(history)].sort((a, b) => b.daysAgo - a.daysAgo)) {
     const top = heaviest(sets)
     const value = (set: DoneSet) => set.weight ?? set.reps
     if (!best || value(top) > value(best)) best = { ...top, daysAgo }
@@ -50,7 +63,7 @@ export function record(history: Done[]): (DoneSet & { daysAgo: number }) | null 
 
 /** O melhor de cada um dos últimos 12 dias em que o exercício foi feito, do mais antigo ao mais recente. */
 export function evolution(history: Done[]): { daysAgo: number; value: number }[] {
-  return [...history]
+  return [...comparable(history)]
     .sort((a, b) => a.daysAgo - b.daysAgo)
     .slice(0, 12)
     .reverse()
