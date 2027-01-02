@@ -46,7 +46,7 @@ function Sessions() {
                 {when} · {duration(session.minutes)}
               </p>
             </div>
-            <ItemActions item={`sessão de ${name}, ${when}`}>
+            <ItemActions item={`sessão de ${name}, ${when}`} className="text-right [&>div]:justify-end">
               <button
                 type="button"
                 aria-label={`Excluir sessão de ${name}, ${when}`}

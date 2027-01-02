@@ -130,18 +130,7 @@ export function FixedCard({
         <PaymentForm expected={item.expected} busy={busy} onSubmit={(data) => run(actions.pay(data))} onCancel={close} />
       ) : (
         <div className="mt-auto flex flex-wrap gap-2">
-          {payment ? (
-            <ItemActions item={`pagamento de ${item.name}`}>
-              <ConfirmButton
-                label="Desmarcar"
-                ariaLabel={`Desmarcar pagamento de ${item.name}`}
-                question="Voltar este mês para em aberto?"
-                confirmLabel="Sim, desmarcar"
-                disabled={busy}
-                onConfirm={() => run(actions.unpay())}
-              />
-            </ItemActions>
-          ) : (
+          {!payment && (
             <button
               type="button"
               aria-label={`Marcar como pago: ${item.name}`}
@@ -151,27 +140,39 @@ export function FixedCard({
               Marcar como pago
             </button>
           )}
-          {!closed && !item.ended && (
-            <>
-              <ItemActions item={item.name}>
-                <button
-                  type="button"
-                  aria-label={`Editar ${item.name}`}
-                  className={ghostButtonClass}
-                  onClick={() => setForm('edit')}
-                >
-                  Editar
-                </button>
+          {(payment || (!closed && !item.ended)) && (
+            <ItemActions item={item.name}>
+              {payment && (
                 <ConfirmButton
-                  label="Encerrar"
-                  ariaLabel={`Encerrar ${item.name}`}
-                  question="Encerrar a partir do mês atual?"
-                  confirmLabel="Sim, encerrar"
+                  label="Desmarcar"
+                  ariaLabel={`Desmarcar pagamento de ${item.name}`}
+                  question="Voltar este mês para em aberto?"
+                  confirmLabel="Sim, desmarcar"
                   disabled={busy}
-                  onConfirm={() => run(actions.end())}
+                  onConfirm={() => run(actions.unpay())}
                 />
-              </ItemActions>
-            </>
+              )}
+              {!closed && !item.ended && (
+                <>
+                  <button
+                    type="button"
+                    aria-label={`Editar ${item.name}`}
+                    className={ghostButtonClass}
+                    onClick={() => setForm('edit')}
+                  >
+                    Editar
+                  </button>
+                  <ConfirmButton
+                    label="Encerrar"
+                    ariaLabel={`Encerrar ${item.name}`}
+                    question="Encerrar a partir do mês atual?"
+                    confirmLabel="Sim, encerrar"
+                    disabled={busy}
+                    onConfirm={() => run(actions.end())}
+                  />
+                </>
+              )}
+            </ItemActions>
           )}
         </div>
       )}
