@@ -140,4 +140,26 @@ describe('Gerenciar exercícios', () => {
       ]),
     )
   })
+
+  it('arquivado some da cópia do aparelho mesmo sem conseguir buscar o pacote de novo', async () => {
+    const user = userEvent.setup()
+    const data = startData()
+    const [exercise] = data.exercises
+    store.saveStartData(data)
+    mockApi({
+      'GET /workouts/templates': () => [],
+      'GET /workouts/exercises': () => [exercise],
+      'GET /workouts/start-data': () => new Response('{"detail":"Fora do ar."}', { status: 503 }),
+      [`PATCH /workouts/exercises/${exercise.id}`]: () => ({ ...exercise, archived: true }),
+    })
+    renderApp(<TemplatesPage />)
+
+    await openManager(user)
+    await user.click(screen.getByRole('button', { name: `Arquivar ${exercise.name}` }))
+
+    await waitFor(() => expect(store.readStartData()?.exercises.map((e) => e.id)).not.toContain(exercise.id))
+    expect(
+      store.readStartData()?.templates.flatMap((t) => t.exercises).filter((e) => e.exercise_id === exercise.id),
+    ).toSatisfy((list: { archived: boolean }[]) => list.every((e) => e.archived))
+  })
 })

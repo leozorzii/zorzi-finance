@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react'
 import { queryKeys } from '@/lib/query-keys'
+import { refreshStartData } from '@/lib/start-data'
 import * as queue from '@/lib/training-queue'
 import * as store from '@/lib/training-store'
-import { getStartData } from '@/lib/workouts-api'
 import { syncThemeColor } from '@/theme/theme-color'
 
 const RETRY_EVERY_MS = 30_000
@@ -21,11 +21,7 @@ export function useStartData() {
   useSyncExternalStore(store.subscribe, store.storeVersion)
   const query = useQuery({
     queryKey: queryKeys.trainingStartData,
-    queryFn: async () => {
-      const data = await getStartData()
-      store.saveStartData(data)
-      return data
-    },
+    queryFn: refreshStartData,
     // Sem isso o TanStack Query pausa a consulta sem rede, e o esqueleto não acaba.
     networkMode: 'always',
   })
@@ -42,6 +38,7 @@ export function useTrainingSync() {
     }
     const unsubscribe = queue.onAnswer(() => {
       void client.invalidateQueries({ queryKey: queryKeys.trainingStartData })
+      void client.invalidateQueries({ queryKey: queryKeys.trainingHistory })
     })
     const timer = window.setInterval(() => {
       if (queue.unsentCount() > 0) send()

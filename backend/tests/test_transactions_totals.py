@@ -5,6 +5,7 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event, insert
 from sqlalchemy.orm import Session
 
 from app.models import Account, Category, Transaction
@@ -79,3 +80,38 @@ def test_the_period_follows_the_basis(
 
     assert totals(client, **march) == ("0.00", "-9.90")
     assert totals(client, **march, basis="effective_date") == ("0.00", "0.00")
+
+
+def test_a_write_in_the_middle_of_the_read_does_not_split_rows_from_totals(
+    client: TestClient, session: Session, account: Account
+) -> None:
+    add(session, account, "-10.00")
+    written = []
+
+    def write_before_the_page(connection, cursor, statement, parameters, context, executemany):
+        if written or "LIMIT" not in statement or "transactions" not in statement:
+            return
+        written.append(True)
+        connection.execute(
+            insert(Transaction).values(
+                account_id=account.id,
+                amount=Decimal("-20.00"),
+                type="debit",
+                date=date(2026, 3, 10),
+                effective_date=date(2026, 3, 10),
+                source="manual",
+                description="Outra",
+                dedup_hash="no-meio",
+            )
+        )
+
+    engine = session.get_bind()
+    event.listen(engine, "before_cursor_execute", write_before_the_page)
+    try:
+        body = client.get("/transactions").json()
+    finally:
+        event.remove(engine, "before_cursor_execute", write_before_the_page)
+
+    assert written
+    assert body["total"] == len(body["items"])
+    assert Decimal(body["total_out"]) == sum(Decimal(item["amount"]) for item in body["items"])

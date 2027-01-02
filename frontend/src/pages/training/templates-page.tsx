@@ -8,6 +8,7 @@ import { cardClass, fieldClass, linkButtonClass, stepButtonClass } from '@/compo
 import { ApiError } from '@/lib/api'
 import { queryKeys } from '@/lib/query-keys'
 import * as api from '@/lib/workouts-api'
+import { applyExercise } from '@/lib/training-store'
 import type { Exercise, Template, WorkoutKind } from '@/types/workouts'
 
 const MAX_SETS = 20
@@ -56,7 +57,14 @@ function AddExercise({
     },
     onSuccess: (exercise) => exercise && add(exercise),
   })
-  const reactivate = useMutation({ networkMode: 'always', mutationFn: api.reactivateExercise, onSuccess: add })
+  const reactivate = useMutation({
+    networkMode: 'always',
+    mutationFn: api.reactivateExercise,
+    onSuccess: (exercise) => {
+      applyExercise(exercise)
+      add(exercise)
+    },
+  })
   const submit = () => {
     const typed = name.trim()
     if (!typed) return
