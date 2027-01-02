@@ -1,6 +1,7 @@
 import type { AppModule } from '@/lib/modules'
 import { healthModule } from './health/module'
 import { nutritionModule } from './nutrition/module'
+import { studyModule } from './study/module'
 
 /**
  * Módulos que só têm dados inventados (spec 0131). A única porta de entrada deles no app.
@@ -8,4 +9,4 @@ import { nutritionModule } from './nutrition/module'
  * Primeira trava: sem `VITE_DEMO_MOCKS=1`, o `vite.config.ts` troca este arquivo por
  * `registry.off.ts`, e nada daqui entra no pacote. A segunda (usuário `demo`) está em `use-modules.ts`.
  */
-export const MOCK_MODULES: AppModule[] = [healthModule, nutritionModule]
+export const MOCK_MODULES: AppModule[] = [healthModule, nutritionModule, studyModule]

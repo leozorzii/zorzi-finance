@@ -1,0 +1,48 @@
+import { useState } from 'react'
+import { ghostButtonClass } from '@/components/field'
+import { cardClass } from '@/components/training/styles'
+import { longDate } from '../dates'
+import { MockPage } from '../mock-page'
+import { useNotSaved } from '../not-saved'
+import { sessions, subjectOf } from './data'
+import { duration } from './format'
+
+export default function SessionsPage() {
+  return (
+    <MockPage title="Sessões">
+      <Sessions />
+    </MockPage>
+  )
+}
+
+function Sessions() {
+  const say = useNotSaved()
+  const [all] = useState(() => sessions(new Date()))
+  return (
+    <ul className={cardClass}>
+      {all.map((session) => {
+        const { name, icon: Icon } = subjectOf(session.subject)
+        const when = `${longDate(session.daysAgo)}, às ${session.start}`
+        return (
+          <li key={when} className="flex items-center gap-3 border-t border-border py-2 first:border-t-0">
+            <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">{name}</p>
+              <p className="text-xs text-muted-foreground">
+                {when} · {duration(session.minutes)}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label={`Excluir sessão de ${name}, ${when}`}
+              className={ghostButtonClass}
+              onClick={() => say('Excluir sessão')}
+            >
+              Excluir
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
