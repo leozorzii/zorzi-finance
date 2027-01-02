@@ -35,6 +35,12 @@ export function RulesSection({
   const rules = useQuery({ queryKey: queryKeys.rules, queryFn: fetchRules })
   const categories = useCategories()
   const [open, setOpen] = useState(defaultOpen)
+  // O endereço pode passar a pedir as regras com a página já aberta. Depois disso dá para fechar.
+  const [asked, setAsked] = useState(defaultOpen)
+  if (asked !== defaultOpen) {
+    setAsked(defaultOpen)
+    if (defaultOpen) setOpen(true)
+  }
   // Quando o elemento com foco some da tela (formulário fechado, regra excluída), o foco vai para
   // o título: sem isso o navegador o devolve ao início da página.
   const heading = useRef<HTMLHeadingElement>(null)
@@ -69,7 +75,11 @@ export function RulesSection({
   }
 
   return (
-    <section id="regras" aria-labelledby="regras-titulo" className="flex flex-col gap-4">
+    <section
+      id="regras"
+      aria-labelledby="regras-titulo"
+      className="flex scroll-mt-[calc(var(--navbar-h)+1rem)] flex-col gap-4"
+    >
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
           <h2 id="regras-titulo" ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">

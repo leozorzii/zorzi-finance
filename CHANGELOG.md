@@ -10,9 +10,7 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 - Finanças ficou com 4 seções (Início, Lançamentos, Planejar e Investir). Categorias, Contas e Senha abrem pela
   engrenagem no topo; as regras ficam dentro de Categorias; gastos fixos e parcelas, em Compromissos; e o
   histórico de importações também aparece em Contas. Os endereços antigos continuam funcionando (#140)
-- Finanças passou a ter 5 seções no menu (Visão geral, Transações, Planejar, Investir e Ajustes), com abas no
-  alto; os endereços não mudaram. No celular acabou o "Mais", e a troca de módulo abre uma folha acima do
-  rodapé (#131)
+- No celular acabou o "Mais" do rodapé, e a troca de módulo abre uma folha acima dele (#131)
 - No computador a navegação passou do topo para uma barra lateral, com as páginas agrupadas; em telas médias ela
   mostra só os ícones. No celular a barra do rodapé continua igual (#126)
 - Cores novas no app inteiro, no claro e no escuro: marinho, névoa e menta (#117)

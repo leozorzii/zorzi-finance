@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router'
+import { useRef, useState } from 'react'
 import { CategoryForm } from '@/components/categories/category-form'
 import { RulesSection, type RuleEditing } from '@/components/rules/rules-section'
 import { CategoryBadge } from '@/components/category-chip'
 import { ConfirmButton } from '@/components/confirm-button'
 import { ghostButtonClass, primaryButtonClass, StateMessage } from '@/components/field'
+import { useScrollToHash } from '@/hooks/use-scroll-to-hash'
 import { useCategories } from '@/hooks/use-reference-data'
 import { createCategory, deleteCategory, fetchRules, updateCategory } from '@/lib/api-client'
 import { invalidateCategoryData, queryKeys } from '@/lib/query-keys'
@@ -25,13 +25,7 @@ export function CategoriesPage() {
   const categories = useCategories()
   const rules = useQuery({ queryKey: queryKeys.rules, queryFn: fetchRules })
   const [editingRule, setEditingRule] = useState<RuleEditing>(null)
-  const { hash } = useLocation()
-  const toRules = hash === '#regras'
-  // O roteador não rola até o `#`: quem chega por um endereço antigo de regras desce até elas.
-  const ready = categories.isSuccess
-  useEffect(() => {
-    if (toRules && ready) document.getElementById('regras')?.scrollIntoView()
-  }, [toRules, ready])
+  const toRules = useScrollToHash('regras', !categories.isPending && !rules.isPending)
   const [editing, setEditing] = useState<Category | 'new' | null>(null)
   // Quando o elemento com foco some da tela, o foco vai para o título.
   const heading = useRef<HTMLHeadingElement>(null)

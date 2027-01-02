@@ -2,6 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Link } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockApi } from '@/test/fetch-mock'
 import { renderApp } from '@/test/render-app'
@@ -110,6 +111,25 @@ describe('CategoriesPage', () => {
     await user.click(rule)
 
     expect(screen.getByRole('form', { name: 'Editar regra Cinema' })).toBeInTheDocument()
+  })
+
+  it('abre a lista de regras quando o endereço passa a pedir por elas', async () => {
+    const rule = { id: 'r1', name: 'Cinema', conditions: [], category_id: 'c1', is_active: true, problem: null }
+    mockApi({ ...base, 'GET /rules': () => [rule] })
+    const user = userEvent.setup()
+    renderApp(
+      <>
+        <Link to="/categorias#regras">ir às regras</Link>
+        <CategoriesPage />
+      </>,
+      '/categorias',
+    )
+    const toggle = await screen.findByRole('button', { name: /Ver a ordem das regras/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(screen.getByRole('link', { name: 'ir às regras' }))
+
+    expect(screen.getByRole('region', { name: 'Lista de regras' })).toBeInTheDocument()
   })
 
   it('diz por que não excluiu', async () => {
