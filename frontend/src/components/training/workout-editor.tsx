@@ -1,10 +1,12 @@
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Field, ghostButtonClass } from '@/components/field'
 import { fromServer, payload } from '@/lib/training-queue'
 import { newRecord, nextStamp } from '@/lib/training-store'
 import type { LocalWorkout } from '@/lib/training-store'
 import { parseReps, parseWeight, stepReps, stepWeight, todayInSaoPaulo, weightText } from '@/lib/workout-values'
-import { putWorkout } from '@/lib/workouts-api'
+import { queryKeys } from '@/lib/query-keys'
+import { listExercises, putWorkout } from '@/lib/workouts-api'
 import { ApiError } from '@/lib/api'
 import type { WorkoutRead } from '@/types/workouts'
 import { EffortNote } from './effort-note'
@@ -28,10 +30,11 @@ export function WorkoutEditor({
   onCancel: () => void
 }) {
   const [base] = useState(() => fromServer(workout, { exercises: [] } as unknown as LocalWorkout))
-  const [rows, setRows] = useState<Row[][]>(() =>
-    base.exercises.map((e) =>
-      e.sets.map((s) => ({ id: s.id, reps: String(s.reps), weight: weightText(s.weight_kg) })),
-    ),
+  const [exercises, setExercises] = useState(() =>
+    base.exercises.map((exercise) => ({
+      exercise,
+      rows: exercise.sets.map<Row>((s) => ({ id: s.id, reps: String(s.reps), weight: weightText(s.weight_kg) })),
+    })),
   )
   const [day, setDay] = useState(workout.day)
   const [title, setTitle] = useState(workout.title)
@@ -42,9 +45,19 @@ export function WorkoutEditor({
   const [saving, setSaving] = useState(false)
   const activity = workout.kind === 'activity'
   const today = todayInSaoPaulo()
+  // Para acrescentar o que foi feito e não ficou registrado. Arquivado não é oferecido.
+  const known = useQuery({
+    queryKey: queryKeys.trainingExercises,
+    queryFn: listExercises,
+    networkMode: 'always',
+    enabled: !activity,
+  })
+  const others = (known.data ?? []).filter(
+    (e) => !e.archived && !exercises.some(({ exercise }) => exercise.exercise_id === e.id),
+  )
 
-  const sets = rows.map((list) =>
-    list.map((row) => {
+  const sets = exercises.map(({ rows }) =>
+    rows.map((row) => {
       const reps = parseReps(row.reps)
       const weight = parseWeight(row.weight)
       return 'value' in reps && 'value' in weight ? { reps: reps.value, weight_kg: weight.value } : null
@@ -52,14 +65,15 @@ export function WorkoutEditor({
   )
   const duration = Number(minutes)
   const validDuration = /^\d{1,3}$/.test(minutes) && duration >= 1 && duration <= 600
-  const count = rows.reduce((total, list) => total + list.length, 0)
+  const count = exercises.reduce((total, { rows }) => total + rows.length, 0)
   const valid =
     day >= '2000-01-01' &&
     day <= today &&
     title.trim() !== '' &&
     (activity ? validDuration : count > 0 && sets.every((list) => list.every(Boolean)))
 
-  const change = (exercise: number, list: Row[]) => setRows(rows.map((old, i) => (i === exercise ? list : old)))
+  const change = (index: number, rows: Row[]) =>
+    setExercises(exercises.map((old, i) => (i === index ? { ...old, rows } : old)))
 
   const save = async () => {
     setSaving(true)
@@ -73,10 +87,13 @@ export function WorkoutEditor({
       duration_minutes: activity ? duration : workout.duration_minutes,
       effort: effort ? Number(effort) : null,
       note: note.trim() || null,
-      exercises: base.exercises.map((exercise, i) => ({
-        ...exercise,
-        sets: rows[i].map((row, j) => ({ id: row.id, seq: 0, ...sets[i][j]! })),
-      })),
+      // Exercício sem série nenhuma não vai: nada foi feito nele.
+      exercises: exercises
+        .map(({ exercise, rows }, i) => ({
+          ...exercise,
+          sets: rows.map((row, j) => ({ id: row.id, seq: 0, ...sets[i][j]! })),
+        }))
+        .filter((exercise) => exercise.sets.length > 0),
     }
     try {
       const { seq } = nextStamp()
@@ -142,14 +159,14 @@ export function WorkoutEditor({
           </Field>
         </>
       )}
-      {base.exercises.map((exercise, i) => (
+      {exercises.map(({ exercise, rows }, i) => (
         <fieldset key={exercise.exercise_id} className={`${cardClass} m-0 flex min-w-0 flex-col gap-3`}>
           <legend className="sr-only">{exercise.name}</legend>
           <p aria-hidden className="font-semibold">
             {exercise.name}
           </p>
-          {rows[i].map((row, j) => {
-            const set = (over: Partial<Row>) => change(i, rows[i].map((r) => (r.id === row.id ? { ...r, ...over } : r)))
+          {rows.map((row, j) => {
+            const set = (over: Partial<Row>) => change(i, rows.map((r) => (r.id === row.id ? { ...r, ...over } : r)))
             const reps = parseReps(row.reps)
             const weight = parseWeight(row.weight)
             return (
@@ -159,7 +176,7 @@ export function WorkoutEditor({
                   label="Repetições"
                   unit="reps"
                   value={row.reps}
-                  error={'error' in reps ? reps.error : null}
+                  error={row.reps && 'error' in reps ? reps.error : null}
                   onChange={(value) => set({ reps: value })}
                   onStep={(direction) => set({ reps: stepReps(row.reps, direction) })}
                 />
@@ -173,7 +190,7 @@ export function WorkoutEditor({
                   onChange={(value) => set({ weight: value })}
                   onStep={(direction) => set({ weight: stepWeight(row.weight, direction) })}
                 />
-                <button type="button" className={ghostButtonClass} onClick={() => change(i, rows[i].filter((r) => r.id !== row.id))}>
+                <button type="button" className={ghostButtonClass} onClick={() => change(i, rows.filter((r) => r.id !== row.id))}>
                   Remover série {j + 1}
                 </button>
               </div>
@@ -183,14 +200,41 @@ export function WorkoutEditor({
             type="button"
             className={ghostButtonClass}
             onClick={() => {
-              const last = rows[i].at(-1) ?? { reps: '', weight: '' }
-              change(i, [...rows[i], { ...last, id: crypto.randomUUID() }])
+              const last = rows.at(-1) ?? { reps: '', weight: '' }
+              change(i, [...rows, { ...last, id: crypto.randomUUID() }])
             }}
           >
             + série
           </button>
         </fieldset>
       ))}
+      {!activity && others.length > 0 && (
+        <select
+          aria-label="+ exercício"
+          className={fieldClass}
+          value=""
+          onChange={(event) => {
+            const added = others.find((e) => e.id === event.target.value)
+            if (!added) return
+            const exercise = {
+              exercise_id: added.id,
+              name: added.name,
+              planned: 1,
+              target_reps: null,
+              reference: [],
+              sets: [],
+            }
+            setExercises([...exercises, { exercise, rows: [{ id: crypto.randomUUID(), reps: '', weight: '' }] }])
+          }}
+        >
+          <option value="">+ exercício</option>
+          {others.map((exercise) => (
+            <option key={exercise.id} value={exercise.id}>
+              {exercise.name}
+            </option>
+          ))}
+        </select>
+      )}
       <div className={`${cardClass} flex flex-col gap-3`}>
         <EffortNote effort={effort} note={note} onEffort={setEffort} onNote={setNote} />
       </div>

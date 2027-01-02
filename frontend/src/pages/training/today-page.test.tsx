@@ -151,6 +151,19 @@ describe('Hoje', () => {
     expect(store.listDrafts().map((d) => d.workout.id)).toEqual([first])
   })
 
+  it('exercício arquivado que ainda está na ficha não entra no registro', () => {
+    const plan = template({
+      exercises: [
+        { exercise_id: 'supino', name: 'Supino', archived: false, sets: 2, target_reps: 10 },
+        { exercise_id: 'velho', name: 'Crucifixo', archived: true, sets: 2, target_reps: 10 },
+      ],
+    })
+
+    startStrength(plan, '2027-01-01', startData({ templates: [plan] }))
+
+    expect(store.listDrafts()[0].workout.exercises.map((e) => e.name)).toEqual(['Supino'])
+  })
+
   it('treino sem exercício nenhum aponta para as fichas', async () => {
     const user = userEvent.setup()
     open(startData({ exercises: [] }))
