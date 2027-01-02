@@ -263,3 +263,28 @@ def test_orphan_link_is_suggested_and_can_be_linked_again(
     assert body["payment_id"] in suggested
     assert client.post("/bill-payments/links", json=body).status_code == 201
     assert len(client.get("/bill-payments").json()["links"]) == 1
+
+
+def test_batch_link_refuses_a_pair_that_is_no_longer_the_only_one(
+    client: TestClient, session: Session, accounts
+) -> None:
+    checking, card = accounts
+    other = Account(
+        name="Outro cartão", type="credit_card", institution="nubank", closing_day=3, due_day=10
+    )
+    session.add(other)
+    session.commit()
+    load(session, checking, statement(("10/01/2026", "200.00")))
+    for account in (card, other):
+        load(session, account, card_file(("2026-01-10", "Pagamento recebido", "- 200,00")))
+    first = client.get("/bill-payments").json()["suggestions"][0]
+    body = {
+        "payment_id": first["payment"]["transaction_id"],
+        "receipt_id": first["receipt"]["transaction_id"],
+    }
+
+    refused = client.post("/bill-payments/links", json=body | {"require_unique": True})
+    assert refused.status_code == 409
+    assert "mais de uma" in refused.json()["detail"]
+    # A escolha à mão continua valendo para o caso ambíguo.
+    assert client.post("/bill-payments/links", json=body).status_code == 201

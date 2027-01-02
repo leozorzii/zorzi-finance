@@ -13,6 +13,15 @@ import type { PaymentSide, PaymentSuggestion } from '@/types/api'
 const { moneyExact } = makeFormatters()
 const money = (value: string) => moneyExact(toNumber(value))
 
+/** As sugestões sem dúvida: um só candidato, que também não serve para outro pagamento. */
+function singlePairs(suggestions: PaymentSuggestion[]): PaymentSuggestion[] {
+  const uses = new Map<string, number>()
+  for (const { receipt } of suggestions) uses.set(receipt.transaction_id, (uses.get(receipt.transaction_id) ?? 0) + 1)
+  return groupByPayment(suggestions)
+    .filter(([first, ...rest]) => rest.length === 0 && !first.ambiguous && uses.get(first.receipt.transaction_id) === 1)
+    .map(([first]) => first)
+}
+
 /** Sugestões, pares ligados e pagamentos sem par. */
 export function BillPaymentsPanel() {
   const queryClient = useQueryClient()
@@ -25,12 +34,29 @@ export function BillPaymentsPanel() {
     onSettled: refresh,
   })
   const unlink = useMutation({ mutationFn: unlinkBillPayment, onSettled: refresh })
-  const busy = link.isPending || unlink.isPending
+  // Em sequência, pelo mesmo endereço de sempre: o servidor confere cada par. Para na primeira falha.
+  const batch = useMutation({
+    mutationFn: async (pairs: PaymentSuggestion[]) => {
+      let linked = 0
+      for (const { payment, receipt } of pairs) {
+        try {
+          await linkBillPayment(payment.transaction_id, receipt.transaction_id, true)
+        } catch (error) {
+          throw new Error(`${linked} de ${pairs.length} ligadas. ${(error as Error).message}`, { cause: error })
+        }
+        linked += 1
+      }
+    },
+    onSettled: refresh,
+  })
+  const busy = link.isPending || unlink.isPending || batch.isPending
+  const single = data.data ? singlePairs(data.data.suggestions) : []
 
   return (
     <div className="flex flex-col gap-4">
       {link.isError && <StateMessage tone="error">{link.error.message}</StateMessage>}
       {unlink.isError && <StateMessage tone="error">{unlink.error.message}</StateMessage>}
+      {batch.isError && <StateMessage tone="error">{batch.error.message}</StateMessage>}
 
       {data.isPending ? (
         <StateMessage>Carregando pagamentos…</StateMessage>
@@ -53,6 +79,19 @@ export function BillPaymentsPanel() {
         <>
           {data.data.suggestions.length > 0 && (
             <Section title="Sugestões para confirmar">
+              {single.length > 1 && (
+                <li className="flex flex-col items-start gap-2 py-4">
+                  <ConfirmButton
+                    // Lista diferente, confirmação nova: o "Sim" vale só para os pares que estavam na tela.
+                    key={single.map((s) => `${s.payment.transaction_id}:${s.receipt.transaction_id}`).join()}
+                    label={`Ligar as ${single.length} de par único`}
+                    question={`Ligar ${single.length} pagamentos, cada um ao único par sugerido?`}
+                    confirmLabel="Sim, ligar todas"
+                    disabled={busy}
+                    onConfirm={() => batch.mutate(single)}
+                  />
+                </li>
+              )}
               {groupByPayment(data.data.suggestions).map((options) => (
                 <SuggestionItem
                   key={options[0].payment.transaction_id}
@@ -117,6 +156,7 @@ function SuggestionItem({
         <Sides payment={payment} receipt={first.receipt} />
         <BillNote suggestion={first} />
         <ConfirmButton
+          key={first.receipt.transaction_id}
           label="Ligar"
           question="Ligar estes dois lançamentos?"
           confirmLabel="Sim, ligar"

@@ -21,12 +21,13 @@ const daily = (values: number[], format: (value: number) => string) =>
 function Metric(props: { icon: LucideIcon; name: string; value: string; detail: string; children: ReactNode }) {
   const { icon: Icon, name, value, detail, children } = props
   return (
-    <section aria-label={name} className={cardClass}>
+    // No celular, uma linha por medida: o valor de um lado e o desenho do outro.
+    <section aria-label={name} className={cn(cardClass, 'max-sm:grid max-sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)] max-sm:gap-x-3 max-sm:[&>*]:col-start-1 max-sm:[&>figure]:col-start-2 max-sm:[&>figure]:row-span-4 max-sm:[&>figure]:row-start-1 max-sm:[&>figure]:mt-0 max-sm:[&>figure]:self-center')}>
       <h2 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-        <Icon aria-hidden className="size-5" />
+        <Icon aria-hidden className="size-5 shrink-0" />
         {name}
       </h2>
-      <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight">{value}</p>
+      <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight max-sm:text-2xl">{value}</p>
       <p className="text-xs text-muted-foreground">{detail}</p>
       {children}
     </section>
@@ -58,6 +59,13 @@ export default function HealthPage() {
   )
 }
 
+/** Uma frase sobre ontem, a partir do sono. */
+function yesterday() {
+  const difference = SLEEP_MINUTES.at(-1)! - average(SLEEP_MINUTES)
+  if (difference === 0) return 'Ontem você dormiu o mesmo que a sua média.'
+  return `Ontem você dormiu ${Math.abs(difference)} min ${difference < 0 ? 'a menos' : 'a mais'} que a sua média.`
+}
+
 function HealthCards() {
   const weights = WEIGHTS.map(([days, value]) => ({
     daysAgo: days,
@@ -67,6 +75,7 @@ function HealthCards() {
   }))
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <p className="text-lg font-semibold sm:col-span-2 xl:col-span-3">{yesterday()}</p>
       <DailyMetric icon={Footprints} name="Passos" values={STEPS} format={number} />
       <DailyMetric icon={Bed} name="Sono" values={SLEEP_MINUTES} format={hours} />
       <Metric icon={Scale} name="Peso" value={weights.at(-1)!.text} detail={`digitado à mão · última pesagem em ${weights.at(-1)!.label}`}>

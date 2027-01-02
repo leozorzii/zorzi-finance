@@ -6,7 +6,7 @@ import type { DashboardResponse } from '@/types/dashboard'
 const fmt = makeFormatters()
 
 /** Gasto líquido do mês por categoria, da maior para a menor. */
-export function CategoryBars({ data, search }: { data: DashboardResponse; search: string }) {
+export function CategoryBars({ data, search, link = true }: { data: DashboardResponse; search: string; link?: boolean }) {
   const colors = new Map(data.categories.groups.map((group) => [group.id, group.color]))
   const items = data.categories.items
     .map((item) => ({ ...item, value: toNumber(item.values.month) }))
@@ -15,7 +15,7 @@ export function CategoryBars({ data, search }: { data: DashboardResponse; search
   const largest = items[0]?.value ?? 0
 
   return (
-    <HomeCard title="Gasto por categoria" to={`/analise${search}`} action="Ver gráficos">
+    <HomeCard title="Gasto por categoria" to={link ? `/analise${search}` : undefined} action="Ver gráficos">
       {items.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">Nenhum gasto neste mês.</p>
       ) : (

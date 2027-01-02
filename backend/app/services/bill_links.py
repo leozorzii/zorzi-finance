@@ -195,15 +195,25 @@ def load_bill_payments(session: Session) -> BillPayments:
     )
 
 
-def link_payment(session: Session, payment_id: uuid.UUID, receipt_id: uuid.UUID) -> uuid.UUID:
-    """Confirma um par. Só aceita o que o app sugeriria agora (inclusive um caso ambíguo)."""
+def link_payment(
+    session: Session,
+    payment_id: uuid.UUID,
+    receipt_id: uuid.UUID,
+    require_unique: bool = False,
+) -> uuid.UUID:
+    """Confirma um par. Só aceita o que o app sugeriria agora.
+
+    A escolha à mão vale também para um caso ambíguo; o lote (`require_unique`) não.
+    """
     current = load_bill_payments(session)
     candidates = {
-        (s.match.payment.transaction_id, s.match.receipt.transaction_id)
+        (s.match.payment.transaction_id, s.match.receipt.transaction_id): s.match.ambiguous
         for s in current.suggestions
     }
     if (payment_id, receipt_id) not in candidates:
         raise BillLinkError("Este par não está mais disponível. Atualize a página.")
+    if require_unique and candidates[(payment_id, receipt_id)]:
+        raise BillLinkError("Agora há mais de uma correspondência: escolha o par à mão.")
 
     pair_id = uuid.uuid4()
     # A condição no próprio UPDATE impede que duas confirmações ao mesmo tempo usem a mesma ponta.

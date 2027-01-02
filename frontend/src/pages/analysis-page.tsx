@@ -1,10 +1,12 @@
 import { Link } from 'react-router'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
 import { DashboardEmpty, DashboardError, ErrorBanner } from '@/components/dashboard/dashboard-states'
+import { SimpleAnalysis } from '@/components/dashboard/simple-analysis'
 import { SpendingBento } from '@/components/dashboard/spending-bento'
 import { isDashboardEmpty, isMonthEmpty } from '@/components/dashboard/to-bento-props'
 import { useDashboard } from '@/hooks/use-dashboard'
 import { useDashboardParams } from '@/hooks/use-dashboard-params'
+import { useIsWide } from '@/hooks/use-is-wide'
 import { monthTitle } from '@/lib/month-title'
 import { useBankTheme } from '@/theme/bank-theme-context'
 
@@ -12,6 +14,7 @@ import { useBankTheme } from '@/theme/bank-theme-context'
 export function AnalysisPage() {
   const { bank } = useBankTheme()
   const params = useDashboardParams()
+  const wide = useIsWide()
   const { data, isPending, isError, isFetching, refetch } = useDashboard(bank, params.month, params.basis)
   const retry = () => void refetch()
 
@@ -34,7 +37,7 @@ export function AnalysisPage() {
                 e os meses anteriores continuam abaixo.
               </p>
             )}
-            <SpendingBento data={data} />
+            {wide ? <SpendingBento data={data} /> : <SimpleAnalysis data={data} search={params.search} />}
           </>
         )}
       </div>
