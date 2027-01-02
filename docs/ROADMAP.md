@@ -101,6 +101,8 @@ Nada começou. O modelo só é chamado pelo backend e recebe o mínimo de dados 
 
 ## Treinos (módulo à parte, spec 0101, #101)
 
+- [x] Progresso no demo: nível, trilhas, rank e conquistas, só com dados fictícios (#141)
+- [ ] Progresso de verdade: peso corporal e regras no backend
 - [x] Banco e API (#116)
 - [x] Registro no celular: Hoje, Fichas, musculação e atividade, rascunho no aparelho e fila de envio
 - [x] Histórico, divisão semanal na tela, card de anéis e edição de treino antigo

@@ -23,9 +23,19 @@ describe('módulos fictícios', () => {
   const mock = fakeModule()
 
   it('aparecem só para o usuário demo', () => {
-    expect(modulesFor('demo', [mock])).toEqual([...MODULES, mock])
+    expect(modulesFor('demo', [mock]).map((module) => module.id)).toEqual([...MODULES, mock].map((module) => module.id))
     expect(modulesFor('leo', [mock])).toBe(MODULES)
     expect(modulesFor('Demo ', [mock])).toBe(MODULES)
+  })
+
+  it('a demo ganha a seção Progresso em Treinos, que fora dela não existe', () => {
+    const sections = (username: string) =>
+      modulesFor(username, [mock], [{ to: '/treinos/progresso', label: 'Progresso', short: 'Progresso', icon: mock.icon }])
+        .find((module) => module.id === 'training')!
+        .sections.map((section) => section.label)
+
+    expect(sections('demo')).toEqual(['Hoje', 'Histórico', 'Fichas', 'Semana', 'Progresso'])
+    expect(sections('leo')).toEqual(['Hoje', 'Histórico', 'Fichas', 'Semana'])
   })
 
   it('precisam das duas travas', () => {

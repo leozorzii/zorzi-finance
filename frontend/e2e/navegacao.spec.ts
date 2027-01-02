@@ -121,6 +121,8 @@ for (const width of [375, 1440]) {
       for (const [address, back, heading] of [
         ['/saude', 'Ir para Início', 'Início'],
         ['/treinos/nada', 'Ir para Treinos', 'Treinos'],
+        // Seção só do demo: sem as duas travas ela não existe.
+        ['/treinos/progresso', 'Ir para Treinos', 'Treinos'],
       ]) {
         await page.goto(address)
         await expect(title(page)).toHaveText('Página não encontrada')
