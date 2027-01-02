@@ -1,6 +1,6 @@
 import { lazy, useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router'
-import { DemoBlocks } from '@/components/training/demo-blocks'
+import { DemoBlocks, DemoProgress } from '@/components/training/demo-blocks'
 // Sem `lazy`: treinos abre sem o servidor, e aí não dá para baixar mais nada.
 import { NotFoundPage } from '@/components/not-found-page'
 import { useTrainingSync, useTrainingTheme } from '@/hooks/use-training'
@@ -30,6 +30,10 @@ export function TrainingRoutes() {
         <Route path="/treinos/historico" element={<HistoryPage />} />
         <Route path="/treinos/fichas" element={<TemplatesPage />} />
         <Route path="/treinos/semana" element={<WeekPage />} />
+        <Route
+          path="/treinos/progresso"
+          element={<DemoProgress fallback={<NotFoundPage home="/treinos" homeLabel="Treinos" />} />}
+        />
         <Route path="*" element={<NotFoundPage home="/treinos" homeLabel="Treinos" />} />
       </Routes>
       <DemoBlocks pathname={pathname} />
