@@ -28,6 +28,9 @@ class TransactionRead(BaseModel):
 class TransactionList(BaseModel):
     items: list[TransactionRead]
     total: int
+    # De tudo o que o filtro encontra, inclusive o que fica fora dos relatórios (spec 0142).
+    total_in: Money
+    total_out: Money  # com o sinal: zero ou negativo
 
 
 class TransactionCategoryUpdate(BaseModel):

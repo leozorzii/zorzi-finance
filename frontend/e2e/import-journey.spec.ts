@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { chooseFile, confirmImport, createAccount, deleteAccount, undoImport } from './helpers.ts'
+import { chooseFile, confirmImport, createAccount, deleteAccount, openCategory, undoImport } from './helpers.ts'
 import { logIn } from './login.ts'
 
 // Fixtures anonimizadas do backend. Os valores esperados abaixo saem delas.
@@ -30,10 +30,14 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
     await page.getByRole('link', { name: 'Lançamentos', exact: true }).click()
     // O filtro começa no mês atual; o teste escolhe o mês da fixture para não depender de hoje.
     await page.getByLabel('Mês', { exact: true }).fill('2025-01')
-    const category = page.getByRole('combobox', { name: /^Categoria de Papelaria Alfa/ })
+    const category = await openCategory(page, 'Papelaria Alfa')
     await category.selectOption({ label: 'Educação' })
     // O seletor só muda quando a API confirma e a lista é buscada de novo.
     await expect(category.locator('option:checked')).toHaveText('Educação')
+    // O filtro soma tudo o que está listado, inclusive o pagamento de fatura (spec 0142).
+    const totals = page.getByRole('region', { name: 'Totais do filtro' })
+    await expect(totals).toContainText(/Entradas\s*R\$\s500,00/)
+    await expect(totals).toContainText(/Saídas\s*-R\$\s424,50/)
   })
 
   await test.step('ver o painel com a correção', async () => {
