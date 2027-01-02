@@ -1,7 +1,7 @@
 # 0104: módulo de nutrição
 
 - **Issue:** #104
-- **Situação:** rascunho
+- **Situação:** em andamento (banco e API prontos)
 - **Depende de:** #100 (casca de módulos), #101 (de onde vêm o registro no aparelho e a exceção do `AuthGate`) e
   #117 (paleta)
 - **Relacionada:** #110 (sessão mais longa em aparelho de confiança)
@@ -77,7 +77,8 @@ atual**, se estiver a até 3 horas. Fora disso o cartão some, e "ver o dia de o
 
 ### Recentes
 
-Os últimos 5 textos distintos (sem acento e sem caixa) que não são favoritos nem já aparecem em "Ontem". Saem do
+Os últimos 5 textos distintos (sem acento e sem caixa) que não são favoritos nem já aparecem em "Ontem". A API
+devolve até 6, com os valores da última vez, e o aparelho tira o de "Ontem" (que depende da hora dele). Saem do
 histórico, sem cadastro; são o atalho de quem ainda não criou favorito.
 
 ### Favoritos
@@ -122,8 +123,8 @@ Mesmo comportamento dos treinos ([0101](0101-treinos.md#servidor-fora-do-ar)), c
 
 | Resposta do envio | O que a fila faz |
 |---|---|
-| 200 ou 201 | Se o rascunho ainda está na `revision` enviada, remove como enviado; se já mudou, mantém e envia a nova |
-| 409 (conteúdo diferente no servidor) | Para; **manter a deste aparelho** (reenvia com a `revision` do servidor + 1) ou **usar a do servidor** |
+| 200 ou 201 | Guarda a `version` como `base_version`. Se o rascunho ainda está no `device_seq` enviado, remove como enviado; se já mudou, mantém e envia a nova |
+| 409 (mudou em outro aparelho) | Para; mostra as duas versões: **manter a deste aparelho** (reenvia com a `version` do servidor como `base_version`) ou **usar a do servidor** |
 | Sem resposta, tempo esgotado ou 5xx | Guarda e tenta de novo |
 | 401 | Pausa e mantém o rascunho |
 | 410 (excluída) | Para; **descartar** ou **salvar de novo** (id novo) |
@@ -152,12 +153,13 @@ aberto de novo.
 
 ## Modelo de dados
 
-Migração nova (a próxima livre; hoje `0015`). Chaves UUID, sem recurso exclusivo do SQLite.
+Migrações `0016` e `0017`. Chaves UUID, sem recurso exclusivo do SQLite.
 
 | Tabela | Colunas | Restrições |
 |---|---|---|
-| `meals` | `id` **gerado no aparelho**, `day` (date), `eaten_at` (time), `text`, `kcal` (int, opcional), `protein_g` (`Numeric(5,1)`, opcional), `revision` (int), `created_at` | faixas de `kcal`, `protein_g` e `revision > 0`; índice em `day` |
-| `meal_favorites` | `id`, `text`, `text_key`, `kcal`, `protein_g`, `last_used_at` | `text_key` único |
+| `meals` | `id` **gerado no aparelho**, `day` (date), `eaten_at` (time), `text`, `kcal` (int, opcional), `protein_g` (`Numeric(5,1)`, opcional), `version`, `device_id` (quem gravou por último), `created_at` | faixas de `kcal`, `protein_g` e `version > 0`; índice em `day` |
+| `meal_device_seqs` | `meal_id` (CASCADE), `device_id`, `device_seq`: a maior sequência confirmada de cada aparelho | chave (`meal_id`, `device_id`) |
+| `meal_favorites` | `id`, `text`, `text_key`, `kcal`, `protein_g`, `last_used_at`, `version` | `text_key` único |
 | `deleted_meals` | `id` da refeição, `deleted_at` | um envio atrasado não ressuscita |
 
 Não há ligação entre refeição e favorito: a refeição guarda cópia dos valores. Para a ordem de uso, ao **criar** uma
@@ -170,32 +172,44 @@ Tudo atrás do portão de acesso. Arquivos próprios (`models/meal.py`, `schemas
 
 | Rota | Faz | Respostas |
 |---|---|---|
-| `GET /nutrition/start-data` | Favoritos, recentes, refeições de hoje e de ontem | 200 |
-| `GET /nutrition/meals?before=&limit=` | Histórico por dias inteiros (`limit` de dias, até 31) | 200 |
+| `GET /nutrition/start-data` | O "hoje" do servidor (`today`), favoritos, recentes, refeições de hoje e de ontem | 200 |
+| `GET /nutrition/meals?before=&limit=` | Histórico por dias inteiros (`limit` de dias com refeições, até 31; `before` é uma data, que fica de fora) | 200 |
 | `PUT /nutrition/meals/{id}` | Cria ou substitui a refeição | 201, 200, 409, 410, 413, 422 |
 | `DELETE /nutrition/meals/{id}` | Exclui e marca, mesmo um id nunca visto | 204 |
-| `GET`, `POST /nutrition/favorites`; `PUT`, `DELETE /nutrition/favorites/{id}` | Favoritos | 404, 409, 422 |
+| `GET`, `POST /nutrition/favorites`; `PUT`, `DELETE /nutrition/favorites/{id}` | Favoritos; o `PUT` leva `base_version` | 404, 409 (nome repetido ou mudou em outro aparelho), 422 |
 
 Campo desconhecido é 422; o `PUT` usa teto de corpo de 16 KB (`core/body_limit.py`).
 
-### Reenviar sem duplicar
+### Reenviar sem duplicar nem atropelar
 
-A refeição é pequena e independente, então o protocolo é mais simples que o dos treinos. Cada uma leva uma
-`revision` que o aparelho aumenta a cada mudança (ao corrigir, parte da revisão recebida do servidor).
+Decisão do dono (#153): quando o mesmo registro é editado no celular e no computador, **o app avisa e deixa escolher
+qual versão fica**. O corpo do `PUT` leva a refeição inteira, mais `device_id` (um UUID do aparelho), `device_seq`
+(contador do aparelho, que sobe a cada mudança) e `base_version` (a `version` que o aparelho conhecia; 0 para uma
+refeição nova). É o mesmo protocolo dos treinos ([0101](0101-treinos.md#reenvio-sem-duplicar)).
 
 | Situação | Resultado |
 |---|---|
-| Id nunca visto | Cria (201) |
-| `revision` maior que a guardada | Substitui (200) |
-| `revision` igual ou menor, mesmo conteúdo | Nada muda (200): é repetição |
-| `revision` igual ou menor, conteúdo diferente | Nada muda; 409 com a refeição guardada |
+| Id nunca visto | Cria (201), `version` 1 |
+| `device_seq` igual ou menor que o já confirmado **deste aparelho** | Nada muda (200): repetição ou envio atrasado |
+| Mesmo conteúdo do guardado | Nada muda (200) e a `version` não sobe, mas a sequência fica confirmada para aquele aparelho |
+| Mesmo aparelho, `device_seq` maior | Substitui, mesmo com `base_version` velha (a resposta anterior pode ter se perdido) |
+| Outro aparelho, `base_version` igual à atual | Substitui |
+| Outro aparelho, `base_version` diferente | 409 com a refeição guardada; nada muda |
 | Id em `deleted_meals` | 410 |
 
 O conteúdo é comparado **depois de normalizado** (texto aparado; `"55"` e `"55.0"` são o mesmo valor). Gravar e
 excluir passam por um lock no processo, como nos treinos.
 
-**Limitação:** a `revision` é só um contador. Se dois aparelhos corrigirem a mesma refeição sem o servidor, o que
-tiver mais edições pode vencer sem aviso. Para um usuário só, é um caso raro e aceito.
+Os **favoritos** têm `version`: o `PUT` manda a `base_version` de quando o favorito foi aberto. Se outro aparelho
+mudou o favorito nesse meio, responde 409 com o guardado. Repetir o que já está guardado não é conflito.
+
+A sequência é guardada **por aparelho** porque confirmar conteúdo igual precisa invalidar o que aquele aparelho
+mandou antes, sem tirar de quem gravou por último o direito de corrigir (#172). A migração `0016` fica como foi
+publicada e a `0017` leva ao formato atual, inclusive bancos de prévia que já a aplicaram (#173).
+
+**Limites conhecidos:** duas abas do mesmo navegador dividem o `device_id` e os rascunhos, então não são tratadas
+como aparelhos diferentes. **Excluir** não confere versão: excluir num aparelho uma refeição corrigida no outro
+apaga sem perguntar.
 
 ## Visual
 
@@ -265,15 +279,16 @@ rascunho de treino.
 - **Banco de alimentos ou estimativa por IA:** muito trabalho e números com falsa precisão; o hábito vem antes.
 - **Tipo de refeição:** é mais um toque por registro, e o horário já diz.
 - **Repetir o dia inteiro de ontem com um toque:** grava o que talvez não tenha sido comido.
-- **Mesmo protocolo dos treinos (`device_id`, `base_version`):** serve a um registro longo, editado aos poucos; a
-  refeição é gravada de uma vez.
+- **Só um contador por refeição (`revision`):** era a primeira versão desta spec. Uma cópia velha, editada mais
+  vezes, vencia sem aviso (#153).
 - **Tirar a fila e o armazenamento dos treinos para um código comum:** mexe no que funciona para economizar pouco.
   Vale rever quando um terceiro módulo (estudos) precisar.
 - **Guardar as refeições nas tabelas de treinos ou `goals`:** domínios diferentes.
 
-## Em aberto
+## Decisões do dono
 
-Perguntas de produto. A spec segue a recomendação até haver outra resposta.
+"Repetir o de ontem" copia só a refeição deste horário, não há meta diária, e os demais pontos seguem a
+recomendação.
 
 | Pergunta | Recomendação |
 |---|---|

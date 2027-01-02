@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 import urllib.request
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -20,9 +20,18 @@ from app.demo import REPO_ROOT, DemoRefusedError, _point_app_to, check_target
 from app.demo_data import demo_files, first_day_of_window
 from app.demo_load import DEMO_LOGIN_TEXT, DEMO_USER, load_demo
 from app.importers.detect import parse_file
-from app.models import Category, ImportLog, Transaction, User, Workout, WorkoutScheduleDay
+from app.models import (
+    Category,
+    ImportLog,
+    Meal,
+    MealFavorite,
+    Transaction,
+    User,
+    Workout,
+    WorkoutScheduleDay,
+)
 from app.seed import KNOWN_PEOPLE_RULE
-from app.services import investments, passwords, workouts
+from app.services import investments, meals, passwords, workouts
 from app.services.fixed_expenses import list_month
 from app.services.goals import list_goals
 
@@ -479,3 +488,28 @@ def test_demo_does_not_recreate_a_deleted_workout(session: Session) -> None:
     load_demo(session, TODAY)
 
     assert session.scalar(select(func.count()).select_from(Workout)) == before - 1
+
+
+def test_demo_has_invented_meals_and_a_load_on_another_day_repeats_none(session: Session) -> None:
+    load_demo(session, TODAY)
+    first = session.scalar(select(func.count()).select_from(Meal))
+
+    load_demo(session, TODAY + timedelta(days=1))
+
+    assert first == 63  # três por dia, três semanas
+    assert session.scalar(select(func.count()).select_from(Meal)) == first + 3
+    assert session.scalar(select(func.count()).select_from(MealFavorite)) == 3
+    assert session.scalar(select(func.max(Meal.day))) == TODAY
+
+
+def test_demo_keeps_what_was_edited_or_deleted_in_the_meals(session: Session) -> None:
+    load_demo(session, TODAY)
+    edited, removed = session.scalars(select(Meal).order_by(Meal.day, Meal.eaten_at).limit(2))
+    edited.text, edited.version = "corrigido na tela", 2
+    session.commit()
+    meals.delete(session, removed.id)
+
+    load_demo(session, TODAY)
+
+    assert session.get(Meal, edited.id).text == "corrigido na tela"
+    assert session.get(Meal, removed.id) is None

@@ -6,12 +6,14 @@ from pathlib import Path
 
 import pytest
 from alembic.config import Config
-from sqlalchemy import Engine, inspect, make_url, text
+from sqlalchemy import Engine, inspect, make_url, select, text
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from alembic import command
 from app.core.config import settings
 from app.core.database import make_engine
+from app.models import Meal, MealFavorite
 from tests.conftest import TEST_DATABASE_URL
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -498,3 +500,79 @@ def test_workouts_migration_goes_down_and_up_without_touching_finances(
         assert c.scalar(text("SELECT count(*) FROM transactions")) == 1
     command.upgrade(config, "head")
     assert WORKOUT_TABLES <= set(inspect(empty_db).get_table_names())
+
+
+MEAL_TABLES = {"meals", "meal_favorites", "deleted_meals", "meal_device_seqs"}
+
+
+def test_nutrition_migration_goes_down_and_up_without_touching_other_data(
+    empty_db: Engine, config: Config
+) -> None:
+    command.upgrade(config, "0003")
+    insert_old_data(empty_db)
+    command.upgrade(config, "0015")
+    with empty_db.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO workouts (id, kind, title, day, created_at, duration_minutes, "
+                "version, device_id, device_seq) VALUES (:id, 'activity', 'Corrida', "
+                "'2027-01-05', '2027-01-05 10:00:00', 30, 1, :device, 1)"
+            ),
+            {"id": uuid.uuid4().hex, "device": uuid.uuid4().hex},
+        )
+    command.upgrade(config, "head")
+    with empty_db.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO meals (id, day, eaten_at, text, kcal, protein_g, version, "
+                "device_id, created_at) VALUES (:id, '2027-01-05', '12:40:00', "
+                "'arroz', 0, 0, 1, "
+                ":device, '2027-01-05 10:00:00')"
+            ),
+            {"id": uuid.uuid4().hex, "device": uuid.uuid4().hex},
+        )
+
+    # O banco recusa valores fora da faixa, mesmo que a API falhe.
+    for bad in ("kcal = -1", "kcal = 10001", "protein_g = 500.1", "version = 0"):
+        with pytest.raises(IntegrityError), empty_db.begin() as c:
+            c.execute(text(f"UPDATE meals SET {bad}"))
+
+    command.downgrade(config, "0015")
+    assert not MEAL_TABLES & set(inspect(empty_db).get_table_names())
+    with empty_db.connect() as c:
+        assert c.scalar(text("SELECT count(*) FROM transactions")) == 1
+        assert c.scalar(text("SELECT count(*) FROM workouts")) == 1
+    command.upgrade(config, "head")
+    assert MEAL_TABLES <= set(inspect(empty_db).get_table_names())
+    command.check(config)
+
+
+def test_a_database_from_the_first_nutrition_preview_is_brought_up_to_date(
+    empty_db: Engine, config: Config
+) -> None:
+    """#173: quem aplicou a primeira `0016` tem refeições e favoritos no formato antigo."""
+    command.upgrade(config, "0016")
+    with empty_db.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO meals (id, day, eaten_at, text, revision, created_at) "
+                "VALUES (:id, '2027-01-05', '12:40:00', 'arroz', 3, '2027-01-05 10:00:00')"
+            ),
+            {"id": uuid.uuid4().hex},
+        )
+        c.execute(
+            text("INSERT INTO meal_favorites (id, text, text_key) VALUES (:id, 'Aveia', 'AVEIA')"),
+            {"id": uuid.uuid4().hex},
+        )
+
+    command.upgrade(config, "head")
+
+    with Session(empty_db) as session:
+        assert session.scalars(select(Meal)).one().version == 3
+        assert session.scalars(select(MealFavorite)).one().version == 1
+    with pytest.raises(IntegrityError), empty_db.begin() as c:
+        c.execute(text("UPDATE meals SET kcal = -1"))
+    command.check(config)
+    command.downgrade(config, "0016")
+    with empty_db.connect() as c:
+        assert c.scalar(text("SELECT revision FROM meals")) == 3

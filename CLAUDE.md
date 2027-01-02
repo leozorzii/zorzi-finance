@@ -280,6 +280,23 @@ Histórico, Fichas e Semana.
   muda o histórico.
 - A divisão semanal não tem vigência e nasce vazia; a da demo está em `app/demo_workouts.py`.
 
+## Nutrição
+
+Regras completas em `docs/specs/0104-nutricao.md`. Por enquanto só banco e API, sem tela.
+
+- `models/meal.py`, `services/meals.py`, `routers/nutrition.py` (`/nutrition/*`). O módulo **não importa serviço
+  de finanças nem de treinos** (e vice-versa).
+- `PUT /nutrition/meals/{id}` recebe a refeição **inteira**, com id criado no aparelho, e o mesmo protocolo dos
+  treinos (`device_id`, `device_seq`, `base_version`): outro aparelho atrasado recebe 409 com a guardada (#153), e a maior
+  sequência confirmada de cada aparelho fica em `meal_device_seqs`, inclusive quando o conteúdo é igual (#172).
+  Favorito também tem `version`, e o `PUT` dele leva `base_version`. Excluir grava uma marca em
+  `deleted_meals` (410 no reenvio). Gravar e excluir passam por `meals.write_lock`.
+- Calorias e proteína são opcionais, e **zero é diferente de vazio**. Não há meta diária.
+- A refeição copia os valores do favorito (sem ligação). Só uma refeição **nova** atualiza o `last_used_at`.
+- `recent` devolve até 6 textos: a tela tira o que aparece em "Ontem" e mostra 5.
+- O 422 não devolve o que foi enviado, e o texto das refeições nunca vai para log.
+- A demo (`app/demo_meals.py`) deriva id e conteúdo só do dia e do horário, para recarregar não conflitar.
+
 ## Investimentos (CDI)
 
 - **Taxas** (`services/cdi_rates.py`): API SGS do Banco Central, série **12** (CDI % a.d., é a que capitaliza) e **4389** (% a.a., base 252, só para exibir). Ficam em cache (`cdi_rates`); só as datas que faltam são pedidas (`cdi_coverage` guarda desde quando; o fim é a última taxa recebida, nunca "hoje"). Janelas de no máximo 10 anos; HTTP 404 quer dizer "sem valores no período". Usa `urllib`, sem dependência nova. `CDI_FETCH_ENABLED=false` desliga a rede (demo e e2e); testes nunca usam rede.
@@ -318,7 +335,7 @@ Regras completas em `docs/specs/0015-login.md`.
 - Usuário único (o banco garante, em `users.singleton`), criado por `python -m app.auth create-user`; `reset-password` apaga sessões e tentativas.
 - A tentativa é gravada e confirmada **antes** de contar, sob um lock do processo (o app roda com um worker só): não troque a ordem, ou pedidos simultâneos furam o limite.
 - Senha atual errada em `POST /auth/password` é **403**: 401 significa "sem sessão".
-- Toda resposta da API leva `no-store`, e o 422 de `/auth` e de `/plan-imports` não devolve o que foi enviado (`core/no_echo.py`): teria a senha ou os valores do plano.
+- Toda resposta da API leva `no-store`, e o 422 de `/auth`, de `/plan-imports` e de `/nutrition` não devolve o que foi enviado (`core/no_echo.py`): teria a senha ou os valores do plano.
 - O custo do scrypt só muda nos testes (fixture `cheap_scrypt`); não o leia de variável de ambiente.
 
 ## Backup

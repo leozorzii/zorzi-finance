@@ -99,6 +99,13 @@ Nada começou. O modelo só é chamado pelo backend e recebe o mínimo de dados 
 - [x] Quatro seções, engrenagem, redirecionamentos, regras dentro de Categorias e Compromissos
 - [x] Início, Para revisar, análise e filtros de Lançamentos
 
+## Nutrição (módulo à parte, spec 0104, #104)
+
+- [x] Banco e API
+- [ ] Módulos com uso sem servidor
+- [ ] Registro de refeição: Hoje e Favoritos
+- [ ] Histórico
+
 ## Treinos (módulo à parte, spec 0101, #101)
 
 - [x] Progresso no demo: nível, trilhas, rank e conquistas, só com dados fictícios (#141)

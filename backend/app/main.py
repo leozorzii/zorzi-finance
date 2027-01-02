@@ -24,6 +24,7 @@ from app.routers import (
     imports,
     installments,
     investments,
+    nutrition,
     plan_imports,
     reports,
     rule_runs,
@@ -105,6 +106,7 @@ def create_app(config: Settings = settings) -> FastAPI:
         rules,
         rule_runs,
         workouts,
+        nutrition,
     ):
         app.include_router(module.router)
     return app
