@@ -1,6 +1,8 @@
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { ghostButtonClass, primaryButtonClass } from '@/components/field'
+import { queryKeys } from '@/lib/query-keys'
 import * as queue from '@/lib/training-queue'
 import { isPending } from '@/lib/training-store'
 import type { DraftRecord } from '@/lib/training-store'
@@ -8,6 +10,7 @@ import { cn } from '@/lib/utils'
 import * as draft from '@/lib/workout-draft'
 import { weekRings } from '@/lib/workout-rings'
 import { formatDay, weekdayOf } from '@/lib/workout-values'
+import { listWorkoutsOfDay } from '@/lib/workouts-api'
 import type { StartData, Template } from '@/types/workouts'
 import { RingsCard } from './rings-card'
 import { cardClass, fieldClass, linkButtonClass } from './styles'
@@ -70,10 +73,21 @@ export function TodayOverview({
   const open = drafts.filter(
     (d) => !d.removed && d.workout.kind === 'strength' && !d.workout.finished_at && draft.hasSets(d.workout),
   )
-  const done = registered(data, drafts, day)
+  // A cópia do aparelho só tem a semana atual: um dia de semanas passadas é conferido no servidor.
+  const past = day < data.week_start
+  const ofDay = useQuery({
+    // Dentro da chave do histórico: corrigir, excluir e o envio da fila invalidam junto.
+    queryKey: [...queryKeys.trainingHistory, 'day', day],
+    queryFn: () => listWorkoutsOfDay(day),
+    enabled: past,
+    networkMode: 'always',
+  })
+  const known = past ? { ...data, week: ofDay.data?.workouts ?? [] } : data
+  const unchecked = past && !ofDay.data
+  const done = registered(known, drafts, day)
   const rest = hasSchedule && !planned
   // Com o previsto já feito, ele deixa de ser a ação principal da tela.
-  const plannedDone = planned !== undefined && isDone(data, drafts, day, planned.id)
+  const plannedDone = planned !== undefined && isDone(known, drafts, day, planned.id)
 
   const begin = (template: Template | null) => {
     if (template?.kind === 'activity') onActivity(template)
@@ -149,9 +163,19 @@ export function TodayOverview({
             </Link>
           )}
           {planned && !plannedDone && !open.some((d) => d.workout.template_id === planned.id && d.workout.day === day) && (
-            <button type="button" className={cn(primaryButtonClass, 'min-h-14 text-base')} onClick={() => begin(planned)}>
+            <button
+              type="button"
+              // Sem saber se o dia já tem registro, não é o destaque.
+              className={cn(unchecked ? ghostButtonClass : primaryButtonClass, 'min-h-14 text-base')}
+              onClick={() => begin(planned)}
+            >
               {planned.kind === 'activity' ? `Registrar ${planned.name}` : `Começar ${planned.name}`}
             </button>
+          )}
+          {planned && unchecked && ofDay.isError && (
+            <p className="text-sm text-muted-foreground">
+              Sem o servidor, não dá para saber se este dia já foi registrado.
+            </p>
           )}
           {rest && (
             <div className={`${cardClass} flex flex-col gap-3`}>

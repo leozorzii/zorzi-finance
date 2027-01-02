@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { ghostButtonClass } from '@/components/field'
 import { cardClass, fieldClass, linkButtonClass } from '@/components/training/styles'
 import { queryKeys } from '@/lib/query-keys'
-import { renameExercise, saveStartData } from '@/lib/training-store'
+import { refreshStartData } from '@/lib/start-data'
+import { applyExercise, renameExercise } from '@/lib/training-store'
 import * as api from '@/lib/workouts-api'
 import type { Exercise } from '@/types/workouts'
 import { ItemActions } from '@/components/item-actions'
@@ -16,6 +17,7 @@ function ExerciseRow({ exercise }: { exercise: Exercise }) {
     mutationFn: (changes: { name?: string; archived?: boolean }) => api.updateExercise(exercise.id, changes),
     onSuccess: async (saved, changes) => {
       if (changes.name) renameExercise(saved.id, saved.name)
+      applyExercise(saved)
       setName(null)
       for (const queryKey of [
         queryKeys.trainingExercises,
@@ -26,7 +28,7 @@ function ExerciseRow({ exercise }: { exercise: Exercise }) {
         void client.invalidateQueries({ queryKey })
       }
       // A cópia do aparelho é o que vale sem o servidor. Sem resposta, a próxima abertura resolve.
-      await api.getStartData().then(saveStartData, () => {})
+      await refreshStartData().catch(() => {})
     },
   })
   const inputId = `rename-${exercise.id}`

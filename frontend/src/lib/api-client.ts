@@ -106,8 +106,12 @@ export const deleteAccount = (id: string) => request<void>(`/accounts/${id}`, { 
 
 export const fetchBillPayments = () => request<BillPayments>('/bill-payments')
 
-export const linkBillPayment = (paymentId: string, receiptId: string) =>
-  sendJson<{ pair_id: string }>('POST', '/bill-payments/links', { payment_id: paymentId, receipt_id: receiptId })
+export const linkBillPayment = (paymentId: string, receiptId: string, requireUnique = false) =>
+  sendJson<{ pair_id: string }>('POST', '/bill-payments/links', {
+    payment_id: paymentId,
+    receipt_id: receiptId,
+    ...(requireUnique && { require_unique: true }),
+  })
 
 export const unlinkBillPayment = (pairId: string) =>
   request<void>(`/bill-payments/links/${pairId}`, { method: 'DELETE' })

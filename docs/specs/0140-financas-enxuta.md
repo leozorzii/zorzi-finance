@@ -83,7 +83,9 @@ Pagamentos "sem par" aparecem no painel de faturas, mas **não contam**: podem n
 falhar, aquela parte mostra o erro; a tela nunca diz "nada para revisar" sem ter conseguido olhar.
 
 Na fila, os pagamentos com **um único par** sugerido (que não serve a outro pagamento) também podem ser ligados em
-lote, com confirmação; a ligação é uma a uma no servidor e para na primeira falha. No celular, a análise mostra
+lote, com confirmação; a ligação é uma a uma no servidor e para na primeira falha. O lote manda
+`require_unique: true` em `POST /bill-payments/links`: o servidor responde 409 se, naquele momento, o pagamento tem
+mais de um candidato ou o recebimento serve a outro pagamento. Se a lista muda com a confirmação aberta, ela fecha. No celular, a análise mostra
 barras dos últimos 6 meses e as categorias em lista; o bento fica de `md` em diante.
 
 ### Lançamentos

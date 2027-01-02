@@ -68,6 +68,27 @@ describe('TransactionsPage', () => {
     expect(summary).toHaveTextContent(/Saídas\s*-R\$\s1\.108,96/)
   })
 
+  it('avisa que os totais antigos estão sendo atualizados enquanto o filtro novo carrega', async () => {
+    let calls = 0
+    mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () =>
+        ++calls === 1
+          ? { items: [transaction], total: 1, total_in: '0.00', total_out: '-18.90' }
+          : new Promise(() => {}),
+    })
+    const user = userEvent.setup()
+    renderPage()
+
+    const summary = await screen.findByRole('region', { name: 'Totais do filtro' })
+    expect(summary).toHaveAttribute('aria-busy', 'false')
+    await user.selectOptions(screen.getByLabelText('Conta'), 'acc-1')
+
+    await waitFor(() => expect(summary).toHaveAttribute('aria-busy', 'true'))
+    expect(summary).toHaveTextContent('Atualizando…')
+  })
+
   it('filtra por mês, conta e categoria enviando o intervalo de datas', async () => {
     const calls = mockApi({
       'GET /accounts': () => accounts,
@@ -303,6 +324,54 @@ describe('TransactionsPage', () => {
       expect(JSON.parse(String(patch?.body))).toEqual({ note: 'almoço' })
     })
     expect(screen.getByText('Corrida Teste')).toBeInTheDocument()
+  })
+
+  it('não perde a nota quando a gravação falha e a linha é fechada', async () => {
+    let fail = true
+    const calls = mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({ items: [transaction], total: 1, total_in: '0.00', total_out: '-99.00' }),
+      'PATCH /transactions/tx-1/note': () =>
+        fail ? new Response('{"detail":"Indisponível."}', { status: 503 }) : { ...transaction, note: 'almoço' },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    const row = await screen.findByRole('button', { name: 'Categoria e nota: Corrida Teste' })
+
+    await user.click(row)
+    await user.type(screen.getByLabelText('Nota de Corrida Teste'), 'almoço')
+    await user.click(row)
+
+    expect(await screen.findByText('Nota não salva')).toBeInTheDocument()
+    await user.click(row)
+    expect(screen.getByLabelText('Nota de Corrida Teste')).toHaveValue('almoço')
+
+    fail = false
+    await user.click(screen.getByRole('button', { name: 'Tentar salvar a nota' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Tentar salvar a nota' })).not.toBeInTheDocument())
+    expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(2)
+  })
+
+  it('agrupa as linhas antigas pela visão delas enquanto a visão nova carrega', async () => {
+    let requests = 0
+    mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () =>
+        ++requests === 1
+          ? { items: [transaction], total: 1, total_in: '0.00', total_out: '-18.90' }
+          : new Promise(() => {}),
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Corrida Teste')
+
+    await user.click(screen.getByRole('button', { name: /^Filtros/ }))
+    await user.click(screen.getByRole('radio', { name: 'Data de caixa' }))
+
+    await waitFor(() => expect(requests).toBe(2))
+    expect(screen.getByRole('rowheader')).toHaveTextContent('Segunda-feira, 02/03/2026')
   })
 
   it('troca a categoria de um lançamento via PATCH', async () => {

@@ -3,7 +3,7 @@
  * rascunhos (um por chave), a cópia de `GET /workouts/start-data` e o par `device_id`/`device_seq`.
  * Tudo é relido antes de mudar, porque outra aba do mesmo aparelho usa as mesmas chaves.
  */
-import type { SetValues, StartData, WorkoutKind, WorkoutRead } from '@/types/workouts'
+import type { Exercise, SetValues, StartData, WorkoutKind, WorkoutRead } from '@/types/workouts'
 
 const FORMAT = 1
 const PREFIX = 'zf-training:'
@@ -11,6 +11,7 @@ const DRAFT = `${PREFIX}draft:`
 const BROKEN = `${PREFIX}broken:`
 const DEVICE = `${PREFIX}device`
 const START_DATA = `${PREFIX}start-data`
+const REVISION = `${PREFIX}start-data-revision`
 
 export interface LocalSet extends SetValues {
   id: string
@@ -188,11 +189,39 @@ export const removeDraft = (id: string) => remove(`${DRAFT}${id}`)
 
 export const readStartData = () => read<{ data: StartData }>(START_DATA)?.data ?? null
 
-export function saveStartData(data: StartData): void {
+/** Sobe a cada mudança confirmada de exercício: um pacote pedido antes dela está velho. */
+export const startDataRevision = () => read<{ revision: number }>(REVISION)?.revision ?? 0
+
+/** `false` quando `revision` (a de quando o pacote foi pedido) já ficou para trás: nada é gravado. */
+export function saveStartData(data: StartData, revision?: number): boolean {
+  if (revision !== undefined && revision !== startDataRevision()) return false
   if (!write(START_DATA, { data })) {
     memory.set(START_DATA, { data })
     changed()
   }
+  return true
+}
+
+/**
+ * Aplica à cópia do aparelho o que o servidor confirmou de um exercício (nome e arquivamento), sem
+ * depender de buscar o pacote de novo.
+ */
+export function applyExercise(saved: Exercise): void {
+  const revision = startDataRevision() + 1
+  if (!write(REVISION, { revision })) memory.set(REVISION, { revision })
+  const data = readStartData()
+  if (!data) return
+  const others = data.exercises.filter((e) => e.id !== saved.id)
+  saveStartData({
+    ...data,
+    exercises: saved.archived ? others : [...others, saved].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    templates: data.templates.map((template) => ({
+      ...template,
+      exercises: template.exercises.map((e) =>
+        e.exercise_id === saved.id ? { ...e, name: saved.name, archived: saved.archived } : e,
+      ),
+    })),
+  })
 }
 
 export function forgetMemory(): void {

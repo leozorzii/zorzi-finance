@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as store from '@/lib/training-store'
@@ -125,6 +125,40 @@ describe('Hoje', () => {
     const other = await screen.findByRole('button', { name: 'Outro treino' })
     expect(screen.queryByRole('button', { name: 'Registrar Futevôlei' })).not.toBeInTheDocument()
     expect(other).toHaveClass('bg-primary')
+  })
+
+  const volei = () => {
+    const sport = template({ id: 'volei', name: 'Futevôlei', kind: 'activity', exercises: [] })
+    return startData({ templates: [sport], schedule: everyDay('volei') })
+  }
+  const pickOldDay = async () => {
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /mudar dia/ }))
+    fireEvent.change(screen.getByLabelText('Dia do registro'), { target: { value: '2026-11-30' } })
+  }
+
+  it('num dia fora da semana, ficha já feita não volta como ação principal', async () => {
+    const calls = open(volei(), {
+      'GET /workouts': () => ({
+        workouts: [serverWorkout({ template_id: 'volei', title: 'Futevôlei', kind: 'activity', day: '2026-11-30', sets: [] })],
+        next_before: null,
+      }),
+    })
+
+    await pickOldDay()
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Outro treino' })).toHaveClass('bg-primary'))
+    expect(screen.queryByRole('button', { name: 'Registrar Futevôlei' })).not.toBeInTheDocument()
+    expect(calls.some((c) => c.url.includes('day=2026-11-30'))).toBe(true)
+  })
+
+  it('sem conseguir conferir o dia antigo, a ficha continua à mão, mas sem destaque', async () => {
+    open(volei(), { 'GET /workouts': () => new Response('{"detail":"Fora do ar."}', { status: 503 }) })
+
+    await pickOldDay()
+
+    expect(await screen.findByText(/não dá para saber se este dia já foi registrado/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Registrar Futevôlei' })).not.toHaveClass('bg-primary')
   })
 
   it('descanso esconde as opções até "Treinar mesmo assim"', async () => {

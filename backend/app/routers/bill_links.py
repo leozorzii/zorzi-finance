@@ -59,7 +59,9 @@ def get_bill_payments(session: Session = Depends(get_session)) -> BillPaymentsRe
 @router.post("/links", response_model=LinkCreated, status_code=status.HTTP_201_CREATED)
 def create_link(data: LinkCreate, session: Session = Depends(get_session)) -> LinkCreated:
     try:
-        return LinkCreated(pair_id=link_payment(session, data.payment_id, data.receipt_id))
+        return LinkCreated(
+            pair_id=link_payment(session, data.payment_id, data.receipt_id, data.require_unique)
+        )
     except BillLinkError as error:
         raise HTTPException(status_code=409, detail=str(error)) from None
 

@@ -45,6 +45,8 @@ export const saveTemplate = (input: TemplateInput, id?: string) =>
   call<Template>(id ? `/workouts/templates/${id}` : '/workouts/templates', id ? 'PUT' : 'POST', input)
 export const deleteTemplate = (id: string) => call<undefined>(`/workouts/templates/${id}`, 'DELETE')
 export const listWorkouts = (before: string | null) => call<Page<WorkoutRead>>(`/workouts${cursor(before)}`)
+/** Os treinos de um dia. `start-data` só traz a semana atual. */
+export const listWorkoutsOfDay = (day: string) => call<Page<WorkoutRead>>(`/workouts?day=${day}`)
 export const getWorkout = (id: string) => call<WorkoutRead>(`/workouts/${id}`)
 export const exerciseHistory = (id: string, before: string | null) =>
   call<Page<ExerciseDay>>(`/workouts/exercises/${id}/history${cursor(before)}`)
