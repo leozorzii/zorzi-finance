@@ -7,6 +7,11 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Mudou
 
+- A primeira tela agora é o Início: gasto do mês, o que há para revisar, contas a vencer, metas em atenção e
+  gasto por categoria. Os gráficos ficam em "Ver análise". Pagamentos de fatura, lançamentos a confirmar,
+  aplicações sem caixinha e gastos fixos com lançamento sugerido ficam juntos em "Para revisar" (#140)
+- Lançamentos mostra busca e mês, com os outros filtros em "Filtros"; no celular, categoria e nota abrem ao
+  tocar na linha (#140)
 - Finanças ficou com 4 seções (Início, Lançamentos, Planejar e Investir). Categorias, Contas e Senha abrem pela
   engrenagem no topo; as regras ficam dentro de Categorias; gastos fixos e parcelas, em Compromissos; e o
   histórico de importações também aparece em Contas. Os endereços antigos continuam funcionando (#140)

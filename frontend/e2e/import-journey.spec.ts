@@ -41,7 +41,9 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
     await expect(reportLine(report, 'Total do mês')).toContainText(/R\$\s424,50/)
     await expect(reportLine(report, 'Educação')).toContainText(/R\$\s75,50/)
 
-    const november = await openReport(page, '2026-11')
+    // Os gráficos ficam na análise, que abre pelo Início com o mesmo mês.
+    await page.goto('/?mes=2026-11')
+    await page.getByRole('link', { name: 'Ver análise' }).click()
     // A legenda do acumulado fica acima do gráfico (e não sob a curva), que tem largura para ser lido.
     const caption = page.getByText(/^Acumulado por dia/)
     const chart = page.getByRole('img', { name: /^Gasto acumulado no mês/ })
@@ -49,6 +51,7 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
     const chartBox = (await chart.boundingBox())!
     expect(captionBox.y + captionBox.height).toBeLessThanOrEqual(chartBox.y)
     expect(chartBox.width).toBeGreaterThan(300)
+    const november = await openReport(page, '2026-11')
     await expect(reportLine(november, 'Total do mês')).toContainText(/R\$\s5\.615,37/)
     // Dois reembolsos da 99 (10,62 e 10,31) abatem o gasto de transporte.
     await expect(reportLine(november, 'Gasto bruto')).toContainText(/R\$\s5\.636,30/)

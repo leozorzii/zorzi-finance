@@ -10,13 +10,13 @@ export const financeModule: AppModule = {
   home: '/',
   prefix: null,
   sections: [
-    { to: '/', label: 'Início', short: 'Início', icon: House },
+    { to: '/', label: 'Início', short: 'Início', icon: House, also: ['/analise', '/revisar'] },
     {
       to: '/transacoes',
       label: 'Lançamentos',
       short: 'Lançamentos',
       icon: ReceiptText,
-      also: ['/importar', '/faturas'],
+      also: ['/importar'],
     },
     {
       to: '/metas',

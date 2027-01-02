@@ -97,7 +97,7 @@ Nada começou. O modelo só é chamado pelo backend e recebe o mínimo de dados 
 ## Finanças enxuta (spec 0140, #140)
 
 - [x] Quatro seções, engrenagem, redirecionamentos, regras dentro de Categorias e Compromissos
-- [ ] Início, Para revisar e filtros de Lançamentos
+- [x] Início, Para revisar, análise e filtros de Lançamentos
 
 ## Treinos (módulo à parte, spec 0101, #101)
 

@@ -47,7 +47,7 @@ prioriza clareza a "esperteza".
 Todas as imagens são do [modo demo](#experimente-com-dados-fictícios): pessoas, valores, compras e a
 planilha do plano são inventados.
 
-![Visão geral no tema claro, com os gastos do mês, por categoria e por mês](docs/screenshots/dashboard.png)
+![Início no tema claro, com o gasto do mês, o que há para revisar, metas em atenção e gasto por categoria](docs/screenshots/dashboard.png)
 
 | Login | Prévia da importação |
 |---|---|
@@ -55,11 +55,11 @@ planilha do plano são inventados.
 
 | Metas | Plano anual (.xlsx) |
 |---|---|
-| ![Metas do mês com estados dentro do limite, atenção e estourou](docs/screenshots/metas.png) | ![Prévia do plano anual: destino de cada linha da planilha e o resumo mês a mês](docs/screenshots/plano-anual.png) |
+| ![Metas de um mês: batidas, não batida, dentro do limite e estourada](docs/screenshots/metas.png) | ![Prévia do plano anual: destino de cada linha da planilha e o resumo mês a mês](docs/screenshots/plano-anual.png) |
 
 | Gastos fixos | Parcelas a vencer |
 |---|---|
-| ![Contas fixas do mês: paga, vencida com lançamento sugerido e prevista](docs/screenshots/gastos-fixos.png) | ![Parcelas agrupadas pelo mês de vencimento](docs/screenshots/parcelas.png) |
+| ![Contas fixas de um mês, pagas e ligadas aos lançamentos](docs/screenshots/gastos-fixos.png) | ![Parcelas agrupadas pelo mês de vencimento](docs/screenshots/parcelas.png) |
 
 | Investimentos | Regras |
 |---|---|
@@ -68,7 +68,7 @@ planilha do plano são inventados.
 <details>
 <summary>Tema escuro</summary>
 
-![Visão geral no tema escuro](docs/screenshots/dashboard-escuro.png)
+![Início no tema escuro](docs/screenshots/dashboard-escuro.png)
 
 </details>
 
@@ -549,8 +549,8 @@ zorzi-finance/
 │   ├── alembic/           # migrações
 │   └── tests/fixtures/    # CSVs de exemplo anonimizados
 ├── frontend/
-│   ├── src/pages/         # Visão geral, Transações, Faturas, Metas, Importar, Gastos fixos,
-│   │                      # Investimentos, Parcelas, Categorias, Regras, Contas, Senha
+│   ├── src/pages/         # Início, Análise, Para revisar, Lançamentos, Importar, Metas,
+│   │                      # Compromissos (gastos fixos e parcelas), Investimentos, Categorias, Contas, Senha
 │   │                      # e training/ (Hoje, Histórico, Fichas, Semana)
 │   ├── src/components/    # inclusive components/ui
 │   ├── src/lib/           # cliente da API, formatação

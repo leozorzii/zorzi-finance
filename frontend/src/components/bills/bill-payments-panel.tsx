@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { groupByPayment } from '@/hooks/use-review-queue'
 import { ConfirmButton } from '@/components/confirm-button'
 import { StateMessage, primaryButtonClass } from '@/components/field'
 import { fetchBillPayments, linkBillPayment, unlinkBillPayment } from '@/lib/api-client'
@@ -12,7 +13,8 @@ import type { PaymentSide, PaymentSuggestion } from '@/types/api'
 const { moneyExact } = makeFormatters()
 const money = (value: string) => moneyExact(toNumber(value))
 
-export function BillPaymentsPage() {
+/** Sugestões, pares ligados e pagamentos sem par. */
+export function BillPaymentsPanel() {
   const queryClient = useQueryClient()
   const data = useQuery({ queryKey: queryKeys.billPayments, queryFn: fetchBillPayments })
   // Também relê quando dá erro: o par pode ter mudado em outra aba.
@@ -26,18 +28,7 @@ export function BillPaymentsPage() {
   const busy = link.isPending || unlink.isPending
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="max-w-2xl">
-        <h1 className="text-2xl font-semibold tracking-[-0.03em]">Pagamentos de fatura</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Ligue o pagamento que saiu da conta ao que o cartão recebeu. O app sugere pelo banco, valor e data, e só liga
-          o que você confirmar. Ligado ou não, o pagamento fica fora dos relatórios: as compras já contam no cartão.
-        </p>
-        <Link to="/transacoes" className="mt-2 inline-flex min-h-11 items-center text-sm underline">
-          Voltar para Lançamentos
-        </Link>
-      </header>
-
+    <div className="flex flex-col gap-4">
       {link.isError && <StateMessage tone="error">{link.error.message}</StateMessage>}
       {unlink.isError && <StateMessage tone="error">{unlink.error.message}</StateMessage>}
 
@@ -105,16 +96,6 @@ export function BillPaymentsPage() {
       )}
     </div>
   )
-}
-
-/** Um bloco por pagamento da conta: com mais de um candidato, o usuário escolhe. */
-function groupByPayment(suggestions: PaymentSuggestion[]): PaymentSuggestion[][] {
-  const groups = new Map<string, PaymentSuggestion[]>()
-  for (const item of suggestions) {
-    const id = item.payment.transaction_id
-    groups.set(id, [...(groups.get(id) ?? []), item])
-  }
-  return [...groups.values()]
 }
 
 function SuggestionItem({
@@ -214,7 +195,7 @@ function SideLine({ label, side }: { label: string; side: PaymentSide }) {
 function Section({ title, help, children }: { title: string; help?: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="rounded-[28px] border border-border bg-card p-5">
-      <h2 className="m-0 text-[17px] font-semibold tracking-[-0.02em]">{title}</h2>
+      <h3 className="m-0 text-[17px] font-semibold tracking-[-0.02em]">{title}</h3>
       {help && <p className="mt-1 text-sm text-muted-foreground">{help}</p>}
       <ul className="mt-2 divide-y divide-border">{children}</ul>
     </section>

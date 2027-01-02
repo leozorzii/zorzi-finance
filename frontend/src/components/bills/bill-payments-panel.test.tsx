@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockApi } from '@/test/fetch-mock'
 import { renderApp } from '@/test/render-app'
 import type { BillPayments, PaymentSide, PaymentSuggestion } from '@/types/api'
-import { BillPaymentsPage } from './bill-payments-page'
+import { BillPaymentsPanel } from './bill-payments-panel'
 
 afterEach(() => {
   cleanup()
@@ -36,7 +36,7 @@ describe('pagamentos de fatura', () => {
       'GET /bill-payments': () => ({ ...empty, suggestions: [suggestion('p1', 'r1', 'Cartão')] }),
       'POST /bill-payments/links': () => ({ pair_id: 'x' }),
     })
-    renderApp(<BillPaymentsPage />)
+    renderApp(<BillPaymentsPanel />)
     const user = userEvent.setup()
 
     expect(await screen.findByText(/Pagamento parcial/)).toBeTruthy()
@@ -56,7 +56,7 @@ describe('pagamentos de fatura', () => {
       }),
       'POST /bill-payments/links': () => ({ pair_id: 'x' }),
     })
-    renderApp(<BillPaymentsPage />)
+    renderApp(<BillPaymentsPanel />)
     const user = userEvent.setup()
 
     const group = await screen.findByRole('group', { name: /Qual é o par/ })
@@ -79,7 +79,7 @@ describe('pagamentos de fatura', () => {
       }),
       'DELETE /bill-payments/links/x': () => new Response(null, { status: 204 }),
     })
-    renderApp(<BillPaymentsPage />)
+    renderApp(<BillPaymentsPanel />)
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('button', { name: /Desligar/ }))
@@ -90,7 +90,7 @@ describe('pagamentos de fatura', () => {
 
   it('mostra o estado vazio', async () => {
     mockApi({ 'GET /bill-payments': () => empty })
-    renderApp(<BillPaymentsPage />)
+    renderApp(<BillPaymentsPanel />)
 
     expect(await screen.findByText(/Nenhum pagamento de fatura importado/)).toBeTruthy()
   })

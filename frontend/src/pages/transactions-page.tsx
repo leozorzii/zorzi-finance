@@ -1,8 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { DescriptionText } from '@/components/description-text'
-import { CategoryChipSelect } from '@/components/category-chip'
+import { CategoryBadge, CategoryChipSelect } from '@/components/category-chip'
 import { CategorySelect, Field, StateMessage, controlClass, ghostButtonClass, primaryButtonClass } from '@/components/field'
 import { SegmentedRadio } from '@/components/segmented-radio'
 import { NoteInput } from '@/components/transactions/note-input'
@@ -38,6 +39,9 @@ export function TransactionsPage() {
   const [search, setSearch] = useState('')
   const [reportScope, setReportScope] = useState<'' | 'excluded' | 'counted'>('')
   const [page, setPage] = useState(0)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  // No celular, categoria e nota só aparecem na linha que a pessoa abrir.
+  const [openRow, setOpenRow] = useState('')
   const q = useDebouncedValue(search, 300)
   // Como no painel, a visão fica no endereço (?visao=caixa): dá para recarregar e salvar.
   const [params, setParams] = useSearchParams()
@@ -56,6 +60,7 @@ export function TransactionsPage() {
     )
   }
 
+  const activeFilters = [accountId, categoryId, reportScope, basis === 'effective_date'].filter(Boolean).length
   const range = monthRange(month)
   const filters: TransactionFilters = {
     accountId: accountId || undefined,
@@ -103,7 +108,7 @@ export function TransactionsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold tracking-[-0.03em]">Lançamentos</h1>
           <div className="flex flex-wrap gap-2">
-            <Link to="/faturas" className={ghostButtonClass}>
+            <Link to="/revisar#faturas" className={ghostButtonClass}>
               Ligar pagamentos de fatura
             </Link>
             <Link to="/importar" className={primaryButtonClass}>
@@ -111,14 +116,10 @@ export function TransactionsPage() {
             </Link>
           </div>
         </div>
-        <div className="mt-4">
-          <SegmentedRadio legend="Filtrar o mês pela" options={BASIS_OPTIONS} value={basis} onChange={changeBasis} />
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">{BASIS_HELP[basis]}</p>
       </header>
 
       <form
-        className="grid grid-cols-2 gap-x-3 gap-y-4 rounded-[28px] border border-border bg-card p-4 sm:p-6 lg:grid-cols-4"
+        className="grid grid-cols-2 items-end gap-x-3 gap-y-4 rounded-[28px] border border-border bg-card p-4 sm:p-6 lg:grid-cols-[2fr_1fr_auto]"
         onSubmit={(event) => event.preventDefault()}
         aria-label="Filtros"
       >
@@ -144,6 +145,24 @@ export function TransactionsPage() {
             onChange={(event) => withReset(setMonth)(event.target.value)}
           />
         </Field>
+        <button
+          type="button"
+          className={cn(ghostButtonClass, 'col-span-2 gap-2 lg:col-span-1')}
+          aria-expanded={filtersOpen}
+          aria-controls="more-filters"
+          onClick={() => setFiltersOpen((value) => !value)}
+        >
+          <SlidersHorizontal aria-hidden className="size-4" />
+          Filtros{activeFilters > 0 && ` (${activeFilters})`}
+        </button>
+
+        <div
+          id="more-filters"
+          className={cn(
+            'col-span-2 grid-cols-2 gap-x-3 gap-y-4 border-t border-border pt-4 lg:col-span-3 lg:grid-cols-3',
+            filtersOpen ? 'grid' : 'hidden',
+          )}
+        >
         <Field label="Conta" htmlFor="filter-account">
           <select
             id="filter-account"
@@ -185,6 +204,11 @@ export function TransactionsPage() {
             <option value="excluded">Fora dos relatórios (transferência, investimento, a confirmar)</option>
           </select>
         </Field>
+        <div className="col-span-2 lg:col-span-3">
+          <SegmentedRadio legend="Filtrar o mês pela" options={BASIS_OPTIONS} value={basis} onChange={changeBasis} />
+          <p className="mt-2 text-xs text-muted-foreground">{BASIS_HELP[basis]}</p>
+        </div>
+        </div>
       </form>
 
       {changeCategory.isError && <StateMessage tone="error">{changeCategory.error.message}</StateMessage>}
@@ -218,6 +242,9 @@ export function TransactionsPage() {
             <tbody role="rowgroup" className={responsiveTable.body}>
               {list.data.items.map((transaction) => {
                 const amount = toNumber(transaction.amount)
+                const name = displayName(transaction.description, transaction.bank_type)
+                const category = categories.data?.find((item) => item.id === transaction.category_id)
+                const expanded = openRow === transaction.id
                 return (
                   <tr key={transaction.id} role="row" className={responsiveTable.row}>
                     <td role="cell" className={cn(responsiveTable.cell, 'whitespace-nowrap max-lg:order-3 max-lg:text-xs max-lg:text-muted-foreground')}>
@@ -235,11 +262,26 @@ export function TransactionsPage() {
                           Fora dos relatórios
                         </span>
                       )}
+                      {transaction.note && !expanded && (
+                        <span className="line-clamp-1 break-all text-xs text-muted-foreground lg:hidden">
+                          Nota: {transaction.note}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        className="flex min-h-11 w-full items-center gap-2 lg:hidden"
+                        aria-expanded={expanded}
+                        aria-label={`Categoria e nota: ${name}`}
+                        onClick={() => setOpenRow(expanded ? '' : transaction.id)}
+                      >
+                        <CategoryBadge name={category?.name ?? 'Sem categoria'} color={category ? category.color : 'neutral'} />
+                        <ChevronDown aria-hidden className={cn('size-4', expanded && 'rotate-180')} />
+                      </button>
                     </td>
                     <td role="cell" className={cn(responsiveTable.cell, 'text-muted-foreground max-lg:order-4 max-lg:text-right max-lg:text-xs')}>
                       {accountName(transaction.account_id)}
                     </td>
-                    <td role="cell" className={cn(responsiveTable.cell, 'max-lg:order-5 max-lg:col-span-2')}>
+                    <td role="cell" className={cn(responsiveTable.cell, 'max-lg:order-5 max-lg:col-span-2', !expanded && 'max-lg:hidden')}>
                       <CategoryChipSelect
                         id={`tx-${transaction.id}`}
                         label={`Categoria de ${displayName(transaction.description, transaction.bank_type)}`}
@@ -249,7 +291,7 @@ export function TransactionsPage() {
                         allowEmpty
                       />
                     </td>
-                    <td role="cell" className={cn(responsiveTable.cell, 'max-lg:order-6 max-lg:col-span-2')}>
+                    <td role="cell" className={cn(responsiveTable.cell, 'max-lg:order-6 max-lg:col-span-2', !expanded && 'max-lg:hidden')}>
                       <NoteInput
                         id={`note-${transaction.id}`}
                         label={`Nota de ${displayName(transaction.description, transaction.bank_type)}`}
