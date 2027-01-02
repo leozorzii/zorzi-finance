@@ -110,6 +110,7 @@ describe('pagamentos de fatura', () => {
 
     await waitFor(() => expect(calls.filter((call) => call.method === 'POST')).toHaveLength(2))
     expect(calls.filter((call) => call.method === 'POST').map((call) => JSON.parse(String(call.body)).payment_id)).toEqual(['p1', 'p2'])
+    expect(calls.filter((call) => call.method === 'POST').map((call) => JSON.parse(String(call.body)).require_unique)).toEqual([true, true])
   })
 
   it('no lote, para na primeira falha e diz quantas ligou', async () => {
@@ -132,6 +133,36 @@ describe('pagamentos de fatura', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe('1 de 3 ligadas. Esse lançamento já está ligado.')
     expect(posts).toBe(2)
+  })
+
+  it('a confirmação aberta não passa a valer para pares que chegaram depois', async () => {
+    let unlinked = false
+    const linked = {
+      pair_id: 'par',
+      payment: suggestion('p0', 'r0', 'Cartão').payment,
+      receipt: suggestion('p0', 'r0', 'Cartão').receipt,
+    }
+    const calls = mockApi({
+      'GET /bill-payments': () => ({
+        ...empty,
+        links: unlinked ? [] : [linked],
+        suggestions: (unlinked ? ['3', '4'] : ['1', '2']).map((n) => suggestion(`p${n}`, `r${n}`, 'Cartão')),
+      }),
+      'DELETE /bill-payments/links/par': () => {
+        unlinked = true
+        return new Response(null, { status: 204 })
+      },
+      'POST /bill-payments/links': () => ({ pair_id: 'x' }),
+    })
+    renderApp(<BillPaymentsPanel />)
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Ligar as 2 de par único' }))
+    await user.click(screen.getByRole('button', { name: /^Desligar o pagamento/ }))
+    await user.click(screen.getByRole('button', { name: 'Sim, desligar' }))
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sim, ligar todas' })).toBeNull())
+    expect(calls.some((call) => call.method === 'POST')).toBe(false)
   })
 
   it('mostra o estado vazio', async () => {

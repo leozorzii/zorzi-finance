@@ -40,7 +40,7 @@ export function BillPaymentsPanel() {
       let linked = 0
       for (const { payment, receipt } of pairs) {
         try {
-          await linkBillPayment(payment.transaction_id, receipt.transaction_id)
+          await linkBillPayment(payment.transaction_id, receipt.transaction_id, true)
         } catch (error) {
           throw new Error(`${linked} de ${pairs.length} ligadas. ${(error as Error).message}`, { cause: error })
         }
@@ -82,6 +82,8 @@ export function BillPaymentsPanel() {
               {single.length > 1 && (
                 <li className="flex flex-col items-start gap-2 py-4">
                   <ConfirmButton
+                    // Lista diferente, confirmação nova: o "Sim" vale só para os pares que estavam na tela.
+                    key={single.map((s) => `${s.payment.transaction_id}:${s.receipt.transaction_id}`).join()}
                     label={`Ligar as ${single.length} de par único`}
                     question={`Ligar ${single.length} pagamentos, cada um ao único par sugerido?`}
                     confirmLabel="Sim, ligar todas"
@@ -154,6 +156,7 @@ function SuggestionItem({
         <Sides payment={payment} receipt={first.receipt} />
         <BillNote suggestion={first} />
         <ConfirmButton
+          key={first.receipt.transaction_id}
           label="Ligar"
           question="Ligar estes dois lançamentos?"
           confirmLabel="Sim, ligar"

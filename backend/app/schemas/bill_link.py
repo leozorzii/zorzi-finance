@@ -37,6 +37,8 @@ class BillPaymentsRead(BaseModel):
 class LinkCreate(BaseModel):
     payment_id: uuid.UUID
     receipt_id: uuid.UUID
+    # Ligação em lote: recusa o par se, agora, ele deixou de ser o único possível.
+    require_unique: bool = False
 
 
 class LinkCreated(BaseModel):
