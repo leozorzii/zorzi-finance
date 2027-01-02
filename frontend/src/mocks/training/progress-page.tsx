@@ -2,10 +2,12 @@ import { Medal, Trophy } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { controlClass, Field, primaryButtonClass } from '@/components/field'
-import { cardClass } from '@/components/training/styles'
+import { Link } from 'react-router'
+import { cardClass, linkButtonClass } from '@/components/training/styles'
 import { cn } from '@/lib/utils'
 import { MockPage } from '../mock-page'
 import { useNotSaved } from '../not-saved'
+import { useScenario } from '../use-scenario'
 import {
   DISTANCES_KM,
   distanceMarks,
@@ -28,25 +30,42 @@ const kg = (value: number) => `${number(value)} kg`
 /** Treinos como jogo (spec 0101, #141). Só no demo: nada é salvo e nada chama a API. */
 export default function TrainingProgress() {
   return (
-    <MockPage title="Progresso" subtitle="Nível, rank e conquistas. Os limites são deste app.">
+    <MockPage
+      title="Progresso"
+      subtitle="De todos os treinos registrados. Os limites são deste app."
+      empty={{
+        first: 'Nenhum treino ainda: o nível, o rank e as conquistas começam no primeiro registro.',
+        none: 'Nenhum treino neste período. O nível e as conquistas não se perdem.',
+        action: (
+          <Link to="/treinos" className={linkButtonClass}>
+            Ir para Hoje
+          </Link>
+        ),
+      }}
+      extraScenarios={{ 'sem-peso': 'Sem peso corporal', 'poucas-series': 'Séries insuficientes' }}
+    >
       <Content />
     </MockPage>
   )
 }
 
 function Content() {
-  const [weighings, setWeighings] = useState<Weighing[]>(WEIGHINGS)
+  const { scenario } = useScenario({ 'sem-peso': '', 'poucas-series': '' })
+  const [typed, setTyped] = useState<Weighing[]>([])
+  const weighings = [...(scenario === 'sem-peso' ? [] : WEIGHINGS), ...typed]
+  // Sem série que sirva (1 a 10 repetições com carga), não há 1RM nem marca.
+  const lifts = scenario === 'poucas-series' ? liftHistory.map(({ name }) => ({ name, history: [] })) : liftHistory
   return (
     <>
       {/* Duas colunas soltas: um bloco curto não abre buraco embaixo do vizinho alto. */}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
           <LevelCard />
-          <BodyWeight weighings={weighings} onChange={setWeighings} />
-          <Ranks weighings={weighings} />
+          <BodyWeight weighings={weighings} onAdd={(next) => setTyped([...typed, next])} />
+          <Ranks weighings={weighings} lifts={lifts} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <Marks />
+          <Marks lifts={lifts} />
           <Trails />
           <Sports />
         </div>
@@ -89,7 +108,7 @@ function LevelCard() {
   )
 }
 
-function BodyWeight({ weighings, onChange }: { weighings: Weighing[]; onChange: (next: Weighing[]) => void }) {
+function BodyWeight({ weighings, onAdd }: { weighings: Weighing[]; onAdd: (next: Weighing) => void }) {
   const say = useNotSaved()
   const [text, setText] = useState('')
   const value = Number(text.replace(',', '.'))
@@ -98,7 +117,7 @@ function BodyWeight({ weighings, onChange }: { weighings: Weighing[]; onChange: 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!valid) return
-    onChange([...weighings, { date: isoDaysAgo(0), kg: value }])
+    onAdd({ date: isoDaysAgo(0), kg: value })
     setText('')
     say('Informar peso')
   }
@@ -123,11 +142,11 @@ function BodyWeight({ weighings, onChange }: { weighings: Weighing[]; onChange: 
   )
 }
 
-function Ranks({ weighings }: { weighings: Weighing[] }) {
+function Ranks({ weighings, lifts }: { weighings: Weighing[]; lifts: typeof liftHistory }) {
   return (
     <Card title="Rank" help="1RM estimada dividida pelo peso corporal. Nunca cai.">
       <ul>
-        {liftHistory.flatMap(({ name, history }) => {
+        {lifts.flatMap(({ name, history }) => {
           const ratios = LIFT_RATIOS[name]
           if (!ratios) return []
           const rank = liftRank(ratios, history, weighings)
@@ -138,7 +157,9 @@ function Ranks({ weighings }: { weighings: Weighing[] }) {
                 <p className="font-medium">{name}</p>
                 <p className="text-xs text-muted-foreground">
                   {!rank
-                    ? 'Informe o peso para ver o rank.'
+                    ? weighings.length === 0
+                      ? 'Informe o peso para ver o rank.'
+                      : 'Faltam séries com carga, de 1 a 10 repetições.'
                     : rank.missing === null
                       ? `1RM estimada ${kg(rank.best)}`
                       : `1RM estimada ${kg(rank.best)} · faltam ${kg(rank.missing)} para ${RANKS[rank.index + 1]}`}
@@ -153,11 +174,13 @@ function Ranks({ weighings }: { weighings: Weighing[] }) {
   )
 }
 
-function Marks() {
+function Marks({ lifts }: { lifts: typeof liftHistory }) {
+  const marked = lifts.some(({ name, history }) => !LIFT_RATIOS[name] && personalMark(history))
   return (
     <Card title="Marcas pessoais" help="Nos outros exercícios: você contra as suas 3 primeiras sessões.">
+      {!marked && <p className="mt-2 text-sm text-muted-foreground">Ainda sem séries suficientes para comparar.</p>}
       <ul>
-        {liftHistory.flatMap(({ name, history }) => {
+        {lifts.flatMap(({ name, history }) => {
           const mark = LIFT_RATIOS[name] ? null : personalMark(history)
           if (!mark) return []
           const format = (value: number) => (mark.unit === 'kg' ? kg(value) : `${value} repetições`)

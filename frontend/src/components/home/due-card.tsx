@@ -20,8 +20,10 @@ export function DueCard({ month }: { month: string | null }) {
     <HomeCard title="A vencer" to={month ? `/compromissos?mes=${month}` : '/compromissos'} action="Ver compromissos">
       {!fixed.data ? (
         <CardState error={fixed.error} onRetry={() => void fixed.refetch()} />
+      ) : fixed.data.items.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">Nenhum gasto fixo cadastrado neste mês.</p>
       ) : open.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">Nenhum gasto fixo em aberto neste mês.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Tudo pago neste mês.</p>
       ) : (
         <ul className="mt-2 divide-y divide-border text-sm">
           {open.map((item) => (

@@ -33,7 +33,7 @@ export function AppNav({ modules = MODULES }: { modules?: AppModule[] }) {
               'relative inline-flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors',
               // A atual não depende só da cor: tem um traço em cima e o texto em negrito.
               active
-                ? 'font-semibold text-bank-ink before:absolute before:inset-x-3 before:top-0 before:h-[3px] before:rounded-b-full before:bg-current'
+                ? 'font-semibold text-bank-ink before:absolute before:left-1/2 before:w-10 before:-translate-x-1/2 before:top-0 before:h-[3px] before:rounded-b-full before:bg-current'
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >

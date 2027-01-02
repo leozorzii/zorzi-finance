@@ -224,7 +224,11 @@ export function TransactionsPage() {
           </button>
         </StateMessage>
       ) : list.data.items.length === 0 ? (
-        <StateMessage>Nenhum lançamento para esses filtros.</StateMessage>
+        <StateMessage>
+          {accountId || categoryId || reportScope || q.trim()
+            ? 'Nenhum lançamento para esses filtros.'
+            : `Nenhum lançamento ${month ? 'neste mês' : 'ainda'}. Traga os do banco em “Importar CSV”.`}
+        </StateMessage>
       ) : (
         <div className="rounded-[28px] border border-border bg-card" aria-busy={list.isFetching}>
           <table role="table" className={responsiveTable.table}>

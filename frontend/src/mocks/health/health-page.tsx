@@ -44,42 +44,55 @@ function DailyMetric(props: { icon: LucideIcon; name: string; values: number[]; 
 
 export default function HealthPage() {
   return (
-    <MockPage title="Saúde" subtitle="Um valor por dia, nos últimos 30 dias">
+    <MockPage
+      title="Saúde"
+      subtitle="Um valor por dia, nos últimos 30 dias"
+      empty={{
+        first: 'Nada registrado ainda. Comece informando o peso de hoje.',
+        none: 'Nenhum registro nos últimos 30 dias.',
+        action: <WeightForm />,
+      }}
+    >
       <HealthCards />
     </MockPage>
   )
 }
 
 function HealthCards() {
-  const say = useNotSaved()
   const weights = WEIGHTS.map(([days, value]) => ({
     daysAgo: days,
     label: shortDate(days),
     value,
     text: `${value.toLocaleString('pt-BR', { minimumFractionDigits: 1 })} kg`,
   }))
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    say('Salvar peso')
-  }
-
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <DailyMetric icon={Footprints} name="Passos" values={STEPS} format={number} />
       <DailyMetric icon={Bed} name="Sono" values={SLEEP_MINUTES} format={hours} />
-      <Metric icon={Scale} name="Peso" value={weights.at(-1)!.text} detail={`última pesagem, em ${weights.at(-1)!.label}`}>
+      <Metric icon={Scale} name="Peso" value={weights.at(-1)!.text} detail={`digitado à mão · última pesagem em ${weights.at(-1)!.label}`}>
         <Line name="Peso" points={weights} />
       </Metric>
       <DailyMetric icon={HeartPulse} name="Frequência em repouso" values={RESTING_HEART} format={(bpm) => `${bpm} bpm`} />
       <DailyMetric icon={Flame} name="Energia ativa" values={ACTIVE_ENERGY} format={(kcal) => `${number(kcal)} kcal`} />
-      <form onSubmit={submit} className={cn(cardClass, 'flex flex-col justify-center gap-3')}>
-        <Field label="Peso de hoje (kg)" htmlFor="weight">
-          <input id="weight" inputMode="decimal" className={cn(controlClass, 'text-base')} />
-        </Field>
-        <button type="submit" className={primaryButtonClass}>
-          Salvar peso
-        </button>
-      </form>
+      <WeightForm />
     </div>
+  )
+}
+
+function WeightForm() {
+  const say = useNotSaved()
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    say('Salvar peso')
+  }
+  return (
+    <form onSubmit={submit} className={cn(cardClass, 'flex flex-col justify-center gap-3')}>
+      <Field label="Peso de hoje (kg)" htmlFor="weight">
+        <input id="weight" inputMode="decimal" className={cn(controlClass, 'text-base')} />
+      </Field>
+      <button type="submit" className={primaryButtonClass}>
+        Salvar peso
+      </button>
+    </form>
   )
 }

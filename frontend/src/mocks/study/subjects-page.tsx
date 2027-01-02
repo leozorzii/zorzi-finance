@@ -11,7 +11,13 @@ const input = cn(controlClass, 'text-base')
 
 export default function SubjectsPage() {
   return (
-    <MockPage title="Matérias" subtitle="Cada matéria tem a sua meta de horas por semana">
+    <MockPage title="Matérias" subtitle="Cada matéria tem a sua meta de horas por semana"
+      empty={{
+        first: 'Nenhuma matéria ainda. Crie a primeira para poder marcar o tempo.',
+        none: 'Nenhuma matéria ativa neste período.',
+        action: <NewSubject />,
+      }}
+    >
       <Subjects />
     </MockPage>
   )
@@ -19,10 +25,6 @@ export default function SubjectsPage() {
 
 function Subjects() {
   const say = useNotSaved()
-  const create = (event: FormEvent) => {
-    event.preventDefault()
-    say('Criar matéria')
-  }
   return (
     <>
       <ul className={cardClass}>
@@ -53,17 +55,28 @@ function Subjects() {
           </li>
         ))}
       </ul>
-      <form onSubmit={create} className={cn(cardClass, 'flex flex-col gap-3')}>
-        <Field label="Nova matéria" htmlFor="subject-name">
-          <input id="subject-name" className={input} />
-        </Field>
-        <Field label="Horas por semana" htmlFor="subject-goal">
-          <input id="subject-goal" inputMode="numeric" className={input} />
-        </Field>
-        <button type="submit" className={primaryButtonClass}>
-          Criar matéria
-        </button>
-      </form>
+      <NewSubject />
     </>
+  )
+}
+
+function NewSubject() {
+  const say = useNotSaved()
+  const create = (event: FormEvent) => {
+    event.preventDefault()
+    say('Criar matéria')
+  }
+  return (
+    <form onSubmit={create} className={cn(cardClass, 'flex flex-col gap-3')}>
+      <Field label="Nova matéria" htmlFor="subject-name">
+        <input id="subject-name" className={input} />
+      </Field>
+      <Field label="Horas por semana" htmlFor="subject-goal">
+        <input id="subject-goal" inputMode="numeric" className={input} />
+      </Field>
+      <button type="submit" className={primaryButtonClass}>
+        Criar matéria
+      </button>
+    </form>
   )
 }

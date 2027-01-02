@@ -197,7 +197,8 @@ describe('TransactionsPage', () => {
       'GET /transactions': () => ({ items: [], total: 0 }),
     })
     renderPage()
-    expect(await screen.findByText('Nenhum lançamento para esses filtros.')).toBeInTheDocument()
+    // Sem filtro escolhido, o aviso aponta para a importação.
+    expect(await screen.findByText(/Traga os do banco em “Importar CSV”/)).toBeInTheDocument()
   })
 
   it('mostra erro da API com opção de tentar de novo', async () => {
