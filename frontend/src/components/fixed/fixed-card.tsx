@@ -2,7 +2,7 @@ import { CircleCheck, CircleDashed, CircleX, type LucideIcon } from 'lucide-reac
 import { useId, useState } from 'react'
 import { CategoryBadge } from '@/components/category-chip'
 import { ConfirmButton } from '@/components/confirm-button'
-import { ghostButtonClass, primaryButtonClass } from '@/components/field'
+import { ghostButtonClass } from '@/components/field'
 import { displayName } from '@/lib/display-name'
 import { formatDate } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
@@ -142,7 +142,7 @@ export function FixedCard({
             <button
               type="button"
               aria-label={`Marcar como pago: ${item.name}`}
-              className={primaryButtonClass}
+              className={ghostButtonClass}
               onClick={() => setForm('pay')}
             >
               Marcar como pago

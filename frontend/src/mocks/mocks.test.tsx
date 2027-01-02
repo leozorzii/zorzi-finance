@@ -43,15 +43,16 @@ describe('cronômetro fictício', () => {
       </Suspense>,
       '/estudos',
     )
-    const stop = await screen.findByRole('button', { name: 'Parar e salvar' })
-    expect(stop).toBeDisabled()
+    await screen.findByRole('button', { name: /^Continuar / })
+    expect(screen.queryByRole('button', { name: 'Parar e salvar' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Iniciar Inglês' }))
+    const stop = screen.getByRole('button', { name: 'Parar e salvar' })
     expect(screen.getByRole('region', { name: 'Cronômetro' })).toHaveTextContent('Inglês00:00:00')
     await user.click(stop)
 
     expect(screen.getByRole('status')).toHaveTextContent('nada é salvo')
-    expect(stop).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^Continuar / })).toBeEnabled()
     expect(network).not.toHaveBeenCalled()
     expect(localStorage.setItem).not.toHaveBeenCalled()
   })

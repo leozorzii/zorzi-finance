@@ -6,7 +6,7 @@ import { AppShell } from '@/components/app-shell'
 import { AppSidebar } from '@/components/app-sidebar'
 import { AccountMenu } from '@/components/auth/account-menu'
 import { AuthGate } from '@/components/auth/auth-gate'
-import { ModuleSwitcher } from '@/components/module-switcher'
+import { ModuleName, ModuleSwitcher } from '@/components/module-switcher'
 import { SettingsLink } from '@/components/settings-link'
 import { useModules } from '@/components/modules/use-modules'
 import { ApiError } from '@/lib/api'
@@ -31,6 +31,7 @@ function SignedInApp() {
       sidebar={<AppSidebar modules={modules} />}
       navbar={<AppNav modules={modules} />}
       switcher={<ModuleSwitcher modules={modules} />}
+      moduleName={<ModuleName modules={modules} />}
       actions={
         <>
           <SettingsLink modules={modules} />

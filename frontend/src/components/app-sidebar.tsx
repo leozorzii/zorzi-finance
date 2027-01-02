@@ -97,7 +97,7 @@ export function AppSidebar({ modules = MODULES }: { modules?: AppModule[] }) {
                 aria-label={label}
                 title={label}
                 aria-current={id === active.id ? 'true' : undefined}
-                className={cn(itemClass(id === active.id), id === active.id && 'font-semibold')}
+                className={cn(itemClass(id === active.id), id === active.id && 'bg-muted font-semibold')}
               >
                 <Icon aria-hidden className="size-5 shrink-0" />
                 <span className={textClass}>{label}</span>

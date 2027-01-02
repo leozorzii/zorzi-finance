@@ -67,3 +67,14 @@ export function ModuleSwitcher({ modules = MODULES }: { modules?: AppModule[] })
     </div>
   )
 }
+
+/** De `md` a `xl` a barra lateral só tem ícones: o nome do módulo aberto fica no topo. */
+export function ModuleName({ modules }: { modules: AppModule[] }) {
+  const { pathname } = useLocation()
+  if (modules.length < 2) return null
+  return (
+    <span className="hidden text-sm font-medium text-muted-foreground md:inline xl:hidden">
+      {moduleForPath(pathname, modules).label}
+    </span>
+  )
+}

@@ -33,7 +33,9 @@ function Study({ today }: { today: Date }) {
     return () => window.clearInterval(timer)
   }, [running])
 
-  const week = thisWeek(sessions(today), today)
+  const all = sessions(today)
+  const week = thisWeek(all, today)
+  const last = subjectOf([...all].sort((a, b) => a.daysAgo - b.daysAgo)[0].subject)
   const goalHours = SUBJECTS.reduce((sum, subject) => sum + subject.goalHours, 0)
   const index = weekdayIndex(today)
   const perDay = WEEKDAYS.map((label, weekday) => {
@@ -61,13 +63,21 @@ function Study({ today }: { today: Date }) {
           {clock(running ? Math.floor((now - running.since) / 1000) : 0)}
         </p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={!running} onClick={stop} className={cn(primaryButtonClass, 'gap-2')}>
-            <Square aria-hidden className="size-4" />
-            Parar e salvar
-          </button>
-          {running && (
-            <button type="button" onClick={() => setRunning(null)} className={ghostButtonClass}>
-              Descartar
+          {running ? (
+            <>
+              <button type="button" onClick={stop} className={cn(primaryButtonClass, 'gap-2')}>
+                <Square aria-hidden className="size-4" />
+                Parar e salvar
+              </button>
+              <button type="button" onClick={() => setRunning(null)} className={ghostButtonClass}>
+                Descartar
+              </button>
+            </>
+          ) : (
+            // Parado, a ação principal é começar: a da última sessão, que é a mais provável.
+            <button type="button" onClick={() => start(last.id)} className={cn(primaryButtonClass, 'gap-2')}>
+              <Play aria-hidden className="size-4" />
+              Continuar {last.name}
             </button>
           )}
         </div>

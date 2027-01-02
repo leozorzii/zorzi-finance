@@ -12,12 +12,14 @@ export function AppShell({
   sidebar,
   navbar,
   switcher,
+  moduleName,
   actions,
 }: {
   children: ReactNode
   sidebar?: ReactNode
   navbar?: ReactNode
   switcher?: ReactNode
+  moduleName?: ReactNode
   actions?: ReactNode
 }) {
   return (
@@ -36,6 +38,7 @@ export function AppShell({
                 espaços encolhem no celular estreito; só abaixo disso o nome fica apenas para leitor de tela. */}
             <div className="flex min-w-0 items-center gap-1.5 min-[420px]:gap-2">
               <span className="whitespace-nowrap text-[15px] font-semibold tracking-[-0.02em] max-[419px]:text-sm max-[374px]:sr-only xl:hidden">{APP_NAME}</span>
+              {moduleName}
               {switcher && <div className="md:hidden">{switcher}</div>}
             </div>
             <div className="flex items-center gap-1 min-[420px]:gap-2">

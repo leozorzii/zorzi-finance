@@ -1,5 +1,5 @@
 import { Pencil, Repeat, Trash2 } from 'lucide-react'
-import { controlClass, Field, ghostButtonClass, primaryButtonClass } from '@/components/field'
+import { controlClass, Field, ghostButtonClass } from '@/components/field'
 import { cn } from '@/lib/utils'
 import { useNotSaved } from '../not-saved'
 import type { Meal } from './data'
@@ -51,7 +51,7 @@ export function MealItem({ id, meal, repeat }: { id: string; meal: Meal; repeat?
         <div className="flex flex-col gap-3 pb-2">
           <DetailFields id={id} meal={meal} withTime />
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={primaryButtonClass} onClick={() => say('Salvar correção')}>
+            <button type="button" className={ghostButtonClass} onClick={() => say('Salvar correção')}>
               Salvar correção
             </button>
             <button type="button" className={cn(ghostButtonClass, 'gap-2')} onClick={() => say('Excluir')}>
