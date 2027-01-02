@@ -32,6 +32,7 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Adicionado
 
+- Lançamentos mostra as entradas e saídas de tudo o que o filtro encontra (#142)
 - Ao entrar, dá para confiar no aparelho e não digitar a senha por 30 dias; a tela Trocar senha ganhou
   "Sair de todos os aparelhos". Há uma migração nova: faça o backup e rode `uv run alembic upgrade head`
   em `backend/`; o Docker Compose faz a migração sozinho (#110)

@@ -230,6 +230,30 @@ export function TransactionsPage() {
             : `Nenhum lançamento ${month ? 'neste mês' : 'ainda'}. Traga os do banco em “Importar CSV”.`}
         </StateMessage>
       ) : (
+        <>
+          <section aria-label="Totais do filtro" className="rounded-[28px] border border-border bg-card p-4 sm:px-6">
+            <dl className="flex flex-wrap gap-x-8 gap-y-2">
+              <div>
+                <dt className="text-xs text-muted-foreground">Lançamentos</dt>
+                <dd className="text-lg font-semibold tabular-nums">{total}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Entradas</dt>
+                <dd className="text-lg font-semibold tabular-nums text-positive">
+                  {fmt.moneyExact(toNumber(list.data.total_in))}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Saídas</dt>
+                <dd className="text-lg font-semibold tabular-nums text-negative">
+                  {fmt.moneyExact(toNumber(list.data.total_out))}
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Soma tudo o que o filtro encontra, inclusive o que fica fora dos relatórios.
+            </p>
+          </section>
         <div className="rounded-[28px] border border-border bg-card" aria-busy={list.isFetching}>
           <table role="table" className={responsiveTable.table}>
             <caption className="sr-only">Lançamentos</caption>
@@ -319,6 +343,7 @@ export function TransactionsPage() {
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {total > PAGE_SIZE && (

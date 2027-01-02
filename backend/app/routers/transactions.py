@@ -1,8 +1,9 @@
 import uuid
 from datetime import date
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_session
@@ -14,7 +15,7 @@ from app.schemas.transaction import (
     TransactionNoteUpdate,
     TransactionRead,
 )
-from app.services.dashboard import day_column
+from app.services.dashboard import amount_in_cents, day_column
 from app.services.reports_scope import is_bill_payment, is_excluded_from_reports
 from app.services.text import normalize_text
 from app.services.write_locks import lock_transactions
@@ -54,7 +55,18 @@ def list_transactions(
         # recebe o mesmo tratamento. `autoescape` faz % e _ valerem como texto comum.
         filters.append(Transaction.search_text.contains(normalize_text(q), autoescape=True))
 
-    total = session.scalar(select(func.count()).select_from(Transaction).where(*filters))
+    # Contagem e somas saem da mesma consulta, sem página: valem para tudo o que o filtro encontra.
+    # Em centavos inteiros, porque o SQLite guarda NUMERIC como ponto flutuante.
+    cents = amount_in_cents(Transaction.amount)
+    total, cents_in, cents_out = session.execute(
+        select(
+            func.count(),
+            func.sum(case((Transaction.amount > 0, cents), else_=0)),
+            func.sum(case((Transaction.amount < 0, cents), else_=0)),
+        )
+        .select_from(Transaction)
+        .where(*filters)
+    ).one()
     items = session.scalars(
         select(Transaction)
         .where(*filters)
@@ -69,7 +81,17 @@ def list_transactions(
         .limit(limit)
         .offset(offset)
     )
-    return TransactionList(items=[TransactionRead.model_validate(t) for t in items], total=total)
+    return TransactionList(
+        items=[TransactionRead.model_validate(t) for t in items],
+        total=total,
+        total_in=_money(cents_in),
+        total_out=_money(cents_out),
+    )
+
+
+def _money(cents: int | None) -> Decimal:
+    """Centavos para reais, sem passar por float. `None` é o filtro sem nenhuma linha."""
+    return Decimal(int(cents or 0)).scaleb(-2)
 
 
 @router.patch("/{transaction_id}/category", response_model=TransactionRead)

@@ -34,6 +34,10 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
     await category.selectOption({ label: 'Educação' })
     // O seletor só muda quando a API confirma e a lista é buscada de novo.
     await expect(category.locator('option:checked')).toHaveText('Educação')
+    // O filtro soma tudo o que está listado, inclusive o pagamento de fatura (spec 0142).
+    const totals = page.getByRole('region', { name: 'Totais do filtro' })
+    await expect(totals).toContainText(/Entradas\s*R\$\s500,00/)
+    await expect(totals).toContainText(/Saídas\s*-R\$\s424,50/)
   })
 
   await test.step('ver o painel com a correção', async () => {

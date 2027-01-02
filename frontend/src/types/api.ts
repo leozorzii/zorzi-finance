@@ -115,6 +115,8 @@ export interface Transaction {
 export interface TransactionList {
   items: Transaction[]
   total: number
+  total_in: Money
+  total_out: Money
 }
 
 export interface TransactionFilters {
