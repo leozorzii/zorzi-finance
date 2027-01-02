@@ -124,7 +124,7 @@ export function CategoriesPage() {
                       {category.is_default && <span className="text-xs text-muted-foreground">padrão</span>}
                     </span>
                     <span className="flex flex-wrap items-center gap-2">
-                      <ItemActions item={category.name}>
+                      <ItemActions item={category.name} className="text-right [&>div]:justify-end">
                         <button
                           type="button"
                           className={ghostButtonClass}
