@@ -49,11 +49,16 @@ export function HomePage() {
             {!isMonthEmpty(spending) && <MonthReport data={spending} />}
           </div>
         )}
+        {/* Duas colunas soltas: um bloco curto não abre buraco embaixo do vizinho alto. */}
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          <ReviewCard />
-          <DueCard month={params.month} />
-          <GoalsCard month={params.month} />
-          {spending && <CategoryBars data={spending} search={params.search} />}
+          <div className="flex min-w-0 flex-col gap-4">
+            <ReviewCard />
+            <DueCard month={params.month} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-4">
+            <GoalsCard month={params.month} />
+            {spending && <CategoryBars data={spending} search={params.search} />}
+          </div>
         </div>
       </div>
     </div>

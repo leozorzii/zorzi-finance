@@ -73,7 +73,7 @@ fixos seguem só o mês; a fila "Para revisar" é de tudo o que está pendente.
 | Lançamento em categoria de tipo `pending` ("A confirmar") | `GET /transactions?category_id=` | 1 por lançamento |
 | Pagamento de fatura com sugestão de par | `GET /bill-payments` | 1 por **pagamento**, mesmo com mais de uma sugestão |
 | Movimento RDB sem caixinha | `GET /investments` (`pending`) | 1 por movimento |
-| Gasto fixo com lançamento sugerido | `GET /fixed-expenses` | 1 por mês de gasto fixo |
+| Gasto fixo com lançamento sugerido | `GET /fixed-expenses` (mês atual e anterior) | 1 por mês de gasto fixo |
 
 Pagamentos "sem par" aparecem no painel de faturas, mas **não contam**: podem nunca ter par. Se uma das consultas
 falhar, aquela parte mostra o erro; a tela nunca diz "nada para revisar" sem ter conseguido olhar.
@@ -92,15 +92,19 @@ quantos estão ligados. No celular a linha abre para trocar categoria e escrever
 | Valor da próxima fatura e um total único de compromissos | não há endpoint; gastos fixos e parcelas mostram cada um o seu total, sem somar |
 | Desligar a fatura na própria linha do lançamento | a transação não traz o par; o painel completo fica em Para revisar |
 
+Na fila, o gasto fixo olha só o **mês atual e o anterior**: a API é por mês, e o extrato costuma chegar depois
+que o mês vira. Sugestões mais antigas continuam na tela Compromissos, naquele mês.
+
 Open finance (Pluggy) fica para depois: nada na tela fala em sincronizar.
 
 ## Critérios de aceite
 
-- [ ] Todo endereço antigo abre a função correspondente, com a consulta preservada, a 375 e 1440 px (teste:
+- [x] Todo endereço antigo abre a função correspondente, com a consulta preservada, a 375 e 1440 px (teste:
   `frontend/e2e/navegacao.spec.ts`).
-- [ ] Toda página é alcançada por cliques a partir do Início (mesmo teste).
-- [ ] Importar, desfazer, ligar fatura, vincular gasto fixo e reaplicar regras continuam possíveis (jornadas e2e).
-- [ ] Para revisar conta um pagamento com duas sugestões como 1 e não mostra "nada" quando uma consulta falha.
+- [x] Toda página é alcançada por cliques a partir do Início (mesmo teste).
+- [x] Importar, desfazer, vincular gasto fixo e reaplicar regras continuam possíveis (jornadas e2e); ligar a fatura
+  é coberto pelo teste do painel, porque as fixtures das jornadas não têm um par.
+- [x] Para revisar conta um pagamento com duas sugestões como 1 e não mostra "nada" quando uma consulta falha.
 
 ## Entrega
 

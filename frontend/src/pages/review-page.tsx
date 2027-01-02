@@ -36,8 +36,8 @@ export function ReviewPage() {
   const transactionsError = categories.error ?? transactions.find((query) => query.error)?.error ?? null
   const transactionsLoading = categories.isPending || transactions.some((query) => query.isPending)
   const fixedError = fixed.find((query) => query.error)?.error ?? null
-  // O que fica acima das faturas precisa ter carregado antes de rolar até elas.
-  useScrollToHash('faturas', !categories.isLoading && !transactions.some((query) => query.isLoading))
+  // Com a página ainda curta a rolagem pararia antes do título: espera todas as partes.
+  useScrollToHash('faturas', !queue.loading)
 
   return (
     <div className="flex flex-col gap-8">

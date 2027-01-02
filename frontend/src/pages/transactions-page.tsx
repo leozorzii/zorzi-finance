@@ -262,6 +262,11 @@ export function TransactionsPage() {
                           Fora dos relatórios
                         </span>
                       )}
+                      {transaction.note && !expanded && (
+                        <span className="line-clamp-1 break-all text-xs text-muted-foreground lg:hidden">
+                          Nota: {transaction.note}
+                        </span>
+                      )}
                       <button
                         type="button"
                         className="flex min-h-11 w-full items-center gap-2 lg:hidden"

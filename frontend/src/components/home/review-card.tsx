@@ -51,6 +51,11 @@ export function ReviewCard() {
       {queue.count > 0 ? (
         <>
           <p className="mt-1 text-[34px] font-semibold leading-tight tracking-[-0.03em] tabular-nums">{queue.count}</p>
+          {queue.loading && (
+            <p role="status" className="text-xs text-muted-foreground">
+              Carregando o resto…
+            </p>
+          )}
           <ul className="mt-1 divide-y divide-border text-sm">
             {first.map((entry) => (
               <li key={entry.id} className="flex justify-between gap-3 py-2">

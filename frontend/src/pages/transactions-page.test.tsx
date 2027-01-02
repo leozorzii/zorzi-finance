@@ -93,6 +93,17 @@ describe('TransactionsPage', () => {
     expect(button).toHaveAccessibleName('Filtros (2)')
   })
 
+  it('no celular, a nota aparece na linha fechada', async () => {
+    mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({ items: [{ ...transaction, note: 'Volta da prova' }], total: 1 }),
+    })
+    renderPage()
+
+    expect(await screen.findByText('Nota: Volta da prova')).toBeInTheDocument()
+  })
+
   it('no celular, o botão da linha abre a categoria e a nota', async () => {
     mockApi({
       'GET /accounts': () => accounts,

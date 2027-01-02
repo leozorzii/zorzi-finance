@@ -55,7 +55,7 @@ planilha do plano são inventados.
 
 | Metas | Plano anual (.xlsx) |
 |---|---|
-| ![Metas do mês com estados dentro do limite, atenção e estourou](docs/screenshots/metas.png) | ![Prévia do plano anual: destino de cada linha da planilha e o resumo mês a mês](docs/screenshots/plano-anual.png) |
+| ![Metas de um mês: batidas, não batida, dentro do limite e estourada](docs/screenshots/metas.png) | ![Prévia do plano anual: destino de cada linha da planilha e o resumo mês a mês](docs/screenshots/plano-anual.png) |
 
 | Gastos fixos | Parcelas a vencer |
 |---|---|
