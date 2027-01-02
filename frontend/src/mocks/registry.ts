@@ -1,12 +1,10 @@
 import type { AppModule } from '@/lib/modules'
+import { healthModule } from './health/module'
 
 /**
- * Módulos que só têm dados inventados (spec 0131). Nenhum ainda.
+ * Módulos que só têm dados inventados (spec 0131). A única porta de entrada deles no app.
  *
- * Primeira trava: sem `VITE_DEMO_MOCKS=1` na compilação, esta lista fica vazia e o código das telas
- * fictícias sai do pacote. A segunda trava (usuário `demo`) está em `use-modules.ts`.
+ * Primeira trava: sem `VITE_DEMO_MOCKS=1`, o `vite.config.ts` troca este arquivo por
+ * `registry.off.ts`, e nada daqui entra no pacote. A segunda (usuário `demo`) está em `use-modules.ts`.
  */
-const ALL: AppModule[] = []
-
-// Escrito por extenso, sem função no meio: é assim que o Vite consegue descartar o que não entra.
-export const MOCK_MODULES: AppModule[] = import.meta.env.VITE_DEMO_MOCKS === '1' ? ALL : []
+export const MOCK_MODULES: AppModule[] = [healthModule]
