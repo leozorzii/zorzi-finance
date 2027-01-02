@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ghostButtonClass } from '@/components/field'
-import { cardClass } from '@/components/training/styles'
+import { Link } from 'react-router'
+import { cardClass, linkButtonClass } from '@/components/training/styles'
 import { longDate } from '../dates'
 import { MockPage } from '../mock-page'
 import { useNotSaved } from '../not-saved'
@@ -9,7 +10,19 @@ import { duration } from './format'
 
 export default function SessionsPage() {
   return (
-    <MockPage title="Sessões">
+    <MockPage
+      title="Sessões"
+      subtitle="Tempo marcado no cronômetro"
+      empty={{
+        first: 'Nenhuma sessão ainda. Ela aparece quando você para o cronômetro.',
+        none: 'Nenhuma sessão neste período.',
+        action: (
+          <Link to="/estudos" className={linkButtonClass}>
+            Ir para o cronômetro
+          </Link>
+        ),
+      }}
+    >
       <Sessions />
     </MockPage>
   )

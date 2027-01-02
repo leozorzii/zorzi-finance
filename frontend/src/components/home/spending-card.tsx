@@ -8,7 +8,7 @@ const fmt = makeFormatters()
 const money = (value: string) => fmt.moneyExact(toNumber(value))
 
 /** Quanto saiu no mês e como isso se compara ao mês anterior. */
-export function SpendingCard({ data, search }: { data: DashboardResponse; search: string }) {
+export function SpendingCard({ data, search, source }: { data: DashboardResponse; search: string; source: string }) {
   const { total, refunds, average_per_day, delta_pct } = data.month_spending
   return (
     <HomeCard title="Gasto do mês" to={`/analise${search}`} action="Ver análise">
@@ -18,6 +18,7 @@ export function SpendingCard({ data, search }: { data: DashboardResponse; search
         {money(average_per_day)} por dia
         {toNumber(refunds) !== 0 && ` · já abatidos ${money(refunds)} de reembolso`}
       </p>
+      <p className="mt-1 text-xs text-muted-foreground">{source}</p>
     </HomeCard>
   )
 }

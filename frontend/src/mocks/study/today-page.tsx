@@ -1,7 +1,8 @@
 import { Play, Square } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ghostButtonClass, primaryButtonClass } from '@/components/field'
-import { cardClass, stepButtonClass } from '@/components/training/styles'
+import { Link } from 'react-router'
+import { cardClass, linkButtonClass, stepButtonClass } from '@/components/training/styles'
 import { cn } from '@/lib/utils'
 import { Bars } from '../charts'
 import { MockPage } from '../mock-page'
@@ -16,7 +17,19 @@ const WEEKDAYS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']
 export default function TodayPage() {
   const [today] = useState(() => new Date())
   return (
-    <MockPage title="Estudos" subtitle={`Semana que começou em ${day.format(weekStart(today))}`}>
+    <MockPage
+      title="Estudos"
+      subtitle={`Semana que começou em ${day.format(weekStart(today))}, pelo cronômetro`}
+      empty={{
+        first: 'Nenhuma matéria ainda.',
+        none: 'Nenhum tempo marcado nesta semana.',
+        action: (
+          <Link to="/estudos/materias" className={linkButtonClass}>
+            Ver matérias
+          </Link>
+        ),
+      }}
+    >
       <Study today={today} />
     </MockPage>
   )

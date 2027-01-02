@@ -11,7 +11,13 @@ import { values } from './totals'
 
 export default function FavoritesPage() {
   return (
-    <MockPage title="Favoritos" subtitle="Um toque em Hoje registra o favorito com o horário de agora">
+    <MockPage title="Favoritos" subtitle="Um toque em Hoje registra o favorito com o horário de agora"
+      empty={{
+        first: 'Nenhum favorito ainda. Guarde o que você come sempre.',
+        none: 'Nenhum favorito usado neste período.',
+        action: <NewFavorite />,
+      }}
+    >
       <Favorites />
     </MockPage>
   )
@@ -19,10 +25,6 @@ export default function FavoritesPage() {
 
 function Favorites() {
   const say = useNotSaved()
-  const create = (event: FormEvent) => {
-    event.preventDefault()
-    say('Criar favorito')
-  }
   return (
     <>
       <ul className={cardClass}>
@@ -56,15 +58,26 @@ function Favorites() {
           </li>
         ))}
       </ul>
-      <form onSubmit={create} className={cn(cardClass, 'flex flex-col gap-3')}>
-        <Field label="Novo favorito" htmlFor="favorite-text">
-          <input id="favorite-text" className={cn(controlClass, 'text-base')} />
-        </Field>
-        <DetailFields id="favorite-new" meal={{}} />
-        <button type="submit" className={primaryButtonClass}>
-          Criar favorito
-        </button>
-      </form>
+      <NewFavorite />
     </>
+  )
+}
+
+function NewFavorite() {
+  const say = useNotSaved()
+  const create = (event: FormEvent) => {
+    event.preventDefault()
+    say('Criar favorito')
+  }
+  return (
+    <form onSubmit={create} className={cn(cardClass, 'flex flex-col gap-3')}>
+      <Field label="Novo favorito" htmlFor="favorite-text">
+        <input id="favorite-text" className={cn(controlClass, 'text-base')} />
+      </Field>
+      <DetailFields id="favorite-new" meal={{}} />
+      <button type="submit" className={primaryButtonClass}>
+        Criar favorito
+      </button>
+    </form>
   )
 }

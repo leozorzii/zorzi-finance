@@ -23,6 +23,8 @@ export function GoalsCard({ month }: { month: string | null }) {
     <HomeCard title="Metas em atenção" to={month ? `/metas?mes=${month}` : '/metas'} action="Ver metas">
       {!goals.data ? (
         <CardState error={goals.error} onRetry={() => void goals.refetch()} />
+      ) : goals.data.goals.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">Nenhuma meta criada ainda.</p>
       ) : alerts.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">Nenhum limite perto de estourar.</p>
       ) : (
