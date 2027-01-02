@@ -184,6 +184,55 @@ Sugere **+2,5 kg** (o mesmo passo do botão `+`) quando, nos **dois** últimos t
 
 A série continua vindo preenchida com a última vez. A sugestão **nunca preenche nem grava sozinha**.
 
+## Progresso: treinos como jogo
+
+Decisão de 01/01/2027 (#141). Seção nova, **Progresso**, em `/treinos/progresso`. Por enquanto só no demo, com
+dados inventados e as duas travas da [0131](0131-navegacao-e-telas-mock.md); sem elas, Treinos continua com quatro
+seções. Nada é gravado e nada chama a API. Todos os limites abaixo são **invenção nossa**, ajustáveis.
+
+### Nível e trilhas
+
+| Regra | Valor |
+|---|---|
+| XP | 100 por treino ou atividade; +20 se completou todas as séries previstas |
+| Teto | só os 5 primeiros registros de cada semana (segunda a domingo) dão XP |
+| Nível | 1 + XP ÷ 600 |
+| Trilhas | um grupo muscular por exercício (Peito, Costas, Pernas, Ombros, Braços, Core) e uma por esporte |
+| Nível da trilha | 1 + sessões ÷ 8 |
+
+Não há XP por carga ou recorde, sequência de dias, séries por semana nem cronômetro.
+
+### Rank (híbrido)
+
+Em supino, agachamento, levantamento terra e desenvolvimento, o rank é relativo ao peso corporal: 1RM estimada
+(Epley, `carga × (1 + repetições ÷ 30)`, só séries completas de 1 a 10) dividida pelo peso.
+
+| Levantamento | Ferro | Bronze | Prata | Ouro | Platina |
+|---|---|---|---|---|---|
+| Supino | começo | 0,75 | 1,00 | 1,25 | 1,50 |
+| Agachamento | começo | 1,00 | 1,25 | 1,50 | 1,75 |
+| Terra | começo | 1,25 | 1,50 | 1,75 | 2,00 |
+| Desenvolvimento | começo | 0,50 | 0,65 | 0,80 | 0,95 |
+
+- O rank só é reavaliado quando há uma **nova melhor 1RM estimada**.
+- O divisor é o **maior peso registrado desde a última promoção**: emagrecer não promove, nem engordar e emagrecer.
+- O rank **não cai**.
+- Sem peso informado, não há rank.
+
+Nos outros exercícios vale a **marca pessoal**: a melhor 1RM contra a base (o melhor das 3 primeiras sessões);
+com peso do corpo, o recorde de repetições. Não há sexo nem idade: a tabela é meta pessoal, não comparação com
+outras pessoas.
+
+### Peso corporal
+
+Um campo em Progresso. No mock ele vive só na memória e avisa que não salva. A versão real pede backend; quando
+Saúde existir, o peso passa a vir de lá.
+
+### Esportes e conquistas
+
+Corrida e caminhada: maiores distâncias (marcos de 3, 5, 10 e 21 km) e melhor ritmo. Futevôlei: sessões e horas,
+sem placar nem rank. Conquistas são acumuladas, sem prazo e sem dias seguidos.
+
 ## Servidor fora do ar
 
 ### O que fica no aparelho
