@@ -221,3 +221,13 @@ describe('gráficos desenhados', () => {
     fireEvent.blur(tile)
   })
 })
+
+it('o gasto do Início diz o período e a origem, sem reduzir "Todos" aos cartões', async () => {
+  mockHome({ 'GET /dashboard': () => dashboardFixture() })
+  renderPage()
+
+  expect(
+    await screen.findByText(/Novembro de 2026 · todas as contas · pela data da compra · dos lançamentos importados/),
+  ).toBeInTheDocument()
+})
+

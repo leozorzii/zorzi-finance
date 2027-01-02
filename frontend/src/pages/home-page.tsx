@@ -13,7 +13,7 @@ import { useDashboardParams } from '@/hooks/use-dashboard-params'
 import { monthTitle } from '@/lib/month-title'
 import { useBankTheme } from '@/theme/bank-theme-context'
 
-const BANKS = { all: 'todos os cartões', nubank: 'Nubank', inter: 'Inter' }
+const BANKS = { all: 'todas as contas', nubank: 'Nubank', inter: 'Inter' }
 
 /** O Início: o que saiu no mês e o que pede atenção. */
 export function HomePage() {
