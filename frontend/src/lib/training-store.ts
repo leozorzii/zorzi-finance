@@ -200,6 +200,19 @@ export function forgetMemory(): void {
   changed()
 }
 
+/**
+ * Troca o nome de um exercício nos rascunhos. Não é mudança do treino: não mexe no contador nem
+ * no que falta enviar (o servidor guarda o id, não o nome).
+ */
+export function renameExercise(id: string, name: string): void {
+  for (const record of listDrafts()) {
+    if (!record.workout.exercises.some((e) => e.exercise_id === id)) continue
+    const exercises = record.workout.exercises.map((e) => (e.exercise_id === id ? { ...e, name } : e))
+    const updated = { ...record, workout: { ...record.workout, exercises } }
+    if (!saveDraft(updated)) keepInMemory(updated)
+  }
+}
+
 /** Sair da conta: apaga tudo o que é dos treinos. */
 export function clearAll(): void {
   memory.clear()

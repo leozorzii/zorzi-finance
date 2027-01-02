@@ -136,6 +136,44 @@ describe('Histórico', () => {
     expect(store.listDrafts()).toEqual([])
   })
 
+  it('acrescenta à correção um exercício que não ficou registrado', async () => {
+    const user = userEvent.setup()
+    const calls = mockApi({
+      ...routes,
+      'GET /workouts/exercises': () => [
+        { id: 'supino', name: 'Supino', archived: false },
+        { id: 'remada', name: 'Remada', archived: false },
+        { id: 'velho', name: 'Crucifixo', archived: true },
+      ],
+      'PUT /workouts/w1': () => serverWorkout({ version: 4 }),
+    })
+    renderApp(<HistoryPage />)
+
+    await open(user)
+    await user.click(await screen.findByRole('button', { name: 'Corrigir' }))
+    const select = await screen.findByRole('combobox', { name: '+ exercício' })
+    await screen.findByRole('option', { name: 'Remada' })
+    // Nem o arquivado, nem o que já está no treino.
+    expect(screen.queryByRole('option', { name: 'Crucifixo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Supino' })).not.toBeInTheDocument()
+    await user.selectOptions(select, 'remada')
+    const added = screen.getByRole('group', { name: 'Remada, série 1' })
+    await user.type(within(added).getByLabelText('Repetições (reps)'), '12')
+    await user.type(within(added).getByLabelText('Carga (kg)'), '30')
+    await user.click(screen.getByRole('button', { name: 'Salvar correção' }))
+
+    await screen.findByRole('button', { name: 'Corrigir' })
+    const put = JSON.parse(String(calls.find((c) => c.method === 'PUT')?.body))
+    expect(put.sets).toHaveLength(2)
+    expect(put.sets[1]).toMatchObject({
+      exercise_id: 'remada',
+      exercise_position: 2,
+      set_number: 1,
+      reps: 12,
+      weight_kg: '30',
+    })
+  })
+
   it('mudança em outro aparelho não é sobrescrita: avisa', async () => {
     const user = userEvent.setup()
     mockApi({ ...routes, 'PUT /workouts/w1': () => new Response('{"detail":"mudou"}', { status: 409 }) })

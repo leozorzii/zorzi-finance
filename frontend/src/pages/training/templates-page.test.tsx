@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockApi } from '@/test/fetch-mock'
 import { renderApp } from '@/test/render-app'
-import { template } from '@/test/training-fixture'
+import * as store from '@/lib/training-store'
+import { draftWorkout, startData, template } from '@/test/training-fixture'
 import { TemplatesPage } from './templates-page'
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  store.clearAll()
 })
 
 describe('Fichas', () => {
@@ -61,5 +63,81 @@ describe('Fichas', () => {
     mockApi({})
     renderApp(<TemplatesPage />)
     expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+  })
+})
+
+const exercises = [
+  { id: 'supino', name: 'Supnio', archived: false },
+  { id: 'velho', name: 'Remada', archived: true },
+]
+const openManager = async (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(await screen.findByRole('button', { name: 'Gerenciar exercícios' }))
+
+describe('Gerenciar exercícios', () => {
+  it('renomeia, e o rascunho do aparelho passa a mostrar o nome novo', async () => {
+    const user = userEvent.setup()
+    const draft = draftWorkout()
+    draft.exercises[0].name = 'Supnio'
+    store.saveDraft({ ...store.newRecord(draft), changedSeq: 1 })
+    const calls = mockApi({
+      'GET /workouts/templates': () => [],
+      'GET /workouts/exercises': () => exercises,
+      'GET /workouts/start-data': () => startData(),
+      'PATCH /workouts/exercises/supino': () => ({ id: 'supino', name: 'Supino', archived: false }),
+    })
+    renderApp(<TemplatesPage />)
+
+    await openManager(user)
+    await user.click(screen.getByRole('button', { name: 'Renomear Supnio' }))
+    const field = screen.getByLabelText('Novo nome de Supnio')
+    await user.clear(field)
+    await user.type(field, 'Supino{Enter}')
+
+    await waitFor(() => expect(store.readDraft('w1')?.workout.exercises[0].name).toBe('Supino'))
+    expect(JSON.parse(String(calls.find((c) => c.method === 'PATCH')?.body))).toEqual({ name: 'Supino' })
+    // O rascunho continua pendente como estava: renomear não é mudança do treino.
+    expect(store.readDraft('w1')?.changedSeq).toBe(1)
+  })
+
+  it('nome que já existe mostra o conflito e mantém o campo aberto', async () => {
+    const user = userEvent.setup()
+    mockApi({
+      'GET /workouts/templates': () => [],
+      'GET /workouts/exercises': () => exercises,
+      'PATCH /workouts/exercises/supino': () =>
+        new Response(JSON.stringify({ detail: 'Já existe um exercício chamado "Remada".' }), { status: 409 }),
+    })
+    renderApp(<TemplatesPage />)
+
+    await openManager(user)
+    await user.click(screen.getByRole('button', { name: 'Renomear Supnio' }))
+    await user.clear(screen.getByLabelText('Novo nome de Supnio'))
+    await user.type(screen.getByLabelText('Novo nome de Supnio'), 'Remada{Enter}')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Já existe um exercício chamado "Remada".')
+    expect(screen.getByLabelText('Novo nome de Supnio')).toHaveValue('Remada')
+  })
+
+  it('arquiva e reativa', async () => {
+    const user = userEvent.setup()
+    const calls = mockApi({
+      'GET /workouts/templates': () => [],
+      'GET /workouts/exercises': () => exercises,
+      'GET /workouts/start-data': () => startData(),
+      'PATCH /workouts/exercises/supino': () => ({ id: 'supino', name: 'Supnio', archived: true }),
+      'PATCH /workouts/exercises/velho': () => ({ id: 'velho', name: 'Remada', archived: false }),
+    })
+    renderApp(<TemplatesPage />)
+
+    await openManager(user)
+    await user.click(screen.getByRole('button', { name: 'Arquivar Supnio' }))
+    await user.click(screen.getByRole('button', { name: 'Reativar Remada' }))
+
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === 'PATCH').map((c) => JSON.parse(String(c.body)))).toEqual([
+        { archived: true },
+        { archived: false },
+      ]),
+    )
   })
 })
