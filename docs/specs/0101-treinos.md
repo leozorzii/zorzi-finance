@@ -129,8 +129,20 @@ Decisão de 01/01/2027, depois da primeira versão. Entram **evolução de carga
 de carga**. Continuam fora: volume e séries por semana, sequência de semanas e cronômetro de descanso. Primeiro só
 no demo, com dados inventados ([0131](0131-navegacao-e-telas-mock.md)).
 
-Além de musculação e futevôlei, a pessoa quer registrar **corrida ou caminhada**. Já cabe como atividade, com
-duração e esforço; o ícone é escolhido pelo nome.
+Além de musculação e futevôlei, a pessoa quer registrar **corrida ou caminhada**, com **distância e ritmo**.
+
+### Corrida e caminhada
+
+| Campo | Regra |
+|---|---|
+| Duração | Como nas outras atividades: obrigatória, de 1 a 600 min |
+| Distância | Quilômetros, opcional, maior que zero, com vírgula |
+| Ritmo | **Calculado**, nunca digitado: duração ÷ distância, em `min:ss /km` |
+| Sem distância | Sem ritmo; o registro vale do mesmo jeito |
+| Esforço | Opcional, de 1 a 10 |
+
+As outras atividades não ganham distância. O registro de verdade só com duração e esforço já funciona; guardar a
+distância pede um campo novo no banco e na API, num PR de backend, depois.
 
 ### Recordes
 
@@ -151,9 +163,9 @@ A tela Hoje só recebe os dois últimos treinos de cada exercício (`start-data`
 exercício (`GET /workouts/exercises/{id}/history`). Os recordes pedem o histórico inteiro: na versão real, a API
 passa a devolvê-los (PR de backend, depois).
 
-### Sugestão de aumento de carga (proposta)
+### Sugestão de aumento de carga
 
-**Proposta, ainda a confirmar antes de ligar a dados reais.**
+Confirmada em 01/01/2027. Por enquanto aparece só no demo.
 
 Sugere **+2,5 kg** (o mesmo passo do botão `+`) quando, nos **dois** últimos treinos que têm o exercício:
 

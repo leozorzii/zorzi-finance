@@ -97,7 +97,8 @@ Nada muda no banco nem na API. Favoritos do navegador continuam valendo, porque 
 | 2. `feat:` navegação | Seções, abas, folha de módulos, página não encontrada e e2e. Fecha a #131 |
 | 3. `feat:` mecanismo de mock | Travas, faixa e testes, sem nenhuma tela |
 | 4 a 6. `feat:` | Saúde, Nutrição e Estudos fictícios |
-| 7 e 8. `feat:` | Treinos: primeiro o que usa dados reais, depois os blocos novos no demo |
+| 7. `feat:` | Blocos novos de treino, só no demo |
+| Depois | Ligar evolução e sugestão aos treinos de verdade (só front); recordes e distância pedem backend |
 
 ## Alternativas descartadas
 

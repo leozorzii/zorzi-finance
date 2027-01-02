@@ -1,3 +1,5 @@
+import { lazy } from 'react'
+import type { ComponentType } from 'react'
 import type { AppModule } from '@/lib/modules'
 import { healthModule } from './health/module'
 import { nutritionModule } from './nutrition/module'
@@ -10,3 +12,6 @@ import { studyModule } from './study/module'
  * `registry.off.ts`, e nada daqui entra no pacote. A segunda (usuário `demo`) está em `use-modules.ts`.
  */
 export const MOCK_MODULES: AppModule[] = [healthModule, nutritionModule, studyModule]
+
+/** Blocos fictícios dentro das telas de treino, que são de verdade. */
+export const TrainingDemo: ComponentType | null = lazy(() => import('./training/blocks'))
