@@ -16,14 +16,18 @@ const linksIn = (name: string) =>
   within(screen.getByRole('list', { name })).getAllByRole('link').map((link) => link.getAttribute('aria-label'))
 
 describe('AppSidebar', () => {
-  it('agrupa as páginas de finanças, com o nome do produto', () => {
+  it('mostra as seções de finanças abaixo do módulo, com o nome do produto', () => {
     renderApp(<AppSidebar modules={modules} />, '/')
 
     expect(screen.getByText(APP_NAME)).toBeInTheDocument()
-    expect(linksIn('Dia a dia')).toEqual(['Visão geral', 'Transações', 'Importar'])
-    expect(linksIn('Planejamento')).toEqual(['Metas', 'Gastos fixos', 'Parcelas', 'Investimentos'])
-    expect(linksIn('Ajustes')).toEqual(['Categorias', 'Regras', 'Contas'])
-    expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveAttribute('aria-current', 'page')
+    expect(linksIn('Finanças')).toEqual(['Início', 'Lançamentos', 'Planejar', 'Investir'])
+    expect(screen.getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('mantém a seção marcada numa aba dela', () => {
+    renderApp(<AppSidebar modules={modules} />, '/compromissos')
+
+    expect(screen.getByRole('link', { name: 'Planejar' })).toHaveAttribute('aria-current', 'true')
   })
 
   it('lista os módulos e troca as páginas ao escolher outro', async () => {
@@ -36,14 +40,14 @@ describe('AppSidebar', () => {
 
     expect(within(moduleList()).getByRole('link', { name: 'Treinos' })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('link', { name: 'Histórico' })).toHaveAttribute('href', '/treinos/historico')
-    expect(screen.queryByRole('list', { name: 'Dia a dia' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Finanças' })).not.toBeInTheDocument()
   })
 
-  it('não marca nenhuma página numa rota fora do menu', () => {
-    renderApp(<AppSidebar modules={modules} />, '/senha')
+  it('não marca nenhuma seção num endereço desconhecido', () => {
+    renderApp(<AppSidebar modules={modules} />, '/nao-existe')
 
     const pages = screen.getByRole('navigation', { name: 'Principal' })
-    expect(pages.querySelector('[aria-current="page"]')).toBeNull()
+    expect(pages.querySelector('[aria-current]')).toBeNull()
   })
 
   it('não oferece troca de módulo quando só há um', () => {

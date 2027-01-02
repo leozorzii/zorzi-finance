@@ -7,6 +7,15 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Mudou
 
+- A primeira tela agora é o Início: gasto do mês, o que há para revisar, contas a vencer, metas em atenção e
+  gasto por categoria. Os gráficos ficam em "Ver análise". Pagamentos de fatura, lançamentos a confirmar,
+  aplicações sem caixinha e gastos fixos com lançamento sugerido ficam juntos em "Para revisar" (#140)
+- Lançamentos mostra busca e mês, com os outros filtros em "Filtros"; no celular, categoria e nota abrem ao
+  tocar na linha (#140)
+- Finanças ficou com 4 seções (Início, Lançamentos, Planejar e Investir). Categorias, Contas e Senha abrem pela
+  engrenagem no topo; as regras ficam dentro de Categorias; gastos fixos e parcelas, em Compromissos; e o
+  histórico de importações também aparece em Contas. Os endereços antigos continuam funcionando (#140)
+- No celular acabou o "Mais" do rodapé, e a troca de módulo abre uma folha acima dele (#131)
 - No computador a navegação passou do topo para uma barra lateral, com as páginas agrupadas; em telas médias ela
   mostra só os ícones. No celular a barra do rodapé continua igual (#126)
 - Cores novas no app inteiro, no claro e no escuro: marinho, névoa e menta (#117)
@@ -30,6 +39,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Corrigido
 
+- Um endereço que não existe mostra "Página não encontrada", com o caminho de volta, em vez de uma tela em
+  branco (#131)
 - Arquivos malformados (campo enorme, data impossível, caractere nulo) são recusados com a linha, em vez de
   erro 500, e um extrato com identificador repetido avisa na prévia qual é a linha (#92)
 - A importação recusa o arquivo, dizendo a linha, quando um valor está fora do formato do banco, tem mais de 2

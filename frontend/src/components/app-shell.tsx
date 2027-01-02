@@ -32,9 +32,10 @@ export function AppShell({
       <div className="md:pl-[var(--sidebar-w)]">
         <header className="sticky top-0 z-40 border-b border-border bg-background md:bg-background/85 md:backdrop-blur-md">
           <div className="mx-auto flex h-[var(--navbar-h)] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            {/* A partir de `xl` o nome fica na barra lateral; antes disso, aqui. */}
+            {/* A partir de `xl` o nome fica na barra lateral; antes disso, aqui. Em celular estreito ele só é lido:
+                o seletor de módulo, a engrenagem, a conta e o tema não cabem ao lado dele. */}
             <div className="flex min-w-0 items-center gap-2">
-              <span className="whitespace-nowrap text-[15px] font-semibold tracking-[-0.02em] xl:hidden">{APP_NAME}</span>
+              <span className="whitespace-nowrap text-[15px] font-semibold tracking-[-0.02em] max-[419px]:sr-only xl:hidden">{APP_NAME}</span>
               {switcher && <div className="md:hidden">{switcher}</div>}
             </div>
             <div className="flex items-center gap-2">

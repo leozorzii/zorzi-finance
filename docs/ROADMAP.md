@@ -94,6 +94,11 @@ Nada começou. O modelo só é chamado pelo backend e recebe o mínimo de dados 
   - [x] Sessão de 30 dias em aparelho de confiança (spec 0110, #110)
   - [x] Login, parte 2: bloquear as outras rotas, `Origin`/`Host`/CORS, tela, demo, e2e, Compose e nginx
 
+## Finanças enxuta (spec 0140, #140)
+
+- [x] Quatro seções, engrenagem, redirecionamentos, regras dentro de Categorias e Compromissos
+- [x] Início, Para revisar, análise e filtros de Lançamentos
+
 ## Nutrição (módulo à parte, spec 0104, #104)
 
 - [x] Banco e API

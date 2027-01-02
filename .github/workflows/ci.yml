@@ -107,6 +107,12 @@ jobs:
       - run: npm run typecheck
       - run: npm run test
       - run: npm run build
+      - name: O pacote de uso real não leva as telas fictícias
+        run: |
+          if grep -rqF 'Dados fictícios' dist; then
+            echo "Há tela fictícia no pacote compilado sem VITE_DEMO_MOCKS." >&2
+            exit 1
+          fi
 
   docker:
     name: Docker Compose

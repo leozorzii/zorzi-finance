@@ -11,14 +11,15 @@ test('a barra lateral fica no lugar sem cobrir o conteúdo nem o topo', async ({
     // O Chromium dos testes não tem barra de rolagem; no Windows ela tira largura da página.
     await page.addStyleTag({ content: 'body { padding-right: 17px !important }' })
     const sidebar = page.locator('[data-slot="sidebar"]')
-    await expect(sidebar.getByRole('link', { name: 'Regras' })).toBeVisible()
+    await expect(sidebar.getByRole('link', { name: 'Investir' })).toBeVisible()
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Ajustes' })).toBeVisible()
     await expect(page.getByText('Zorzi Finance').filter({ visible: true })).toHaveCount(1)
     await page.evaluate(() => document.fonts.ready)
 
     const layout = await page.evaluate(() => {
       const bar = document.querySelector<HTMLElement>('[data-slot="sidebar"]')!
       const right = bar.getBoundingClientRect().right
-      const covered = [...document.querySelectorAll('header button, main')].filter(
+      const covered = [...document.querySelectorAll('header button, header a, main')].filter(
         (item) => item.getBoundingClientRect().width > 0 && item.getBoundingClientRect().left < right,
       )
       return {

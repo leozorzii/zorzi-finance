@@ -74,6 +74,51 @@ describe('TransactionsPage', () => {
     })
   })
 
+  it('guarda os outros filtros atrás de "Filtros", que conta os ligados', async () => {
+    mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({ items: [transaction], total: 1 }),
+    })
+    const user = userEvent.setup()
+    renderPage('/transacoes?visao=caixa')
+
+    const button = screen.getByRole('button', { name: 'Filtros (1)' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    await user.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    await screen.findByRole('option', { name: 'Nubank Cartão' })
+    await user.selectOptions(screen.getByLabelText('Conta'), 'acc-1')
+
+    expect(button).toHaveAccessibleName('Filtros (2)')
+  })
+
+  it('no celular, a nota aparece na linha fechada', async () => {
+    mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({ items: [{ ...transaction, note: 'Volta da prova' }], total: 1 }),
+    })
+    renderPage()
+
+    expect(await screen.findByText('Nota: Volta da prova')).toBeInTheDocument()
+  })
+
+  it('no celular, o botão da linha abre a categoria e a nota', async () => {
+    mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({ items: [transaction], total: 1 }),
+    })
+    const user = userEvent.setup()
+    renderPage()
+
+    const row = await screen.findByRole('button', { name: 'Categoria e nota: Corrida Teste' })
+    await user.click(row)
+
+    expect(row).toHaveAttribute('aria-expanded', 'true')
+  })
+
   it('usa a data da compra por padrão e troca para a data de caixa', async () => {
     const calls = mockApi({
       'GET /accounts': () => accounts,

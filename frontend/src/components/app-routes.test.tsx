@@ -17,7 +17,7 @@ vi.mock('@/pages/goals-page', () => ({
     return <h1>Metas</h1>
   },
 }))
-vi.mock('@/pages/installments-page', () => ({ InstallmentsPage: () => <h1>Parcelas</h1> }))
+vi.mock('@/pages/commitments-page', () => ({ CommitmentsPage: () => <h1>Compromissos</h1> }))
 
 const reload = vi.fn(() => {
   broken.value = false
@@ -47,10 +47,10 @@ afterEach(() => {
 
 describe('AppRoutes', () => {
   it('carrega a página sob demanda', async () => {
-    renderAt('/parcelas')
+    renderAt('/compromissos')
 
     expect(screen.getByRole('status')).toHaveTextContent('Carregando')
-    expect(await screen.findByRole('heading', { name: 'Parcelas' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Compromissos' })).toBeInTheDocument()
   })
 
   it('mostra o erro de uma página sem derrubar a navegação', async () => {
@@ -58,9 +58,9 @@ describe('AppRoutes', () => {
     renderAt('/metas')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível mostrar esta página')
-    await user.click(screen.getByRole('link', { name: 'Parcelas' }))
+    await user.click(screen.getByRole('link', { name: 'Compromissos' }))
 
-    expect(await screen.findByRole('heading', { name: 'Parcelas' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Compromissos' })).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -89,6 +89,25 @@ describe('AppRoutes por módulo', () => {
       route,
     )
   }
+
+  it('mostra as abas da seção e marca a página atual', async () => {
+    renderModules('/parcelas')
+
+    // O endereço antigo leva a Compromissos, já nas parcelas.
+    expect(await screen.findByRole('heading', { name: 'Compromissos' })).toBeInTheDocument()
+    const tabs = screen.getByRole('navigation', { name: 'Páginas de Planejar' })
+    expect(tabs).toHaveTextContent('MetasCompromissos')
+    expect(screen.getByRole('link', { name: 'Compromissos' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('heading', { name: 'Compromissos' })).toBeInTheDocument()
+  })
+
+  it('avisa num endereço que não existe, com o caminho de volta', () => {
+    renderModules('/saude')
+
+    expect(screen.getByRole('heading', { name: 'Página não encontrada' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir para Início' })).toHaveAttribute('href', '/')
+    expect(screen.queryByRole('navigation', { name: /^Páginas de/ })).not.toBeInTheDocument()
+  })
 
   it('abre as telas do módulo do endereço', async () => {
     renderModules('/treinos/historico')

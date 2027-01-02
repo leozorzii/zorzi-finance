@@ -7,6 +7,8 @@ import { AppSidebar } from '@/components/app-sidebar'
 import { AccountMenu } from '@/components/auth/account-menu'
 import { AuthGate } from '@/components/auth/auth-gate'
 import { ModuleSwitcher } from '@/components/module-switcher'
+import { SettingsLink } from '@/components/settings-link'
+import { useModules } from '@/components/modules/use-modules'
 import { ApiError } from '@/lib/api'
 import { BankThemeProvider } from '@/theme/bank-theme-provider'
 import { ThemeProvider } from '@/theme/theme-provider'
@@ -21,6 +23,26 @@ const queryClient = new QueryClient({
   },
 })
 
+/** Dentro do `AuthGate`: quais módulos aparecem depende de quem entrou. */
+function SignedInApp() {
+  const modules = useModules()
+  return (
+    <AppShell
+      sidebar={<AppSidebar modules={modules} />}
+      navbar={<AppNav modules={modules} />}
+      switcher={<ModuleSwitcher modules={modules} />}
+      actions={
+        <>
+          <SettingsLink modules={modules} />
+          <AccountMenu />
+        </>
+      }
+    >
+      <AppRoutes modules={modules} />
+    </AppShell>
+  )
+}
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -29,9 +51,7 @@ export default function App() {
           {/* O roteador por fora: o `AuthGate` precisa saber em que módulo está. */}
           <BrowserRouter>
             <AuthGate>
-              <AppShell sidebar={<AppSidebar />} navbar={<AppNav />} switcher={<ModuleSwitcher />} actions={<AccountMenu />}>
-                <AppRoutes />
-              </AppShell>
+              <SignedInApp />
             </AuthGate>
           </BrowserRouter>
         </BankThemeProvider>

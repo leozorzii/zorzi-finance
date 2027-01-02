@@ -15,11 +15,32 @@ const NEW_RULE: RuleInput = {
   category_id: '',
 }
 
-export function RulesPage() {
+/** O que o formulário está fazendo: editar uma regra, ou criar uma (já com a categoria escolhida). */
+export type RuleEditing = Rule | { categoryId: string } | null
+
+const isRule = (editing: RuleEditing): editing is Rule => editing !== null && 'id' in editing
+
+/** As regras na ordem em que valem, o formulário e o "reaplicar ao histórico". Fica em Categorias. */
+export function RulesSection({
+  editing,
+  onEditingChange: setEditing,
+  defaultOpen = false,
+}: {
+  editing: RuleEditing
+  onEditingChange: (editing: RuleEditing) => void
+  /** A lista de ordem nasce fechada; `/categorias#regras` a abre. */
+  defaultOpen?: boolean
+}) {
   const queryClient = useQueryClient()
   const rules = useQuery({ queryKey: queryKeys.rules, queryFn: fetchRules })
   const categories = useCategories()
-  const [editing, setEditing] = useState<Rule | 'new' | null>(null)
+  const [open, setOpen] = useState(defaultOpen)
+  // O endereço pode passar a pedir as regras com a página já aberta. Depois disso dá para fechar.
+  const [asked, setAsked] = useState(defaultOpen)
+  if (asked !== defaultOpen) {
+    setAsked(defaultOpen)
+    if (defaultOpen) setOpen(true)
+  }
   // Quando o elemento com foco some da tela (formulário fechado, regra excluída), o foco vai para
   // o título: sem isso o navegador o devolve ao início da página.
   const heading = useRef<HTMLHeadingElement>(null)
@@ -54,32 +75,39 @@ export function RulesPage() {
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <section
+      id="regras"
+      aria-labelledby="regras-titulo"
+      className="flex scroll-mt-[calc(var(--navbar-h)+1rem)] flex-col gap-4"
+    >
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
-          <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-[-0.03em] outline-none">
+          <h2 id="regras-titulo" ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
             Regras
-          </h1>
+          </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Decidem a categoria de cada lançamento importado. Valem de cima para baixo: a primeira que casar vence.
           </p>
         </div>
-        {editing !== 'new' && (
-          <button type="button" className={primaryButtonClass} disabled={!categories.data} onClick={() => setEditing('new')}>
-            Nova regra
-          </button>
-        )}
+        <button
+          type="button"
+          className={primaryButtonClass}
+          disabled={!categories.data}
+          onClick={() => setEditing({ categoryId: '' })}
+        >
+          Nova regra
+        </button>
       </header>
 
       {editing && (
         <RuleForm
-          key={editing === 'new' ? 'new' : editing.id}
+          key={isRule(editing) ? editing.id : `nova-${editing.categoryId}`}
           initial={
-            editing === 'new'
-              ? NEW_RULE
-              : { name: editing.name, conditions: editing.conditions, category_id: editing.category_id ?? '' }
+            isRule(editing)
+              ? { name: editing.name, conditions: editing.conditions, category_id: editing.category_id ?? '' }
+              : { ...NEW_RULE, category_id: editing.categoryId }
           }
-          ruleId={editing === 'new' ? undefined : editing.id}
+          ruleId={isRule(editing) ? editing.id : undefined}
           categories={categories.data ?? []}
           onCancel={closeForm}
           onSaved={() => {
@@ -111,21 +139,30 @@ export function RulesPage() {
       ) : rules.data.length === 0 ? (
         <StateMessage>Nenhuma regra. Sem regras, os lançamentos entram nas categorias de reserva (de gasto ou de renda).</StateMessage>
       ) : (
-        <section aria-label="Lista de regras">
-          <RuleList
-            rules={rules.data}
-            categories={categories.data}
-            busy={reorder.isPending || toggle.isPending || remove.isPending}
-            onMove={move}
-            onToggle={(rule) => toggle.mutate(rule)}
-            onEdit={(rule) => {
-              setEditing(rule)
-              window.scrollTo({ top: 0, behavior: 'smooth' })
-            }}
-            onDelete={(rule) => remove.mutate(rule)}
-          />
-        </section>
+        <div className="flex flex-col gap-3">
+          <button
+            type="button"
+            className={`${ghostButtonClass} self-start`}
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open ? 'Esconder a ordem das regras' : `Ver a ordem das regras (${rules.data.length})`}
+          </button>
+          {open && (
+            <div role="region" aria-label="Lista de regras">
+              <RuleList
+                rules={rules.data}
+                categories={categories.data}
+                busy={reorder.isPending || toggle.isPending || remove.isPending}
+                onMove={move}
+                onToggle={(rule) => toggle.mutate(rule)}
+                onEdit={setEditing}
+                onDelete={(rule) => remove.mutate(rule)}
+              />
+            </div>
+          )}
+        </div>
       )}
-    </div>
+    </section>
   )
 }

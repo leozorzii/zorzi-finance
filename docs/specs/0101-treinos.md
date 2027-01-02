@@ -5,6 +5,7 @@
 - **Depende de:** #100 (casca de módulos e instalação na Tela de Início), #94 (rota sob demanda e erro isolado) e
   #95 (uso pela rede privada)
 - **Relacionada:** #110 (sessão mais longa em aparelho de confiança, com spec própria)
+- **Atualizada em 01/01/2027:** [evolução de carga, recordes e sugestão de carga](#novo-escopo-carga-e-recordes)
 
 ## Problema
 
@@ -28,8 +29,8 @@ Meta de uso: até **10 segundos** por registro comum.
 
 ### Fora do escopo
 
-Biblioteca pronta de exercícios, vídeos, GPS, planos automáticos, gráficos de volume e de carga, cronômetro de
-descanso, notificações, tela "Hoje" juntando módulos, cruzamento com outros módulos, IA, importar dados de outros
+Biblioteca pronta de exercícios, vídeos, GPS, planos automáticos, gráficos de volume, séries por semana, sequência
+de semanas, cronômetro de descanso, notificações, tela "Hoje" juntando módulos, cruzamento com outros módulos, IA, importar dados de outros
 apps, editar ou excluir um treino antigo sem o servidor, **abrir o app sem o servidor** (fica para depois).
 
 ### Divisão semanal de exemplo
@@ -121,6 +122,116 @@ Tocar num exercício mostra o histórico dele: dia e séries (`10 × 40 kg`), do
 | Qualquer | Carregando | Esqueleto; em Hoje, a cópia local aparece na hora e é atualizada depois |
 | Qualquer | Erro ao carregar | Mensagem em pt-BR e **Tentar de novo** |
 | Qualquer | Erro na tela | `ErrorBoundary` do módulo: finanças continuam funcionando e o rascunho fica |
+
+## Novo escopo: carga e recordes
+
+Decisão de 01/01/2027, depois da primeira versão. Entram **evolução de carga**, **recordes** e **sugestão de aumento
+de carga**. Continuam fora: volume e séries por semana, sequência de semanas e cronômetro de descanso. Primeiro só
+no demo, com dados inventados ([0131](0131-navegacao-e-telas-mock.md)).
+
+Além de musculação e futevôlei, a pessoa quer registrar **corrida ou caminhada**, com **distância e ritmo**.
+
+### Corrida e caminhada
+
+| Campo | Regra |
+|---|---|
+| Duração | Como nas outras atividades: obrigatória, de 1 a 600 min |
+| Distância | Quilômetros, opcional, maior que zero, com vírgula |
+| Ritmo | **Calculado**, nunca digitado: duração ÷ distância, em `min:ss /km` |
+| Sem distância | Sem ritmo; o registro vale do mesmo jeito |
+| Esforço | Opcional, de 1 a 10 |
+
+As outras atividades não ganham distância. O registro de verdade só com duração e esforço já funciona; guardar a
+distância pede um campo novo no banco e na API, num PR de backend, depois.
+
+### Recordes
+
+| Situação | Resultado esperado |
+|---|---|
+| Exercício com carga | A maior carga já registrada, com as repetições e o dia |
+| Peso do corpo | O maior número de repetições numa série |
+| Empate | Fica o mais antigo |
+| Treino excluído ou corrigido | O recorde é recalculado; nada é gravado |
+
+### Evolução de carga
+
+Por exercício: a maior carga de cada dia em que ele foi feito, nos últimos 12 dias (peso do corpo: o maior número
+de repetições). Com menos de dois dias, mostra o valor sem linha. Desenhada em SVG, como os anéis, sem dependência
+nova.
+
+A tela Hoje só recebe os dois últimos treinos de cada exercício (`start-data`). A evolução sai do histórico do
+exercício (`GET /workouts/exercises/{id}/history`). Os recordes pedem o histórico inteiro: na versão real, a API
+passa a devolvê-los (PR de backend, depois).
+
+### Sugestão de aumento de carga
+
+Confirmada em 01/01/2027. Por enquanto aparece só no demo.
+
+Sugere **+2,5 kg** (o mesmo passo do botão `+`) quando, nos **dois** últimos treinos que têm o exercício:
+
+- foram feitas pelo menos as séries previstas na ficha;
+- as séries previstas atingiram as repetições-alvo;
+- essas séries usaram a mesma carga, igual nos dois treinos.
+
+| Situação | Resultado esperado |
+|---|---|
+| Ficha sem repetições-alvo, treino livre ou exercício avulso | Sem sugestão |
+| Peso do corpo | Sem sugestão |
+| Menos de dois treinos com o exercício | Sem sugestão |
+| Cargas diferentes entre as séries ou entre os treinos | Sem sugestão |
+| Soma passaria de 1000 kg | Sem sugestão |
+| Há sugestão | Aparece ao lado da série ("Sugestão: 40 kg"), com **Usar** |
+
+A série continua vindo preenchida com a última vez. A sugestão **nunca preenche nem grava sozinha**.
+
+## Progresso: treinos como jogo
+
+Decisão de 01/01/2027 (#141). Seção nova, **Progresso**, em `/treinos/progresso`. Por enquanto só no demo, com
+dados inventados e as duas travas da [0131](0131-navegacao-e-telas-mock.md); sem elas, Treinos continua com quatro
+seções. Nada é gravado e nada chama a API. Todos os limites abaixo são **invenção nossa**, ajustáveis.
+
+### Nível e trilhas
+
+| Regra | Valor |
+|---|---|
+| XP | 100 por treino ou atividade; +20 se completou todas as séries previstas |
+| Teto | só os 5 primeiros registros de cada semana (segunda a domingo) dão XP |
+| Nível | 1 + XP ÷ 600 |
+| Trilhas | um grupo muscular por exercício (Peito, Costas, Pernas, Ombros, Braços, Core) e uma por esporte |
+| Nível da trilha | 1 + sessões ÷ 8 |
+
+Não há XP por carga ou recorde, sequência de dias, séries por semana nem cronômetro.
+
+### Rank (híbrido)
+
+Em supino, agachamento, levantamento terra e desenvolvimento, o rank é relativo ao peso corporal: 1RM estimada
+(Epley, `carga × (1 + repetições ÷ 30)`, só séries completas de 1 a 10) dividida pelo peso.
+
+| Levantamento | Ferro | Bronze | Prata | Ouro | Platina |
+|---|---|---|---|---|---|
+| Supino | começo | 0,75 | 1,00 | 1,25 | 1,50 |
+| Agachamento | começo | 1,00 | 1,25 | 1,50 | 1,75 |
+| Terra | começo | 1,25 | 1,50 | 1,75 | 2,00 |
+| Desenvolvimento | começo | 0,50 | 0,65 | 0,80 | 0,95 |
+
+- O rank só é reavaliado quando há uma **nova melhor 1RM estimada**.
+- O divisor é o **maior peso registrado desde a última promoção**: emagrecer não promove, nem engordar e emagrecer.
+- O rank **não cai**.
+- Sem peso informado, não há rank.
+
+Nos outros exercícios vale a **marca pessoal**: a melhor 1RM contra a base (o melhor das 3 primeiras sessões);
+com peso do corpo, o recorde de repetições. Não há sexo nem idade: a tabela é meta pessoal, não comparação com
+outras pessoas.
+
+### Peso corporal
+
+Um campo em Progresso. No mock ele vive só na memória e avisa que não salva. A versão real pede backend; quando
+Saúde existir, o peso passa a vir de lá.
+
+### Esportes e conquistas
+
+Corrida e caminhada: maiores distâncias (marcos de 3, 5, 10 e 21 km) e melhor ritmo. Futevôlei: sessões e horas,
+sem placar nem rank. Conquistas são acumuladas, sem prazo e sem dias seguidos.
 
 ## Servidor fora do ar
 

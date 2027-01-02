@@ -20,13 +20,14 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
   })
 
   await test.step('importar a fatura e o extrato', async () => {
-    await page.getByRole('link', { name: 'Importar' }).click()
+    await page.getByRole('link', { name: 'Lançamentos', exact: true }).click()
+    await page.getByRole('link', { name: 'Importar CSV' }).click()
     await importFile(page, CARD_FILE, 'Cartão E2E · cartão', 11)
     await importFile(page, STATEMENT_FILE, 'Conta E2E · conta corrente', 78)
   })
 
   await test.step('corrigir a categoria de um lançamento', async () => {
-    await page.getByRole('link', { name: 'Transações' }).click()
+    await page.getByRole('link', { name: 'Lançamentos', exact: true }).click()
     // O filtro começa no mês atual; o teste escolhe o mês da fixture para não depender de hoje.
     await page.getByLabel('Mês', { exact: true }).fill('2025-01')
     const category = page.getByRole('combobox', { name: /^Categoria de Papelaria Alfa/ })
@@ -40,7 +41,9 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
     await expect(reportLine(report, 'Total do mês')).toContainText(/R\$\s424,50/)
     await expect(reportLine(report, 'Educação')).toContainText(/R\$\s75,50/)
 
-    const november = await openReport(page, '2026-11')
+    // Os gráficos ficam na análise, que abre pelo Início com o mesmo mês.
+    await page.goto('/?mes=2026-11')
+    await page.getByRole('link', { name: 'Ver análise' }).click()
     // A legenda do acumulado fica acima do gráfico (e não sob a curva), que tem largura para ser lido.
     const caption = page.getByText(/^Acumulado por dia/)
     const chart = page.getByRole('img', { name: /^Gasto acumulado no mês/ })
@@ -48,6 +51,7 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
     const chartBox = (await chart.boundingBox())!
     expect(captionBox.y + captionBox.height).toBeLessThanOrEqual(chartBox.y)
     expect(chartBox.width).toBeGreaterThan(300)
+    const november = await openReport(page, '2026-11')
     await expect(reportLine(november, 'Total do mês')).toContainText(/R\$\s5\.615,37/)
     // Dois reembolsos da 99 (10,62 e 10,31) abatem o gasto de transporte.
     await expect(reportLine(november, 'Gasto bruto')).toContainText(/R\$\s5\.636,30/)
@@ -84,7 +88,8 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
   })
 
   await test.step('desfazer as importações', async () => {
-    await page.getByRole('link', { name: 'Importar' }).click()
+    await page.getByRole('link', { name: 'Lançamentos', exact: true }).click()
+    await page.getByRole('link', { name: 'Importar CSV' }).click()
     await undoImport(page, CARD_FILE, 11)
     await undoImport(page, STATEMENT_FILE, 78)
 
@@ -111,21 +116,6 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
     await deleteAccount(page, 'Cartão E2E')
     await deleteAccount(page, 'Conta E2E')
   })
-})
-
-test('no celular, o menu "Mais" leva às outras páginas', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 700 })
-  await page.goto('/metas')
-  const more = page.getByRole('button', { name: 'Mais' })
-  await expect(page.getByRole('link', { name: 'Regras' })).toBeHidden()
-
-  await more.click()
-  await page.getByRole('link', { name: 'Regras' }).click()
-
-  await expect(page).toHaveURL(/\/regras$/)
-  await expect(more).toHaveAttribute('aria-expanded', 'false')
-  // Sem rolagem lateral na tela estreita.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
 })
 
 async function importFile(page: Page, filename: string, accountOption: string, rows: number) {

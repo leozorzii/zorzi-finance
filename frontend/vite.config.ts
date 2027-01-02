@@ -1,14 +1,21 @@
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
 import { clientAddress, SECURITY_HEADERS } from './preview-server.ts'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss()],
   resolve: {
-    alias: { '@': path.resolve(import.meta.dirname, './src') },
+    alias: [
+      // Sem `VITE_DEMO_MOCKS=1` as telas fictícias nem entram no pacote (spec 0131).
+      ...(loadEnv(mode, import.meta.dirname).VITE_DEMO_MOCKS === '1'
+        ? []
+        : [{ find: /^@\/mocks\/registry$/, replacement: path.resolve(import.meta.dirname, './src/mocks/registry.off.ts') }]),
+      { find: '@', replacement: path.resolve(import.meta.dirname, './src') },
+    ],
   },
   server: {
     // Acesso pelos seus aparelhos com `tailscale serve`: só nomes da sua rede Tailscale. Vale também
@@ -41,4 +48,4 @@ export default defineConfig({
     // Ver src/test/setup.ts.
     testTimeout: 20_000,
   },
-})
+}))

@@ -1,5 +1,8 @@
 import { lazy, useEffect } from 'react'
-import { Route, Routes } from 'react-router'
+import { Route, Routes, useLocation } from 'react-router'
+import { DemoBlocks } from '@/components/training/demo-blocks'
+// Sem `lazy`: treinos abre sem o servidor, e aí não dá para baixar mais nada.
+import { NotFoundPage } from '@/components/not-found-page'
 import { useTrainingSync, useTrainingTheme } from '@/hooks/use-training'
 
 const loadToday = () => import('@/pages/training/today-page')
@@ -13,6 +16,7 @@ const HistoryPage = lazy(() => loadHistory().then((m) => ({ default: m.HistoryPa
 const WeekPage = lazy(() => loadWeek().then((m) => ({ default: m.WeekPage })))
 
 export function TrainingRoutes() {
+  const { pathname } = useLocation()
   useTrainingTheme()
   useTrainingSync()
   // Baixa todas as páginas já na entrada: sem o servidor não dá mais para buscá-las.
@@ -20,11 +24,15 @@ export function TrainingRoutes() {
     void Promise.all([loadToday(), loadTemplates(), loadHistory(), loadWeek()]).catch(() => {})
   }, [])
   return (
-    <Routes>
-      <Route path="/treinos" element={<TodayPage />} />
-      <Route path="/treinos/historico" element={<HistoryPage />} />
-      <Route path="/treinos/fichas" element={<TemplatesPage />} />
-      <Route path="/treinos/semana" element={<WeekPage />} />
-    </Routes>
+    <>
+      <Routes>
+        <Route path="/treinos" element={<TodayPage />} />
+        <Route path="/treinos/historico" element={<HistoryPage />} />
+        <Route path="/treinos/fichas" element={<TemplatesPage />} />
+        <Route path="/treinos/semana" element={<WeekPage />} />
+        <Route path="*" element={<NotFoundPage home="/treinos" homeLabel="Treinos" />} />
+      </Routes>
+      <DemoBlocks pathname={pathname} />
+    </>
   )
 }

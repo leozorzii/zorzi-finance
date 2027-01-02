@@ -7,15 +7,26 @@ import { dashboardFixture } from '@/test/dashboard-fixture'
 import { mockApi } from '@/test/fetch-mock'
 import { renderApp } from '@/test/render-app'
 import { BankThemeProvider } from '@/theme/bank-theme-provider'
-import { DashboardPage } from './dashboard-page'
+import { AnalysisPage } from './analysis-page'
+import { HomePage } from './home-page'
 
 const renderPage = (route = '/') =>
   renderApp(
     <BankThemeProvider>
-      <DashboardPage />
+      <HomePage />
     </BankThemeProvider>,
     route,
   )
+
+const others = {
+  'GET /categories': () => [],
+  'GET /bill-payments': () => ({ suggestions: [], links: [], unmatched: [] }),
+  'GET /investments': () => ({ pending: [] }),
+  'GET /fixed-expenses': () => ({ items: [] }),
+  'GET /goals': () => ({ goals: [] }),
+}
+const mockHome = (routes: Parameters<typeof mockApi>[0]) => mockApi({ ...others, ...routes })
+const dashboardCalls = (calls: ReturnType<typeof mockApi>) => calls.filter((call) => call.url.startsWith('/api/dashboard'))
 
 beforeEach(() => {
   localStorage.clear()
@@ -27,30 +38,38 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('DashboardPage', () => {
+const renderAnalysis = () =>
+  renderApp(
+    <BankThemeProvider>
+      <AnalysisPage />
+    </BankThemeProvider>,
+    '/analise',
+  )
+
+describe('Início e análise: o mesmo gasto', () => {
   it('pede o mês atual ao backend e mostra o mês que ele devolveu', async () => {
-    const calls = mockApi({ 'GET /dashboard': () => dashboardFixture() })
+    const calls = mockHome({ 'GET /dashboard': () => dashboardFixture() })
     renderPage()
 
     expect(await screen.findByText('Novembro de 2026')).toBeInTheDocument()
-    expect(calls[0].url).toBe('/api/dashboard?bank=all&basis=date')
+    expect(dashboardCalls(calls)[0].url).toBe('/api/dashboard?bank=all&basis=date')
     expect(screen.getByLabelText('Mês')).toHaveValue('2026-11')
   })
 
   it('troca de mês pelas setas e pelo campo', async () => {
-    const calls = mockApi({ 'GET /dashboard': () => dashboardFixture() })
+    const calls = mockHome({ 'GET /dashboard': () => dashboardFixture() })
     const user = userEvent.setup()
     renderPage('/?mes=2026-01')
     await screen.findByText('Novembro de 2026')
 
     await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
-    await waitFor(() => expect(calls.at(-1)?.url).toContain('month=2025-12'))
+    await waitFor(() => expect(dashboardCalls(calls).at(-1)?.url).toContain('month=2025-12'))
     fireEvent.change(screen.getByLabelText('Mês'), { target: { value: '2026-02' } })
-    await waitFor(() => expect(calls.at(-1)?.url).toContain('month=2026-02'))
+    await waitFor(() => expect(dashboardCalls(calls).at(-1)?.url).toContain('month=2026-02'))
   })
 
   it('a visão por data de caixa muda a consulta e a explicação na tela', async () => {
-    const calls = mockApi({ 'GET /dashboard': () => dashboardFixture() })
+    const calls = mockHome({ 'GET /dashboard': () => dashboardFixture() })
     const user = userEvent.setup()
     renderPage()
     expect(await screen.findByText(/no dia em que foi feito/)).toBeInTheDocument()
@@ -58,13 +77,13 @@ describe('DashboardPage', () => {
     await user.click(screen.getByRole('radio', { name: 'Data de caixa' }))
 
     expect(screen.getByText(/no vencimento da fatura/)).toBeInTheDocument()
-    await waitFor(() => expect(calls.at(-1)?.url).toContain('basis=effective_date'))
+    await waitFor(() => expect(dashboardCalls(calls).at(-1)?.url).toContain('basis=effective_date'))
   })
 
   it('oferece importar quando não há gasto nenhum', async () => {
     const data = dashboardFixture()
     const [year] = data.seasonality.years
-    mockApi({ 'GET /dashboard': () => ({ ...data, seasonality: { years: [{ ...year, transaction_count: 0 }] } }) })
+    mockHome({ 'GET /dashboard': () => ({ ...data, seasonality: { years: [{ ...year, transaction_count: 0 }] } }) })
     renderPage()
 
     expect(await screen.findByRole('link', { name: 'Importar um CSV' })).toHaveAttribute('href', '/importar')
@@ -72,7 +91,7 @@ describe('DashboardPage', () => {
 
   it('mostra o erro e deixa tentar de novo', async () => {
     let fail = true
-    mockApi({
+    mockHome({
       'GET /dashboard': () => (fail ? new Response('{"detail":"fora do ar"}', { status: 503 }) : dashboardFixture()),
     })
     const user = userEvent.setup()
@@ -87,7 +106,7 @@ describe('DashboardPage', () => {
 
 describe('relatório mensal', () => {
   it('mostra as categorias, o dia a dia e o link do CSV do período que está na tela', async () => {
-    mockApi({ 'GET /dashboard': () => dashboardFixture({ bank: 'nubank', basis: 'effective_date' }) })
+    mockHome({ 'GET /dashboard': () => dashboardFixture({ bank: 'nubank', basis: 'effective_date' }) })
     const user = userEvent.setup()
     renderPage()
 
@@ -130,7 +149,7 @@ describe('gráficos desenhados', () => {
   it('mês com líquido zero mostra bruto, reembolsos, categoria e o download', async () => {
     const data = dashboardFixture()
     const [food] = data.categories.items
-    mockApi({
+    mockHome({
       'GET /dashboard': () => ({
         ...data,
         month_spending: {
@@ -158,8 +177,8 @@ describe('gráficos desenhados', () => {
   })
 
   it('o radar desenha só os meses com dado e aceita o ponteiro num mês sem dado', async () => {
-    mockApi({ 'GET /dashboard': () => dashboardFixture() }) // só outubro e novembro têm dado
-    renderPage()
+    mockHome({ 'GET /dashboard': () => dashboardFixture() }) // só outubro e novembro têm dado
+    renderAnalysis()
     const radar = await screen.findByRole('img', { name: /2026/ })
     const line = radar.querySelector('path[stroke-width="2.5"]') as SVGPathElement
 
@@ -176,8 +195,8 @@ describe('gráficos desenhados', () => {
   })
 
   it('a tendência e as ondas são desenhadas com curvas', async () => {
-    mockApi({ 'GET /dashboard': () => dashboardFixture() })
-    renderPage()
+    mockHome({ 'GET /dashboard': () => dashboardFixture() })
+    renderAnalysis()
     await screen.findByRole('img', { name: /2026/ })
 
     await waitFor(() => {
@@ -189,8 +208,8 @@ describe('gráficos desenhados', () => {
   })
 
   it('quem usa teclado ou leitor de tela recebe os valores do radar e dos blocos', async () => {
-    mockApi({ 'GET /dashboard': () => dashboardFixture() })
-    renderPage()
+    mockHome({ 'GET /dashboard': () => dashboardFixture() })
+    renderAnalysis()
     const radar = await screen.findByRole('img', { name: /2026/ })
     const label = radar.getAttribute('aria-label')?.replace(/\u00a0/g, ' ')
     expect(label).toContain('R$ 80,00')
