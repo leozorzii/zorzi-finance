@@ -1,6 +1,6 @@
 import { Pencil } from 'lucide-react'
 import type { FormEvent } from 'react'
-import { controlClass, Field, primaryButtonClass } from '@/components/field'
+import { controlClass, Field, primaryButtonClass, ghostButtonClass } from '@/components/field'
 import { cardClass } from '@/components/training/styles'
 import { cn } from '@/lib/utils'
 import { MockPage } from '../mock-page'
@@ -45,7 +45,7 @@ function Subjects() {
                 <Field label="Horas por semana" htmlFor={`${id}-goal`}>
                   <input id={`${id}-goal`} inputMode="numeric" defaultValue={goalHours} className={input} />
                 </Field>
-                <button type="button" className={primaryButtonClass} onClick={() => say('Salvar matéria')}>
+                <button type="button" className={ghostButtonClass} onClick={() => say('Salvar matéria')}>
                   Salvar matéria
                 </button>
               </div>

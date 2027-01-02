@@ -352,6 +352,10 @@ Regras completas em `docs/specs/0015-login.md`.
 - **Caminhos dos gráficos** (`lib/chart-paths.ts`, funções puras testadas): as curvas nunca passam dos valores (nada abaixo de zero, o acumulado não cai); o radar parte do zero e só liga meses com dado, sem desenhar meses futuros.
 - **Paleta:** marinho `#12233d`, névoa `#eef2f6` e menta `#2ee6c5`, no app inteiro. A menta é só fundo de botão, progresso ou gráfico, **nunca texto nem linha fina no claro**; o botão (`--primary`) não muda com o cartão. Entrada e saída têm verde e vermelho próprios, o verde longe da menta.
 - **Tema por cartão:** `BankThemeProvider` grava `data-bank="all|nubank|inter"` no `<html>`; o claro/escuro é a classe `dark`. Todas as cores vivem como variáveis em `src/index.css` (hex, em blocos `:root`, `.dark`, `[data-bank]`). `src/theme/contrast.test.ts` confere o contraste WCAG de cada par em todas as combinações: ao mexer em cor, rode os testes.
+- **Uma ação principal por tela:** no máximo um botão `primaryButtonClass` à vista numa tela parada; ação de linha
+  (marcar como pago, ligar, registrar movimento) e de bloco secundário usa `ghostButtonClass`. Um formulário aberto
+  tem o próprio botão de confirmar. A seção atual não é marcada só por cor (traço e negrito no rodapé; de `md` a `xl`
+  o nome do módulo aparece no topo).
 - **Delta de gasto:** aumento = vermelho com seta para cima; queda = verde com seta para baixo (`deltaSemantics` em `lib/format.ts`).
 - **Cores das categorias:** o backend manda `Category.color` como nome de token (`tag-1` a `tag-14`, ou `neutral`); o front pinta com `var(--tag-N)` e `var(--tag-N-ink)` (par fundo + texto, definido em `index.css` e conferido por `contrast.test.ts`). Categoria sem cor ganha uma etiqueta estável pelo nome (`lib/category-style.ts`). Nunca use hex solto nem a cor do cartão (`--cat-*`) para categorias. Em gráficos, a neutra é `--tag-neutral`.
 - **Nome legível:** `lib/display-name.ts` tira CNPJ, agência e conta só para exibir; o texto original do banco nunca é alterado (fica no tooltip) e, se a descrição vier vazia, o nome é o tipo do lançamento (`bank_type`). Nada aparece sem nome nem sem categoria.

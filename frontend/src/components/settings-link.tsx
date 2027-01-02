@@ -19,7 +19,7 @@ export function SettingsLink({ modules }: { modules: AppModule[] }) {
       aria-current={active ? 'true' : undefined}
       className={cn(
         'grid size-11 place-items-center rounded-full border border-border text-foreground transition-colors hover:bg-muted',
-        active ? 'bg-secondary' : 'bg-card',
+        active ? 'border-2 border-foreground bg-secondary' : 'bg-card',
       )}
     >
       <Icon className="size-[18px]" aria-hidden="true" />

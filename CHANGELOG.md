@@ -12,6 +12,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Mudou
 
+- A seção aberta fica marcada também por um traço no rodapé do celular; em telas médias o nome do módulo aparece
+  no topo; e cada tela tem um só botão em destaque (#154)
 - A primeira tela agora é o Início: gasto do mês, o que há para revisar, contas a vencer, metas em atenção e
   gasto por categoria. Os gráficos ficam em "Ver análise". Pagamentos de fatura, lançamentos a confirmar,
   aplicações sem caixinha e gastos fixos com lançamento sugerido ficam juntos em "Para revisar" (#140)

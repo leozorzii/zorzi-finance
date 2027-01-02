@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { controlClass, primaryButtonClass } from '@/components/field'
+import { controlClass, ghostButtonClass } from '@/components/field'
 import { formatDate } from '@/lib/format-date'
 import type { Investment, MovementInput, PendingMovement } from '@/types/api'
 import { KIND_LABEL, money } from './format'
@@ -92,7 +92,7 @@ function Row({
             type="button"
             disabled={busy || !box}
             aria-label={`Confirmar ${description}`}
-            className={primaryButtonClass}
+            className={ghostButtonClass}
             onClick={() =>
               onConfirm(box, {
                 kind: item.kind,

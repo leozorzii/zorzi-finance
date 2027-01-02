@@ -132,3 +132,38 @@ for (const width of [375, 1440]) {
     })
   })
 }
+
+test('a seção atual se mantém no voltar, no recarregar e no teclado, e o módulo aparece pelo nome', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 800 })
+  await logIn(page)
+  const current = (name: string) => menu(page).getByRole('link', { name, exact: true })
+  // Entre `md` e `xl` a barra só tem ícones: o nome do módulo está no topo.
+  const banner = page.getByRole('banner')
+  await expect(banner.getByText('Finanças', { exact: true }).filter({ visible: true })).toBeVisible()
+
+  await current('Planejar').click()
+  await page.getByRole('navigation', { name: 'Páginas de Planejar' }).getByRole('link', { name: 'Compromissos' }).click()
+  await page.reload()
+  await expect(title(page)).toHaveText('Gastos fixos')
+  await expect(current('Planejar')).toHaveAttribute('aria-current', 'true')
+
+  await chooseModule(page, 'Treinos', 900)
+  await expect(banner.getByText('Treinos', { exact: true }).filter({ visible: true })).toBeVisible()
+  await page.goBack()
+  await expect(title(page)).toHaveText('Gastos fixos')
+  await expect(current('Planejar')).toHaveAttribute('aria-current', 'true')
+  await page.goForward()
+  await expect(current('Hoje')).toHaveAttribute('aria-current', 'page')
+
+  await page.setViewportSize({ width: 375, height: 800 })
+  const switcher = page.getByRole('button', { name: /^Módulo/ })
+  await switcher.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('list', { name: 'Módulos' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('list', { name: 'Módulos' })).toBeHidden()
+  await expect(switcher).toBeFocused()
+  await current('Histórico').focus()
+  await page.keyboard.press('Enter')
+  await expect(current('Histórico')).toHaveAttribute('aria-current', 'page')
+})

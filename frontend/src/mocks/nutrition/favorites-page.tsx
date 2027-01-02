@@ -43,7 +43,7 @@ function Favorites() {
               <div className="flex flex-col gap-3 pb-2">
                 <DetailFields id={`favorite-${index}`} meal={favorite} />
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" className={primaryButtonClass} onClick={() => say('Salvar favorito')}>
+                  <button type="button" className={ghostButtonClass} onClick={() => say('Salvar favorito')}>
                     Salvar favorito
                   </button>
                   <button type="button" className={cn(ghostButtonClass, 'gap-2')} onClick={() => say('Excluir favorito')}>

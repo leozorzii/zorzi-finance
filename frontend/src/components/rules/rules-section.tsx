@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { StateMessage, ghostButtonClass, primaryButtonClass } from '@/components/field'
+import { StateMessage, ghostButtonClass } from '@/components/field'
 import { RuleForm } from '@/components/rules/rule-form'
 import { RuleList } from '@/components/rules/rule-list'
 import { RuleRunPanel } from '@/components/rules/rule-run-panel'
@@ -91,7 +91,7 @@ export function RulesSection({
         </div>
         <button
           type="button"
-          className={primaryButtonClass}
+          className={ghostButtonClass}
           disabled={!categories.data}
           onClick={() => setEditing({ categoryId: '' })}
         >
