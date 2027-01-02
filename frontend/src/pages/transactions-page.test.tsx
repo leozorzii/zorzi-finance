@@ -49,11 +49,46 @@ afterEach(() => {
 })
 
 describe('TransactionsPage', () => {
+  it('mostra as entradas e saídas de tudo o que o filtro encontra', async () => {
+    mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () => ({ items: [transaction], total: 120, total_in: '2500.00', total_out: '-1108.96' }),
+    })
+    renderPage()
+
+    const summary = await screen.findByRole('region', { name: 'Totais do filtro' })
+    expect(summary).toHaveTextContent(/Lançamentos\s*120/)
+    expect(summary).toHaveTextContent(/Entradas\s*R\$\s2\.500,00/)
+    expect(summary).toHaveTextContent(/Saídas\s*-R\$\s1\.108,96/)
+  })
+
+  it('avisa que os totais antigos estão sendo atualizados enquanto o filtro novo carrega', async () => {
+    let calls = 0
+    mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /transactions': () =>
+        ++calls === 1
+          ? { items: [transaction], total: 1, total_in: '0.00', total_out: '-18.90' }
+          : new Promise(() => {}),
+    })
+    const user = userEvent.setup()
+    renderPage()
+
+    const summary = await screen.findByRole('region', { name: 'Totais do filtro' })
+    expect(summary).toHaveAttribute('aria-busy', 'false')
+    await user.selectOptions(screen.getByLabelText('Conta'), 'acc-1')
+
+    await waitFor(() => expect(summary).toHaveAttribute('aria-busy', 'true'))
+    expect(summary).toHaveTextContent('Atualizando…')
+  })
+
   it('filtra por mês, conta e categoria enviando o intervalo de datas', async () => {
     const calls = mockApi({
       'GET /accounts': () => accounts,
       'GET /categories': () => categories,
-      'GET /transactions': () => ({ items: [transaction], total: 1 }),
+      'GET /transactions': () => ({ items: [transaction], total: 1, total_in: '0.00', total_out: '-99.00' }),
     })
     const user = userEvent.setup()
     renderPage()
@@ -78,7 +113,7 @@ describe('TransactionsPage', () => {
     mockApi({
       'GET /accounts': () => accounts,
       'GET /categories': () => categories,
-      'GET /transactions': () => ({ items: [transaction], total: 1 }),
+      'GET /transactions': () => ({ items: [transaction], total: 1, total_in: '0.00', total_out: '-99.00' }),
     })
     const user = userEvent.setup()
     renderPage('/transacoes?visao=caixa')
@@ -97,7 +132,7 @@ describe('TransactionsPage', () => {
     mockApi({
       'GET /accounts': () => accounts,
       'GET /categories': () => categories,
-      'GET /transactions': () => ({ items: [{ ...transaction, note: 'Volta da prova' }], total: 1 }),
+      'GET /transactions': () => ({ items: [{ ...transaction, note: 'Volta da prova' }], total: 1, total_in: '0.00', total_out: '-99.00' }),
     })
     renderPage()
 
@@ -108,7 +143,7 @@ describe('TransactionsPage', () => {
     mockApi({
       'GET /accounts': () => accounts,
       'GET /categories': () => categories,
-      'GET /transactions': () => ({ items: [transaction], total: 1 }),
+      'GET /transactions': () => ({ items: [transaction], total: 1, total_in: '0.00', total_out: '-99.00' }),
     })
     const user = userEvent.setup()
     renderPage()
@@ -123,7 +158,7 @@ describe('TransactionsPage', () => {
     const calls = mockApi({
       'GET /accounts': () => accounts,
       'GET /categories': () => categories,
-      'GET /transactions': () => ({ items: [transaction], total: 1 }),
+      'GET /transactions': () => ({ items: [transaction], total: 1, total_in: '0.00', total_out: '-99.00' }),
     })
     const user = userEvent.setup()
     renderPage()
@@ -141,7 +176,7 @@ describe('TransactionsPage', () => {
     const calls = mockApi({
       'GET /accounts': () => accounts,
       'GET /categories': () => categories,
-      'GET /transactions': () => ({ items: [transaction], total: 1 }),
+      'GET /transactions': () => ({ items: [transaction], total: 1, total_in: '0.00', total_out: '-99.00' }),
     })
     renderPage('/transacoes?visao=caixa')
 
@@ -154,7 +189,7 @@ describe('TransactionsPage', () => {
     const calls = mockApi({
       'GET /accounts': () => accounts,
       'GET /categories': () => categories,
-      'GET /transactions': () => ({ items: [transaction], total: 120 }),
+      'GET /transactions': () => ({ items: [transaction], total: 120, total_in: '0.00', total_out: '-99.00' }),
     })
     const user = userEvent.setup()
     renderPage()
@@ -171,7 +206,7 @@ describe('TransactionsPage', () => {
     const calls = mockApi({
       'GET /accounts': () => accounts,
       'GET /categories': () => categories,
-      'GET /transactions': () => ({ items: [transaction], total: 1 }),
+      'GET /transactions': () => ({ items: [transaction], total: 1, total_in: '0.00', total_out: '-99.00' }),
     })
     const user = userEvent.setup()
     renderPage()
@@ -194,7 +229,7 @@ describe('TransactionsPage', () => {
     mockApi({
       'GET /accounts': () => accounts,
       'GET /categories': () => categories,
-      'GET /transactions': () => ({ items: [], total: 0 }),
+      'GET /transactions': () => ({ items: [], total: 0, total_in: '0.00', total_out: '-99.00' }),
     })
     renderPage()
     // Sem filtro escolhido, o aviso aponta para a importação.
@@ -231,7 +266,7 @@ describe('TransactionsPage', () => {
     const calls = mockApi({
       'GET /accounts': () => accounts,
       'GET /categories': () => categories,
-      'GET /transactions': () => ({ items: [transaction], total: 1 }),
+      'GET /transactions': () => ({ items: [transaction], total: 1, total_in: '0.00', total_out: '-99.00' }),
       'PATCH /transactions/tx-1/note': () => ({ ...transaction, note: 'almoço' }),
     })
     const user = userEvent.setup()
@@ -252,7 +287,7 @@ describe('TransactionsPage', () => {
     const calls = mockApi({
       'GET /accounts': () => accounts,
       'GET /categories': () => categories,
-      'GET /transactions': () => ({ items: [transaction], total: 1 }),
+      'GET /transactions': () => ({ items: [transaction], total: 1, total_in: '0.00', total_out: '-99.00' }),
       'PATCH /transactions/tx-1/category': () => ({ ...transaction, category_id: 'cat-app' }),
     })
     const user = userEvent.setup()
