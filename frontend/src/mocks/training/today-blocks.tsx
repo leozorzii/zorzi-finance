@@ -1,14 +1,14 @@
 import { Footprints, Trophy } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { controlClass, Field, ghostButtonClass, primaryButtonClass } from '@/components/field'
+import { controlClass, Field, ghostButtonClass } from '@/components/field'
 import { cardClass } from '@/components/training/styles'
 import { cn } from '@/lib/utils'
 import { Line } from '../charts'
 import { shortDate } from '../dates'
 import { useNotSaved } from '../not-saved'
 import { EXERCISES } from './data'
-import { evolution, pace, record, suggestLoad } from './rules'
+import { evolution, pace, record, suggestLoad, unitOf } from './rules'
 
 const kg = (value: number) => `${value.toLocaleString('pt-BR')} kg`
 const input = cn(controlClass, 'text-base')
@@ -61,7 +61,7 @@ function Suggestions() {
                     Usar {kg(suggested)}
                   </button>
                 )}
-                <button type="button" className={primaryButtonClass} onClick={() => say('Confirmar série')}>
+                <button type="button" className={ghostButtonClass} onClick={() => say('Confirmar série')}>
                   Confirmar
                 </button>
               </div>
@@ -77,8 +77,9 @@ function Suggestions() {
 function Evolution() {
   const [name, setName] = useState(EXERCISES[1].name)
   const { history } = EXERCISES.find((exercise) => exercise.name === name)!
-  const bodyweight = history[0].sets[0].weight === null
+  const bodyweight = unitOf(history) === 'reps'
   const points = evolution(history).map(({ daysAgo, value }) => ({
+    daysAgo,
     label: shortDate(daysAgo),
     value,
     text: bodyweight ? `${value} repetições` : kg(value),
@@ -165,7 +166,7 @@ function Outing() {
           ))}
         </select>
       </Field>
-      <button type="submit" className={primaryButtonClass}>
+      <button type="submit" className={ghostButtonClass}>
         Salvar atividade
       </button>
     </form>

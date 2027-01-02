@@ -58,7 +58,7 @@ export function RuleRunPanel({ categories }: { categories: Category[] }) {
         {!open && (
           <button
             type="button"
-            className={primaryButtonClass}
+            className={ghostButtonClass}
             onClick={() => {
               setNotice(null)
               setOpen(true)

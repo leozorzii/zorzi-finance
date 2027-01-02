@@ -13,6 +13,8 @@ import { useDashboardParams } from '@/hooks/use-dashboard-params'
 import { monthTitle } from '@/lib/month-title'
 import { useBankTheme } from '@/theme/bank-theme-context'
 
+const BANKS = { all: 'todas as contas', nubank: 'Nubank', inter: 'Inter' }
+
 /** O Início: o que saiu no mês e o que pede atenção. */
 export function HomePage() {
   const { bank } = useBankTheme()
@@ -45,7 +47,11 @@ export function HomePage() {
         )}
         {spending && (
           <div>
-            <SpendingCard data={spending} search={params.search} />
+            <SpendingCard
+              data={spending}
+              search={params.search}
+              source={`${monthTitle(spending.period)} · ${BANKS[bank]} · ${params.basis === 'date' ? 'pela data da compra' : 'pela data de caixa'} · dos lançamentos importados`}
+            />
             {!isMonthEmpty(spending) && <MonthReport data={spending} />}
           </div>
         )}

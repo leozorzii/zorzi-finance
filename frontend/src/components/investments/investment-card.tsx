@@ -1,7 +1,7 @@
 import { TriangleAlert } from 'lucide-react'
 import { useId, useState } from 'react'
 import { ConfirmButton } from '@/components/confirm-button'
-import { ghostButtonClass, primaryButtonClass } from '@/components/field'
+import { ghostButtonClass } from '@/components/field'
 import { formatDate } from '@/lib/format-date'
 import type { Investment, InvestmentInput, MovementInput } from '@/types/api'
 import { KIND_LABEL, money, percent } from './format'
@@ -136,7 +136,7 @@ export function InvestmentCard({
           <button
             type="button"
             aria-label={`Registrar movimento em ${item.name}`}
-            className={primaryButtonClass}
+            className={ghostButtonClass}
             onClick={() => setForm('movement')}
           >
             Registrar movimento

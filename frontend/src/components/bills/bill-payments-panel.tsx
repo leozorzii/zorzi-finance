@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { groupByPayment } from '@/hooks/use-review-queue'
 import { ConfirmButton } from '@/components/confirm-button'
-import { StateMessage, primaryButtonClass } from '@/components/field'
+import { StateMessage, ghostButtonClass } from '@/components/field'
 import { fetchBillPayments, linkBillPayment, unlinkBillPayment } from '@/lib/api-client'
 import { makeFormatters, toNumber } from '@/lib/format'
 import { formatDate } from '@/lib/format-date'
@@ -120,7 +120,7 @@ function SuggestionItem({
           label="Ligar"
           question="Ligar estes dois lançamentos?"
           confirmLabel="Sim, ligar"
-          className={primaryButtonClass}
+          className={ghostButtonClass}
           disabled={disabled}
           onConfirm={() => onLink(first)}
         />
@@ -151,7 +151,7 @@ function SuggestionItem({
       </fieldset>
       <button
         type="button"
-        className={primaryButtonClass}
+        className={ghostButtonClass}
         disabled={disabled || !chosen}
         onClick={() => chosen && onLink(chosen)}
       >

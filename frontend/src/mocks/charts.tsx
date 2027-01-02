@@ -44,31 +44,46 @@ export function Bars({ name, points }: { name: string; points: Point[] }) {
   )
 }
 
+interface DatedPoint extends Point {
+  /** Há quantos dias: é o que posiciona o ponto no eixo do tempo. */
+  daysAgo: number
+}
+
 /** Linha entre os valores. A escala começa um pouco abaixo do menor, para a variação aparecer. */
-export function Line({ name, points }: { name: string; points: Point[] }) {
+export function Line({ name, points }: { name: string; points: DatedPoint[] }) {
   const values = points.map((point) => point.value)
   const min = Math.min(...values) * 0.98
   const max = Math.max(...values)
-  const at = (point: Point, index: number) => ({
-    x: 6 + (index * 288) / Math.max(points.length - 1, 1),
+  const ages = points.map((point) => point.daysAgo)
+  const oldest = Math.max(...ages)
+  const span = oldest - Math.min(...ages)
+  const at = (point: DatedPoint) => ({
+    // Um ponto só fica no meio.
+    x: span ? 6 + ((oldest - point.daysAgo) * 288) / span : 150,
     y: 66 - ((point.value - min) / (max - min || 1)) * 60,
   })
   return (
     <figure className="mt-3">
       <svg viewBox="0 0 300 72" role="img" aria-label={describe(name, points)} className="w-full">
         <polyline
-          points={points.map((point, index) => `${at(point, index).x},${at(point, index).y}`).join(' ')}
+          points={points.map((point) => `${at(point).x},${at(point).y}`).join(' ')}
           fill="none"
           strokeWidth={2}
           className="stroke-foreground"
         />
-        {points.map((point, index) => (
-          <circle key={point.label} cx={at(point, index).x} cy={at(point, index).y} r={3.5} className="fill-foreground">
+        {points.map((point) => (
+          <circle key={point.label} cx={at(point).x} cy={at(point).y} r={3.5} className="fill-foreground">
             <title>{`${point.label}: ${point.text}`}</title>
           </circle>
         ))}
       </svg>
       <Caption points={points} />
+      {/* O desenho é uma imagem só: os valores de cada data, inclusive os do meio, vão aqui. */}
+      <ul aria-label={`Valores de ${name}`} className="sr-only">
+        {points.map((point) => (
+          <li key={point.label}>{`${point.label}: ${point.text}`}</li>
+        ))}
+      </ul>
     </figure>
   )
 }

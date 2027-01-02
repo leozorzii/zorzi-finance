@@ -14,7 +14,15 @@ import { nearest } from './yesterday'
 
 export default function TodayPage() {
   return (
-    <MockPage title="Nutrição" subtitle="Hoje">
+    <MockPage
+      title="Nutrição"
+      subtitle="Hoje, com o que você informa"
+      empty={{
+        first: 'Nenhuma refeição ainda. Escreva a primeira; os valores são opcionais.',
+        none: 'Nenhuma refeição hoje.',
+        action: <QuickForm />,
+      }}
+    >
       <div className="grid items-start gap-4 lg:grid-cols-[7fr_5fr]">
         <Register />
         <section aria-label="Hoje" className={cardClass}>
@@ -31,35 +39,38 @@ export default function TodayPage() {
   )
 }
 
+function QuickForm() {
+  const say = useNotSaved()
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    say('Salvar refeição')
+  }
+  return (
+    <form onSubmit={submit} className={cardClass}>
+      <div className="flex gap-2">
+        <input aria-label="O que você comeu?" placeholder="O que você comeu?" className={cn(controlClass, 'text-base')} />
+        <button type="submit" className={primaryButtonClass}>
+          Salvar
+        </button>
+      </div>
+      <details className="mt-1">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium">Detalhes</summary>
+        <DetailFields id="new" meal={{}} withTime />
+      </details>
+    </form>
+  )
+}
+
 /** O que mais se usa fica no alto: o texto, ontem, os favoritos e os recentes. */
 function Register() {
   const say = useNotSaved()
   const [openedAt] = useState(() => new Date())
   const yesterday = nearest(PAST[0].meals, openedAt)
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    say('Salvar refeição')
-  }
   const chip = cn(ghostButtonClass, 'gap-2')
 
   return (
     <div className="flex flex-col gap-4">
-      <form onSubmit={submit} className={cardClass}>
-        <div className="flex gap-2">
-          <input
-            aria-label="O que você comeu?"
-            placeholder="O que você comeu?"
-            className={cn(controlClass, 'text-base')}
-          />
-          <button type="submit" className={primaryButtonClass}>
-            Salvar
-          </button>
-        </div>
-        <details className="mt-1">
-          <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium">Detalhes</summary>
-          <DetailFields id="new" meal={{}} withTime />
-        </details>
-      </form>
+      <QuickForm />
 
       {yesterday && (
         <section aria-label="Ontem neste horário" className={cardClass}>

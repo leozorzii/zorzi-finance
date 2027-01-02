@@ -5,8 +5,17 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ## [Não lançado]
 
+### Corrigido
+
+- No celular (375 e 390 px), o nome do app voltou a aparecer no topo (#146)
+- Endereço de Treinos escrito com maiúsculas (`/TREINOS`) abre Treinos, e não "página não encontrada" (#148)
+
 ### Mudou
 
+- O Início diz o mês, o banco e a visão do gasto, e não confunde "sem meta" ou "sem gasto fixo" com "tudo em
+  dia"; Lançamentos vazio aponta para a importação (#155)
+- A seção aberta fica marcada também por um traço no rodapé do celular; em telas médias o nome do módulo aparece
+  no topo; e cada tela tem um só botão em destaque (#154)
 - A primeira tela agora é o Início: gasto do mês, o que há para revisar, contas a vencer, metas em atenção e
   gasto por categoria. Os gráficos ficam em "Ver análise". Pagamentos de fatura, lançamentos a confirmar,
   aplicações sem caixinha e gastos fixos com lançamento sugerido ficam juntos em "Para revisar" (#140)

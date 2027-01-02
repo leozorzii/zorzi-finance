@@ -12,12 +12,14 @@ export function AppShell({
   sidebar,
   navbar,
   switcher,
+  moduleName,
   actions,
 }: {
   children: ReactNode
   sidebar?: ReactNode
   navbar?: ReactNode
   switcher?: ReactNode
+  moduleName?: ReactNode
   actions?: ReactNode
 }) {
   return (
@@ -31,14 +33,15 @@ export function AppShell({
       {sidebar}
       <div className="md:pl-[var(--sidebar-w)]">
         <header className="sticky top-0 z-40 border-b border-border bg-background md:bg-background/85 md:backdrop-blur-md">
-          <div className="mx-auto flex h-[var(--navbar-h)] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            {/* A partir de `xl` o nome fica na barra lateral; antes disso, aqui. Em celular estreito ele só é lido:
-                o seletor de módulo, a engrenagem, a conta e o tema não cabem ao lado dele. */}
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="whitespace-nowrap text-[15px] font-semibold tracking-[-0.02em] max-[419px]:sr-only xl:hidden">{APP_NAME}</span>
+          <div className="mx-auto flex h-[var(--navbar-h)] max-w-[1440px] items-center justify-between gap-2 px-3 min-[420px]:gap-4 min-[420px]:px-4 sm:px-6 lg:px-8">
+            {/* A partir de `xl` o nome fica na barra lateral; antes disso, aqui. Para caber a partir de 375 px, os
+                espaços encolhem no celular estreito; só abaixo disso o nome fica apenas para leitor de tela. */}
+            <div className="flex min-w-0 items-center gap-1.5 min-[420px]:gap-2">
+              <span className="whitespace-nowrap text-[15px] font-semibold tracking-[-0.02em] max-[419px]:text-sm max-[374px]:sr-only xl:hidden">{APP_NAME}</span>
+              {moduleName}
               {switcher && <div className="md:hidden">{switcher}</div>}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 min-[420px]:gap-2">
               {actions}
               <ThemeToggle />
             </div>

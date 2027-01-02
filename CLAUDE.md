@@ -254,6 +254,9 @@ Regras completas em `docs/specs/0063-importar-plano-anual.md`.
 Regras completas em `docs/specs/0101-treinos.md`. Telas: Hoje (`/treinos`, com o registro e os anéis),
 Histórico, Fichas e Semana.
 
+- **Progresso** (`/treinos/progresso`, XP, nível, trilhas, rank e conquistas) é só mock: `mocks/training/progress*`,
+  com as duas travas; o item de menu vem de `TRAINING_SECTIONS` (`mocks/registry.ts`). As regras são puras e testadas
+  (`progress.ts`) e seguem a spec 0101; quando ligadas aos treinos de verdade, mudam para `lib/` ou para o backend.
 - Os números dos anéis são da função pura `lib/workout-rings.ts` (semana do servidor + rascunhos); as cores são os
   tokens `--training-*` do `index.css`, nunca hex no componente.
 - Corrigir ou excluir um treino antigo é direto no servidor (`workout-editor.tsx`), sem rascunho nem fila. Treino
@@ -364,6 +367,10 @@ Regras completas em `docs/specs/0015-login.md`.
 - **Caminhos dos gráficos** (`lib/chart-paths.ts`, funções puras testadas): as curvas nunca passam dos valores (nada abaixo de zero, o acumulado não cai); o radar parte do zero e só liga meses com dado, sem desenhar meses futuros.
 - **Paleta:** marinho `#12233d`, névoa `#eef2f6` e menta `#2ee6c5`, no app inteiro. A menta é só fundo de botão, progresso ou gráfico, **nunca texto nem linha fina no claro**; o botão (`--primary`) não muda com o cartão. Entrada e saída têm verde e vermelho próprios, o verde longe da menta.
 - **Tema por cartão:** `BankThemeProvider` grava `data-bank="all|nubank|inter"` no `<html>`; o claro/escuro é a classe `dark`. Todas as cores vivem como variáveis em `src/index.css` (hex, em blocos `:root`, `.dark`, `[data-bank]`). `src/theme/contrast.test.ts` confere o contraste WCAG de cada par em todas as combinações: ao mexer em cor, rode os testes.
+- **Uma ação principal por tela:** no máximo um botão `primaryButtonClass` à vista numa tela parada; ação de linha
+  (marcar como pago, ligar, registrar movimento) e de bloco secundário usa `ghostButtonClass`. Um formulário aberto
+  tem o próprio botão de confirmar. A seção atual não é marcada só por cor (traço e negrito no rodapé; de `md` a `xl`
+  o nome do módulo aparece no topo).
 - **Delta de gasto:** aumento = vermelho com seta para cima; queda = verde com seta para baixo (`deltaSemantics` em `lib/format.ts`).
 - **Cores das categorias:** o backend manda `Category.color` como nome de token (`tag-1` a `tag-14`, ou `neutral`); o front pinta com `var(--tag-N)` e `var(--tag-N-ink)` (par fundo + texto, definido em `index.css` e conferido por `contrast.test.ts`). Categoria sem cor ganha uma etiqueta estável pelo nome (`lib/category-style.ts`). Nunca use hex solto nem a cor do cartão (`--cat-*`) para categorias. Em gráficos, a neutra é `--tag-neutral`.
 - **Nome legível:** `lib/display-name.ts` tira CNPJ, agência e conta só para exibir; o texto original do banco nunca é alterado (fica no tooltip) e, se a descrição vier vazia, o nome é o tipo do lançamento (`bank_type`). Nada aparece sem nome nem sem categoria.
@@ -375,6 +382,8 @@ Regras completas em `docs/specs/0015-login.md`.
   usuário `demo`. Módulos e blocos entram por `mocks/registry.ts` (e o par em `registry.off.ts`); um bloco
   numa tela de verdade segue `components/training/demo-blocks.tsx`. Todo um leva o selo
   `MockBadge`, não chama a API nem grava no aparelho. O CI recusa o pacote sem a variável que contenha o selo.
+- **Estados das telas fictícias** (`mocks/scenario.tsx`): toda tela passa `empty` ao `MockPage` e mostra, por
+  `?cenario=`, primeira visita, período sem registros, carregando, falha e sem conexão; nada é guardado.
 - **Tela de início:** `public/manifest.json` e ícones, **sem service worker** (nenhuma resposta da API fica no aparelho). O nome é `lib/app-identity.ts`; `index.html` e o manifest repetem nome e cor de fundo, e `app-identity.test.ts` cobra que batam.
 - **Rotas e dados da API:** `react-router` (`/`, `/analise`, `/revisar`, `/transacoes`, `/importar`, `/metas`, `/compromissos`, `/investimentos`, `/categorias`, `/contas`, `/senha`; a partir de `md` navega a barra lateral `components/app-sidebar.tsx` (só ícones até `xl`, largura em `--sidebar-w`; os módulos e, abaixo do ativo, as seções dele); no celular, a barra do rodapé `components/app-nav.tsx`, com as mesmas seções. A folha de módulos `module-switcher.tsx` é só do celular. Finanças (`docs/specs/0140-financas-enxuta.md`): Início (com `/analise` e `/revisar`), Lançamentos (Importar abre por botão), Planejar (abas Metas e Compromissos) e Investir; os Ajustes (Categorias com as regras, Contas, Senha) ficam em `settings` do módulo e abrem pela engrenagem do topo (`components/settings-link.tsx`). As abas são `components/section-tabs.tsx`. Endereço antigo (`/faturas`, `/gastos-fixos`, `/parcelas`, `/regras`) redireciona por `components/redirect.tsx`, sem perder a consulta. Endereço desconhecido mostra `components/not-found-page.tsx`, pela rota `*` de cada módulo) e TanStack Query nas páginas Importar e Transações. Chamadas HTTP só por `lib/api-client.ts` (usa `lib/api.ts`, que lança `ApiError` com a mensagem pt-BR do backend); chaves de cache em `lib/query-keys.ts`. No dev o Vite repassa `/api` para `http://localhost:8000` (sem CORS). O backend não tem filtro por mês: `lib/month-range.ts` converte o mês em `date_from`/`date_to`, e `GET /transactions` aceita `basis=date|effective_date` (padrão: data da compra), que vale para o período e a ordem; na tela é o mesmo `?visao=caixa` do painel (`lib/date-basis.ts`).
 - **Página nova:** entra nas rotas do módulo (finanças: `components/modules/finance-routes.tsx`) com `lazy`, e no menu em `components/modules/finance.ts` (como seção ou aba de uma seção), antes da rota `*`; em `components/app-routes.tsx` ficam as abas, o `Suspense` e o `PageErrorBoundary`, que troca só a página por um aviso.
