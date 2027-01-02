@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openItem } from './helpers.ts'
 import { logIn } from './login.ts'
 
 // O banco é o mesmo para todos os arquivos de teste, então este apaga o que cria.
@@ -12,7 +13,7 @@ test('criar uma categoria, usar em regras e metas, renomear e excluir', async ({
     await form.getByLabel('Nome').fill('Moradia')
     await form.getByTitle('Marrom').click()
     await form.getByRole('button', { name: 'Salvar categoria' }).click()
-    await expect(page.getByRole('button', { name: 'Editar Moradia' })).toBeVisible()
+    await expect(page.getByLabel('Opções de Moradia')).toBeVisible()
   })
 
   await test.step('aparece em Regras e em Metas', async () => {
@@ -27,6 +28,7 @@ test('criar uma categoria, usar em regras e metas, renomear e excluir', async ({
 
   await test.step('um nome que já existe dá erro', async () => {
     await page.goto('/categorias')
+    await openItem(page, 'Moradia')
     await page.getByRole('button', { name: 'Editar Moradia' }).click()
     const form = page.getByRole('form', { name: 'Editar Moradia' })
     await form.getByLabel('Nome').fill('saude')
@@ -35,13 +37,16 @@ test('criar uma categoria, usar em regras e metas, renomear e excluir', async ({
 
     await form.getByLabel('Nome').fill('Casa')
     await form.getByRole('button', { name: 'Salvar categoria' }).click()
-    await expect(page.getByRole('button', { name: 'Editar Casa' })).toBeVisible()
+    await expect(page.getByLabel('Opções de Casa')).toBeVisible()
   })
 
   await test.step('excluir', async () => {
-    await page.getByRole('button', { name: 'Excluir Casa' }).click()
+    // O item pode ter ficado aberto desde a edição; clicar de novo o fecharia.
+    const remove = page.getByRole('button', { name: 'Excluir Casa' })
+    if (!(await remove.isVisible())) await openItem(page, 'Casa')
+    await remove.click()
     await page.getByRole('button', { name: 'Sim, excluir' }).click()
-    await expect(page.getByRole('button', { name: 'Editar Casa' })).toHaveCount(0)
+    await expect(page.getByLabel('Opções de Casa')).toHaveCount(0)
   })
 })
 
@@ -54,12 +59,13 @@ test('um nome comprido cabe no celular, inclusive ao excluir', async ({ page }) 
   await form.getByLabel('Nome').fill(name)
   await form.getByRole('button', { name: 'Salvar categoria' }).click()
 
+  await openItem(page, name)
   await page.getByRole('button', { name: `Excluir ${name}` }).click()
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBe(0)
 
   await page.getByRole('button', { name: 'Sim, excluir' }).click()
-  await expect(page.getByRole('button', { name: `Editar ${name}` })).toHaveCount(0)
+  await expect(page.getByLabel(`Opções de ${name}`)).toHaveCount(0)
 })
 
 test('a tela cabe no celular, e a barra cabe no computador', async ({ page }) => {

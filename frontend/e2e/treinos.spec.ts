@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openItem } from './helpers.ts'
 import { logIn } from './login.ts'
 
 // O celular do dono: é onde o registro acontece.
@@ -104,12 +105,14 @@ test('treino: ficha, registro com o servidor caindo, semana, anéis e histórico
   // Renomear e arquivar: o histórico mostra o nome novo, e o arquivado deixa de ser oferecido.
   await page.getByRole('link', { name: 'Fichas' }).click()
   await page.getByRole('button', { name: 'Gerenciar exercícios' }).click()
+  await openItem(page, 'Remada E2E')
   await page.getByRole('button', { name: 'Renomear Remada E2E' }).click()
   await page.getByLabel('Novo nome de Remada E2E').fill('Supino E2E')
   await page.getByRole('button', { name: 'Salvar nome' }).click()
   await expect(page.getByRole('alert')).toContainText('Já existe')
   await page.getByLabel('Novo nome de Remada E2E').fill('Remada curvada E2E')
   await page.getByRole('button', { name: 'Salvar nome' }).click()
+  await openItem(page, 'Remada curvada E2E')
   await page.getByRole('button', { name: 'Arquivar Remada curvada E2E' }).click()
   await expect(page.getByRole('button', { name: 'Reativar Remada curvada E2E' })).toBeVisible()
   await page.getByRole('link', { name: 'Histórico' }).click()

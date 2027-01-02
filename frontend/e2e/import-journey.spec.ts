@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { chooseFile, confirmImport, createAccount, deleteAccount, openCategory, undoImport } from './helpers.ts'
+import { chooseFile, confirmImport, createAccount, deleteAccount, openCategory, openItem, undoImport } from './helpers.ts'
 import { logIn } from './login.ts'
 
 // Fixtures anonimizadas do backend. Os valores esperados abaixo saem delas.
@@ -133,9 +133,10 @@ async function importFile(page: Page, filename: string, accountOption: string, r
 /** Encerra uma meta ou um gasto fixo pelo cartão dele na tela. */
 async function endItem(page: Page, name: string) {
   const end = page.getByRole('button', { name: `Encerrar ${name}` })
+  await openItem(page, name)
   await end.click()
   await page.getByRole('button', { name: 'Sim, encerrar' }).click()
-  await expect(end).toHaveCount(0)
+  await expect(page.getByLabel(`Opções de ${name}`, { exact: true })).toHaveCount(0)
 }
 
 /** Abre o painel num mês fixo e devolve o relatório mensal já expandido. */

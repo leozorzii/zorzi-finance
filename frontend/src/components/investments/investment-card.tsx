@@ -7,6 +7,7 @@ import type { Investment, InvestmentInput, MovementInput } from '@/types/api'
 import { KIND_LABEL, money, percent } from './format'
 import { InvestmentForm } from './investment-form'
 import { MovementForm } from './movement-form'
+import { ItemActions } from '@/components/item-actions'
 
 export interface InvestmentActions {
   save: (data: InvestmentInput) => Promise<unknown>
@@ -141,22 +142,24 @@ export function InvestmentCard({
           >
             Registrar movimento
           </button>
-          <button
-            type="button"
-            aria-label={`Editar ${item.name}`}
-            className={ghostButtonClass}
-            onClick={() => setForm('edit')}
-          >
-            Editar
-          </button>
-          <ConfirmButton
-            label="Excluir"
-            ariaLabel={`Excluir ${item.name}`}
-            question="Excluir a caixinha e seus movimentos? Os lançamentos ficam."
-            confirmLabel="Sim, excluir"
-            disabled={busy}
-            onConfirm={() => run(actions.remove())}
-          />
+          <ItemActions item={item.name}>
+            <button
+              type="button"
+              aria-label={`Editar ${item.name}`}
+              className={ghostButtonClass}
+              onClick={() => setForm('edit')}
+            >
+              Editar
+            </button>
+            <ConfirmButton
+              label="Excluir"
+              ariaLabel={`Excluir ${item.name}`}
+              question="Excluir a caixinha e seus movimentos? Os lançamentos ficam."
+              confirmLabel="Sim, excluir"
+              disabled={busy}
+              onConfirm={() => run(actions.remove())}
+            />
+          </ItemActions>
         </div>
       )}
     </article>

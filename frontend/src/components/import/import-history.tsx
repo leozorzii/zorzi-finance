@@ -6,6 +6,7 @@ import { fetchImports, undoImport } from '@/lib/api-client'
 import { makeFormatters, toNumber } from '@/lib/format'
 import { formatDateTime } from '@/lib/format-date'
 import { invalidateTransactionData, queryKeys } from '@/lib/query-keys'
+import { ItemActions } from '@/components/item-actions'
 
 const fmt = makeFormatters()
 
@@ -58,33 +59,35 @@ export function ImportHistory() {
                   {fmt.moneyExact(toNumber(log.total_credit))}
                 </span>
               </div>
-              {confirmingId === log.id ? (
-                <div className="flex items-center gap-2" role="group" aria-label="Confirmar desfazer">
-                  <span className="text-sm">Apagar este lote?</span>
+              <ItemActions item={log.filename}>
+                {confirmingId === log.id ? (
+                  <div className="flex items-center gap-2" role="group" aria-label="Confirmar desfazer">
+                    <span className="text-sm">Apagar este lote?</span>
+                    <button
+                      type="button"
+                      className={ghostButtonClass}
+                      disabled={undo.isPending}
+                      onClick={() => undo.mutate(log.id)}
+                    >
+                      Sim, desfazer
+                    </button>
+                    <button type="button" className={ghostButtonClass} onClick={() => setConfirmingId(null)}>
+                      Cancelar
+                    </button>
+                  </div>
+                ) : (
                   <button
                     type="button"
                     className={ghostButtonClass}
-                    disabled={undo.isPending}
-                    onClick={() => undo.mutate(log.id)}
+                    onClick={() => {
+                      setNotice(null)
+                      setConfirmingId(log.id)
+                    }}
                   >
-                    Sim, desfazer
+                    Desfazer
                   </button>
-                  <button type="button" className={ghostButtonClass} onClick={() => setConfirmingId(null)}>
-                    Cancelar
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className={ghostButtonClass}
-                  onClick={() => {
-                    setNotice(null)
-                    setConfirmingId(log.id)
-                  }}
-                >
-                  Desfazer
-                </button>
-              )}
+                )}
+              </ItemActions>
             </li>
           ))}
         </ul>

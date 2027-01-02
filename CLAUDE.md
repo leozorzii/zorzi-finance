@@ -361,6 +361,9 @@ Regras completas em `docs/specs/0015-login.md`.
   (marcar como pago, ligar, registrar movimento) e de bloco secundário usa `ghostButtonClass`. Um formulário aberto
   tem o próprio botão de confirmar. A seção atual não é marcada só por cor (traço e negrito no rodapé; de `md` a `xl`
   o nome do módulo aparece no topo).
+- **Ações de item:** editar, excluir, desfazer, encerrar e arquivar ficam em `components/item-actions.tsx`
+  ("Opções", um `<details>`), fechado por padrão. A ação do dia a dia (marcar como pago, registrar movimento) fica
+  à vista. Nos testes ponta a ponta, abra com `openItem(page, nome)`.
 - **Delta de gasto:** aumento = vermelho com seta para cima; queda = verde com seta para baixo (`deltaSemantics` em `lib/format.ts`).
 - **Cores das categorias:** o backend manda `Category.color` como nome de token (`tag-1` a `tag-14`, ou `neutral`); o front pinta com `var(--tag-N)` e `var(--tag-N-ink)` (par fundo + texto, definido em `index.css` e conferido por `contrast.test.ts`). Categoria sem cor ganha uma etiqueta estável pelo nome (`lib/category-style.ts`). Nunca use hex solto nem a cor do cartão (`--cat-*`) para categorias. Em gráficos, a neutra é `--tag-neutral`.
 - **Nome legível:** `lib/display-name.ts` tira CNPJ, agência e conta só para exibir; o texto original do banco nunca é alterado (fica no tooltip) e, se a descrição vier vazia, o nome é o tipo do lançamento (`bank_type`). Nada aparece sem nome nem sem categoria.

@@ -9,6 +9,7 @@ import { deleteAccount } from '@/lib/api-client'
 import { invalidateTransactionData } from '@/lib/query-keys'
 import { INSTITUTION_LABEL } from '@/types/bank'
 import type { Account } from '@/types/api'
+import { ItemActions } from '@/components/item-actions'
 
 export function AccountsPage() {
   const queryClient = useQueryClient()
@@ -138,23 +139,25 @@ function AccountCard({
         <p className="mt-1 text-sm text-muted-foreground">{count === 0 ? 'Sem lançamentos' : `${count} lançamento(s)`}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" aria-label={`Editar ${account.name}`} className={ghostButtonClass} onClick={onEdit}>
-          Editar
-        </button>
-        {count === 0 ? (
-          <ConfirmButton
-            label="Excluir"
-            ariaLabel={`Excluir ${account.name}`}
-            question="Excluir esta conta?"
-            confirmLabel="Sim, excluir"
-            disabled={busy}
-            onConfirm={onDelete}
-          />
-        ) : (
-          <p className="text-xs text-muted-foreground">
-            Para excluir, desfaça antes as importações dela, no histórico abaixo.
-          </p>
-        )}
+        <ItemActions item={account.name}>
+          <button type="button" aria-label={`Editar ${account.name}`} className={ghostButtonClass} onClick={onEdit}>
+            Editar
+          </button>
+          {count === 0 ? (
+            <ConfirmButton
+              label="Excluir"
+              ariaLabel={`Excluir ${account.name}`}
+              question="Excluir esta conta?"
+              confirmLabel="Sim, excluir"
+              disabled={busy}
+              onConfirm={onDelete}
+            />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Para excluir, desfaça antes as importações dela, no histórico abaixo.
+            </p>
+          )}
+        </ItemActions>
       </div>
     </li>
   )

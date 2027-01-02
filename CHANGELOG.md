@@ -12,6 +12,7 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Mudou
 
+- Nas listas, editar, excluir, desfazer e encerrar ficam atrás de "Opções": aparecem ao abrir o item
 - Em Para revisar, dá para ligar de uma vez os pagamentos com um único par sugerido (um a um continua)
 - No celular, a Análise mostra barras dos últimos 6 meses e as categorias em lista; os gráficos completos ficam
   em telas largas

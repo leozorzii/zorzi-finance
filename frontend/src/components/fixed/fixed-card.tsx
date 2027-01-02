@@ -17,6 +17,7 @@ import type {
 import { FixedForm } from './fixed-form'
 import { money } from './money'
 import { PaymentForm } from './payment-form'
+import { ItemActions } from '@/components/item-actions'
 
 /** Estado sempre com texto e ícone, nunca só a cor. */
 const STATUS: Record<FixedStatus, { label: string; icon: LucideIcon; className: string }> = {
@@ -130,14 +131,16 @@ export function FixedCard({
       ) : (
         <div className="mt-auto flex flex-wrap gap-2">
           {payment ? (
-            <ConfirmButton
-              label="Desmarcar"
-              ariaLabel={`Desmarcar pagamento de ${item.name}`}
-              question="Voltar este mês para em aberto?"
-              confirmLabel="Sim, desmarcar"
-              disabled={busy}
-              onConfirm={() => run(actions.unpay())}
-            />
+            <ItemActions item={`pagamento de ${item.name}`}>
+              <ConfirmButton
+                label="Desmarcar"
+                ariaLabel={`Desmarcar pagamento de ${item.name}`}
+                question="Voltar este mês para em aberto?"
+                confirmLabel="Sim, desmarcar"
+                disabled={busy}
+                onConfirm={() => run(actions.unpay())}
+              />
+            </ItemActions>
           ) : (
             <button
               type="button"
@@ -150,22 +153,24 @@ export function FixedCard({
           )}
           {!closed && !item.ended && (
             <>
-              <button
-                type="button"
-                aria-label={`Editar ${item.name}`}
-                className={ghostButtonClass}
-                onClick={() => setForm('edit')}
-              >
-                Editar
-              </button>
-              <ConfirmButton
-                label="Encerrar"
-                ariaLabel={`Encerrar ${item.name}`}
-                question="Encerrar a partir do mês atual?"
-                confirmLabel="Sim, encerrar"
-                disabled={busy}
-                onConfirm={() => run(actions.end())}
-              />
+              <ItemActions item={item.name}>
+                <button
+                  type="button"
+                  aria-label={`Editar ${item.name}`}
+                  className={ghostButtonClass}
+                  onClick={() => setForm('edit')}
+                >
+                  Editar
+                </button>
+                <ConfirmButton
+                  label="Encerrar"
+                  ariaLabel={`Encerrar ${item.name}`}
+                  question="Encerrar a partir do mês atual?"
+                  confirmLabel="Sim, encerrar"
+                  disabled={busy}
+                  onConfirm={() => run(actions.end())}
+                />
+              </ItemActions>
             </>
           )}
         </div>

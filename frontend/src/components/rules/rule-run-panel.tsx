@@ -13,6 +13,7 @@ import { formatDate, formatDateTime } from '@/lib/format-date'
 import { invalidateTransactionData, queryKeys } from '@/lib/query-keys'
 import { groupChanges, preselected, toChoices, type ChangeGroup } from '@/lib/rule-run-groups'
 import type { Category, RuleRunPreview } from '@/types/api'
+import { ItemActions } from '@/components/item-actions'
 
 const fmt = makeFormatters()
 
@@ -107,14 +108,16 @@ export function RuleRunPanel({ categories }: { categories: Category[] }) {
                 <span>
                   {formatDateTime(run.created_at)} · {run.changed} lançamento(s)
                 </span>
-                <ConfirmButton
-                  label="Desfazer"
-                  ariaLabel={`Desfazer aplicação de ${formatDateTime(run.created_at)}`}
-                  question="Voltar às categorias anteriores?"
-                  confirmLabel="Sim, desfazer"
-                  disabled={undo.isPending}
-                  onConfirm={() => undo.mutate(run.id)}
-                />
+                <ItemActions item={`aplicação de ${formatDateTime(run.created_at)}`}>
+                  <ConfirmButton
+                    label="Desfazer"
+                    ariaLabel={`Desfazer aplicação de ${formatDateTime(run.created_at)}`}
+                    question="Voltar às categorias anteriores?"
+                    confirmLabel="Sim, desfazer"
+                    disabled={undo.isPending}
+                    onConfirm={() => undo.mutate(run.id)}
+                  />
+                </ItemActions>
               </li>
             ))}
           </ul>
