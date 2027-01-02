@@ -123,8 +123,8 @@ Mesmo comportamento dos treinos ([0101](0101-treinos.md#servidor-fora-do-ar)), c
 
 | Resposta do envio | O que a fila faz |
 |---|---|
-| 200 ou 201 | Se o rascunho ainda está na `revision` enviada, remove como enviado; se já mudou, mantém e envia a nova |
-| 409 (conteúdo diferente no servidor) | Para; **manter a deste aparelho** (reenvia com a `revision` do servidor + 1) ou **usar a do servidor** |
+| 200 ou 201 | Guarda a `version` como `base_version`. Se o rascunho ainda está no `device_seq` enviado, remove como enviado; se já mudou, mantém e envia a nova |
+| 409 (mudou em outro aparelho) | Para; mostra as duas versões: **manter a deste aparelho** (reenvia com a `version` do servidor como `base_version`) ou **usar a do servidor** |
 | Sem resposta, tempo esgotado ou 5xx | Guarda e tenta de novo |
 | 401 | Pausa e mantém o rascunho |
 | 410 (excluída) | Para; **descartar** ou **salvar de novo** (id novo) |
@@ -157,8 +157,8 @@ Migração `0016`. Chaves UUID, sem recurso exclusivo do SQLite.
 
 | Tabela | Colunas | Restrições |
 |---|---|---|
-| `meals` | `id` **gerado no aparelho**, `day` (date), `eaten_at` (time), `text`, `kcal` (int, opcional), `protein_g` (`Numeric(5,1)`, opcional), `revision` (int), `created_at` | faixas de `kcal`, `protein_g` e `revision > 0`; índice em `day` |
-| `meal_favorites` | `id`, `text`, `text_key`, `kcal`, `protein_g`, `last_used_at` | `text_key` único |
+| `meals` | `id` **gerado no aparelho**, `day` (date), `eaten_at` (time), `text`, `kcal` (int, opcional), `protein_g` (`Numeric(5,1)`, opcional), `version`, `device_id`, `device_seq`, `created_at` | faixas de `kcal`, `protein_g` e `version > 0`; índice em `day` |
+| `meal_favorites` | `id`, `text`, `text_key`, `kcal`, `protein_g`, `last_used_at`, `version` | `text_key` único |
 | `deleted_meals` | `id` da refeição, `deleted_at` | um envio atrasado não ressuscita |
 
 Não há ligação entre refeição e favorito: a refeição guarda cópia dos valores. Para a ordem de uso, ao **criar** uma
@@ -175,28 +175,36 @@ Tudo atrás do portão de acesso. Arquivos próprios (`models/meal.py`, `schemas
 | `GET /nutrition/meals?before=&limit=` | Histórico por dias inteiros (`limit` de dias com refeições, até 31; `before` é uma data, que fica de fora) | 200 |
 | `PUT /nutrition/meals/{id}` | Cria ou substitui a refeição | 201, 200, 409, 410, 413, 422 |
 | `DELETE /nutrition/meals/{id}` | Exclui e marca, mesmo um id nunca visto | 204 |
-| `GET`, `POST /nutrition/favorites`; `PUT`, `DELETE /nutrition/favorites/{id}` | Favoritos | 404, 409, 422 |
+| `GET`, `POST /nutrition/favorites`; `PUT`, `DELETE /nutrition/favorites/{id}` | Favoritos; o `PUT` leva `base_version` | 404, 409 (nome repetido ou mudou em outro aparelho), 422 |
 
 Campo desconhecido é 422; o `PUT` usa teto de corpo de 16 KB (`core/body_limit.py`).
 
-### Reenviar sem duplicar
+### Reenviar sem duplicar nem atropelar
 
-A refeição é pequena e independente, então o protocolo é mais simples que o dos treinos. Cada uma leva uma
-`revision` que o aparelho aumenta a cada mudança (ao corrigir, parte da revisão recebida do servidor).
+Decisão do dono (#153): quando o mesmo registro é editado no celular e no computador, **o app avisa e deixa escolher
+qual versão fica**. O corpo do `PUT` leva a refeição inteira, mais `device_id` (um UUID do aparelho), `device_seq`
+(contador do aparelho, que sobe a cada mudança) e `base_version` (a `version` que o aparelho conhecia; 0 para uma
+refeição nova). É o mesmo protocolo dos treinos ([0101](0101-treinos.md#reenvio-sem-duplicar)).
 
 | Situação | Resultado |
 |---|---|
-| Id nunca visto | Cria (201) |
-| `revision` maior que a guardada | Substitui (200) |
-| `revision` igual ou menor, mesmo conteúdo | Nada muda (200): é repetição |
-| `revision` igual ou menor, conteúdo diferente | Nada muda; 409 com a refeição guardada |
+| Id nunca visto | Cria (201), `version` 1 |
+| Mesmo aparelho do último envio, `device_seq` igual ou menor | Nada muda (200): repetição ou envio atrasado |
+| Mesmo conteúdo do guardado | Nada muda (200); a `version` não sobe |
+| Mesmo aparelho, `device_seq` maior | Substitui, mesmo com `base_version` velha (a resposta anterior pode ter se perdido) |
+| Outro aparelho, `base_version` igual à atual | Substitui |
+| Outro aparelho, `base_version` diferente | 409 com a refeição guardada; nada muda |
 | Id em `deleted_meals` | 410 |
 
 O conteúdo é comparado **depois de normalizado** (texto aparado; `"55"` e `"55.0"` são o mesmo valor). Gravar e
 excluir passam por um lock no processo, como nos treinos.
 
-**Limitação:** a `revision` é só um contador. Se dois aparelhos corrigirem a mesma refeição sem o servidor, o que
-tiver mais edições pode vencer sem aviso. Para um usuário só, é um caso raro e aceito.
+Os **favoritos** têm `version`: o `PUT` manda a `base_version` de quando o favorito foi aberto. Se outro aparelho
+mudou o favorito nesse meio, responde 409 com o guardado. Repetir o que já está guardado não é conflito.
+
+**Limites conhecidos:** duas abas do mesmo navegador dividem o `device_id` e os rascunhos, então não são tratadas
+como aparelhos diferentes. **Excluir** não confere versão: excluir num aparelho uma refeição corrigida no outro
+apaga sem perguntar.
 
 ## Visual
 
@@ -266,8 +274,8 @@ rascunho de treino.
 - **Banco de alimentos ou estimativa por IA:** muito trabalho e números com falsa precisão; o hábito vem antes.
 - **Tipo de refeição:** é mais um toque por registro, e o horário já diz.
 - **Repetir o dia inteiro de ontem com um toque:** grava o que talvez não tenha sido comido.
-- **Mesmo protocolo dos treinos (`device_id`, `base_version`):** serve a um registro longo, editado aos poucos; a
-  refeição é gravada de uma vez.
+- **Só um contador por refeição (`revision`):** era a primeira versão desta spec. Uma cópia velha, editada mais
+  vezes, vencia sem aviso (#153).
 - **Tirar a fila e o armazenamento dos treinos para um código comum:** mexe no que funciona para economizar pouco.
   Vale rever quando um terceiro módulo (estudos) precisar.
 - **Guardar as refeições nas tabelas de treinos ou `goals`:** domínios diferentes.

@@ -522,15 +522,16 @@ def test_nutrition_migration_goes_down_and_up_without_touching_other_data(
     with empty_db.begin() as c:
         c.execute(
             text(
-                "INSERT INTO meals (id, day, eaten_at, text, kcal, protein_g, revision, "
-                "created_at) VALUES (:id, '2027-01-05', '12:40:00', 'arroz', 0, 0, 1, "
-                "'2027-01-05 10:00:00')"
+                "INSERT INTO meals (id, day, eaten_at, text, kcal, protein_g, version, "
+                "device_id, device_seq, created_at) VALUES (:id, '2027-01-05', '12:40:00', "
+                "'arroz', 0, 0, 1, "
+                ":device, 1, '2027-01-05 10:00:00')"
             ),
-            {"id": uuid.uuid4().hex},
+            {"id": uuid.uuid4().hex, "device": uuid.uuid4().hex},
         )
 
     # O banco recusa valores fora da faixa, mesmo que a API falhe.
-    for bad in ("kcal = -1", "kcal = 10001", "protein_g = 500.1", "revision = 0"):
+    for bad in ("kcal = -1", "kcal = 10001", "protein_g = 500.1", "version = 0"):
         with pytest.raises(IntegrityError), empty_db.begin() as c:
             c.execute(text(f"UPDATE meals SET {bad}"))
 

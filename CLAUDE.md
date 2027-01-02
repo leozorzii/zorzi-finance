@@ -286,8 +286,9 @@ Regras completas em `docs/specs/0104-nutricao.md`. Por enquanto só banco e API,
 
 - `models/meal.py`, `services/meals.py`, `routers/nutrition.py` (`/nutrition/*`). O módulo **não importa serviço
   de finanças nem de treinos** (e vice-versa).
-- `PUT /nutrition/meals/{id}` recebe a refeição **inteira**, com id criado no aparelho. Revisão maior substitui;
-  igual ou menor com o mesmo conteúdo é repetição (200); com outro conteúdo é 409. Excluir grava uma marca em
+- `PUT /nutrition/meals/{id}` recebe a refeição **inteira**, com id criado no aparelho, e o mesmo protocolo dos
+  treinos (`device_id`, `device_seq`, `base_version`): outro aparelho atrasado recebe 409 com a guardada (#153).
+  Favorito também tem `version`, e o `PUT` dele leva `base_version`. Excluir grava uma marca em
   `deleted_meals` (410 no reenvio). Gravar e excluir passam por `meals.write_lock`.
 - Calorias e proteína são opcionais, e **zero é diferente de vazio**. Não há meta diária.
 - A refeição copia os valores do favorito (sem ligação). Só uma refeição **nova** atualiza o `last_used_at`.

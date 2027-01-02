@@ -61,6 +61,7 @@ ProteinIn = Annotated[Decimal | None, BeforeValidator(_read_protein)]
 ProteinOut = Annotated[
     Decimal, PlainSerializer(lambda v: f"{v:.1f}", return_type=str, when_used="json")
 ]
+Version = Annotated[int, Field(strict=True, ge=0, le=2**31 - 1)]
 TimeIn = Annotated[time, BeforeValidator(_read_time)]
 TimeOut = Annotated[
     time, PlainSerializer(lambda v: f"{v:%H:%M}", return_type=str, when_used="json")
@@ -83,7 +84,9 @@ class MealWrite(_Body):
     text: Text
     kcal: Kcal | None = None
     protein_g: ProteinIn = None
-    revision: Annotated[int, Field(strict=True, ge=1, le=2**31 - 1)]
+    device_id: uuid.UUID
+    device_seq: Annotated[int, Field(strict=True, ge=1, le=2**31 - 1)]
+    base_version: Version
 
 
 class MealRead(_Read):
@@ -93,7 +96,7 @@ class MealRead(_Read):
     text: str
     kcal: int | None
     protein_g: ProteinOut | None
-    revision: int
+    version: int
     created_at: UtcDateTime
 
 
@@ -108,18 +111,28 @@ class FavoriteWrite(_Body):
     protein_g: ProteinIn = None
 
 
+class FavoriteUpdate(FavoriteWrite):
+    base_version: Version  # a `version` que a tela tinha ao abrir o favorito
+
+
 class FavoriteRead(_Read):
     id: uuid.UUID
     text: str
     kcal: int | None
     protein_g: ProteinOut | None
     last_used_at: UtcDateTime | None
+    version: int
 
 
 class RecentMeal(_Read):
     text: str
     kcal: int | None
     protein_g: ProteinOut | None
+
+
+class FavoriteConflictRead(BaseModel):
+    detail: str
+    current: FavoriteRead
 
 
 class StartData(BaseModel):

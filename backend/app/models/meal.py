@@ -38,7 +38,7 @@ class Meal(Base):
     __tablename__ = "meals"
     __table_args__ = (
         *_value_checks("meals"),
-        CheckConstraint("revision > 0", name="ck_meals_revision"),
+        CheckConstraint("version > 0", name="ck_meals_version"),
         Index("ix_meals_day", "day"),
     )
 
@@ -49,7 +49,10 @@ class Meal(Base):
     # Vazio é diferente de zero: "não anotei" e "não tem".
     kcal: Mapped[int | None] = mapped_column(Integer)
     protein_g: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
-    revision: Mapped[int] = mapped_column(Integer)  # ver `services/meals.py`
+    # Reenvio e conflito entre aparelhos: ver `services/meals.py`.
+    version: Mapped[int] = mapped_column(Integer)
+    device_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    device_seq: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
@@ -66,6 +69,8 @@ class MealFavorite(Base):
     kcal: Mapped[int | None] = mapped_column(Integer)
     protein_g: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Sobe a cada mudança de conteúdo: quem edita diz de qual partiu.
+    version: Mapped[int] = mapped_column(Integer, default=1)
 
     @validates("text")
     def _fill_text_key(self, _key: str, text: str) -> str:

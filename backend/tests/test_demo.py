@@ -505,7 +505,7 @@ def test_demo_has_invented_meals_and_a_load_on_another_day_repeats_none(session:
 def test_demo_keeps_what_was_edited_or_deleted_in_the_meals(session: Session) -> None:
     load_demo(session, TODAY)
     edited, removed = session.scalars(select(Meal).order_by(Meal.day, Meal.eaten_at).limit(2))
-    edited.text, edited.revision = "corrigido na tela", 2
+    edited.text, edited.version = "corrigido na tela", 2
     session.commit()
     meals.delete(session, removed.id)
 

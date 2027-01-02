@@ -1,8 +1,9 @@
 """Refeições e favoritos: gravação que aceita reenvio, exclusão, histórico e o pacote inicial.
 
-**Reenviar sem duplicar** (spec 0104). Cada refeição leva uma `revision` que o aparelho aumenta a
-cada mudança. Revisão maior substitui; igual ou menor com o mesmo conteúdo é repetição; com
-conteúdo diferente é conflito, e nada muda.
+**Reenviar sem duplicar nem atropelar** (spec 0104). O aparelho manda a refeição inteira, com
+`device_id`, `device_seq` (contador do aparelho) e `base_version` (a versão que ele conhecia). Do
+mesmo aparelho vale o maior `device_seq`; de outro, só quem parte da versão atual. Quem está atrás
+recebe 409 com a versão guardada, e a pessoa escolhe qual fica. É o protocolo dos treinos.
 """
 
 import threading
@@ -14,11 +15,10 @@ from itertools import groupby
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.models import DeletedMeal, Meal, MealFavorite
-from app.schemas.meal import FavoriteWrite, MealDay, MealWrite, RecentMeal
+from app.schemas.meal import FavoriteUpdate, FavoriteWrite, MealDay, MealWrite, RecentMeal
 from app.services.text import normalize_text
 
 # Gravar e excluir leem antes de escrever. O app roda com um worker só, então um lock do processo
@@ -42,13 +42,19 @@ class MealDeletedError(Exception):
 
 class MealConflictError(Exception):
     def __init__(self, current: Meal) -> None:
-        super().__init__("Esta refeição está diferente no servidor.")
+        super().__init__("Esta refeição mudou em outro aparelho.")
         self.current = current
 
 
 class FavoriteTakenError(Exception):
     def __init__(self) -> None:
         super().__init__("Já existe um favorito com esse nome.")
+
+
+class FavoriteConflictError(Exception):
+    def __init__(self, current: MealFavorite) -> None:
+        super().__init__("Este favorito mudou em outro aparelho.")
+        self.current = current
 
 
 class FavoriteNotFoundError(Exception):
@@ -72,14 +78,24 @@ def save(session: Session, meal_id: uuid.UUID, data: MealWrite, *, today: date) 
         meal = session.get(Meal, meal_id, populate_existing=True)
         created = meal is None
         if meal is None:
-            meal = Meal(id=meal_id)
+            meal = Meal(id=meal_id, version=1)
             session.add(meal)
-        elif data.revision <= meal.revision:
-            session.commit()
-            if any(getattr(meal, field) != getattr(data, field) for field in _CONTENT):
+        else:
+            same_device = meal.device_id == data.device_id
+            if same_device and data.device_seq <= meal.device_seq:  # repetição ou envio atrasado
+                session.commit()
+                return Saved(meal, created=False)
+            if all(getattr(meal, field) == getattr(data, field) for field in _CONTENT):
+                # Nada a mudar, mas o contador conta: um envio anterior que chegue depois não vale.
+                if same_device:
+                    meal.device_seq = data.device_seq
+                session.commit()
+                return Saved(meal, created=False)
+            if not same_device and data.base_version != meal.version:
+                session.commit()
                 raise MealConflictError(meal)
-            return Saved(meal, created=False)
-        for field in (*_CONTENT, "revision"):
+            meal.version += 1
+        for field in (*_CONTENT, "device_id", "device_seq"):
             setattr(meal, field, getattr(data, field))
         if created:  # depois de preencher: o UPDATE grava a refeição antes
             _mark_favorite_used(session, data.text)
@@ -170,13 +186,34 @@ def save_favorite(
     session: Session, data: FavoriteWrite, favorite: MealFavorite | None = None
 ) -> MealFavorite:
     """Cria ou substitui. Quem garante o nome único é o banco."""
+    with write_lock:
+        return _save_favorite(session, data, favorite)
+
+
+def _save_favorite(
+    session: Session, data: FavoriteWrite, favorite: MealFavorite | None
+) -> MealFavorite:
     if favorite is None:
         favorite = MealFavorite()
         session.add(favorite)
+    else:
+        # Relê sob o lock: pode ter mudado ou sumido depois de lido.
+        favorite = session.get(MealFavorite, favorite.id, populate_existing=True)
+        if favorite is None:
+            raise FavoriteNotFoundError
+        same = (favorite.text, favorite.kcal, favorite.protein_g) == (
+            data.text,
+            data.kcal,
+            data.protein_g,
+        )
+        if same:
+            session.commit()
+            return favorite
+        if isinstance(data, FavoriteUpdate) and data.base_version != favorite.version:
+            session.commit()
+            raise FavoriteConflictError(favorite)
+        favorite.version += 1
     favorite.text, favorite.kcal, favorite.protein_g = data.text, data.kcal, data.protein_g
-    if favorite.id is not None:
-        # Força o UPDATE mesmo sem mudança: é ele que mostra que o favorito foi excluído.
-        flag_modified(favorite, "text")
     try:
         session.commit()
     except IntegrityError:

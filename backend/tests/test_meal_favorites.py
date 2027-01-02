@@ -35,7 +35,7 @@ def test_create_edit_and_delete(client: TestClient) -> None:
     )
 
     url = f"/nutrition/favorites/{created['id']}"
-    edited = client.put(url, json={"text": "café com leite e pão", "kcal": 0})
+    edited = client.put(url, json={"text": "café com leite e pão", "kcal": 0, "base_version": 1})
     assert edited.status_code == 200
     assert (edited.json()["kcal"], edited.json()["protein_g"]) == (0, None)
 
@@ -48,11 +48,16 @@ def test_a_repeated_name_ignores_accents_and_case(client: TestClient) -> None:
     other = favorite(client, "Pão")
 
     assert client.post("/nutrition/favorites", json={"text": "CAFE"}).status_code == 409
-    response = client.put(f"/nutrition/favorites/{other['id']}", json={"text": "cafe"})
+    response = client.put(
+        f"/nutrition/favorites/{other['id']}", json={"text": "cafe", "base_version": 1}
+    )
     assert response.status_code == 409
     # O próprio favorito pode mudar a grafia do nome.
     assert (
-        client.put(f"/nutrition/favorites/{other['id']}", json={"text": "pao"}).status_code == 200
+        client.put(
+            f"/nutrition/favorites/{other['id']}", json={"text": "pao", "base_version": 1}
+        ).status_code
+        == 200
     )
 
 
@@ -63,7 +68,7 @@ def test_a_text_that_normalizes_to_nothing_is_refused(client: TestClient) -> Non
 def test_an_unknown_favorite_is_404(client: TestClient) -> None:
     url = f"/nutrition/favorites/{uuid.uuid4()}"
 
-    assert client.put(url, json={"text": "x"}).status_code == 404
+    assert client.put(url, json={"text": "x", "base_version": 1}).status_code == 404
     assert client.delete(url).status_code == 404
 
 
@@ -85,7 +90,7 @@ def test_only_a_new_meal_counts_as_use(client: TestClient) -> None:
     meal_id = str(uuid.uuid4())
     put(client, meal(text="outra coisa"), meal_id)
 
-    assert put(client, meal(text="banana", revision=2), meal_id).status_code == 200
+    assert put(client, meal(text="banana", device_seq=2), meal_id).status_code == 200
 
     assert client.get("/nutrition/favorites").json()[0]["last_used_at"] is None
 
@@ -94,7 +99,10 @@ def test_changing_a_favorite_does_not_change_past_meals(client: TestClient) -> N
     created = favorite(client, "Marmita", kcal=600)
     put(client, meal(text="Marmita", kcal=600))
 
-    client.put(f"/nutrition/favorites/{created['id']}", json={"text": "Marmita G", "kcal": 900})
+    client.put(
+        f"/nutrition/favorites/{created['id']}",
+        json={"text": "Marmita G", "kcal": 900, "base_version": 1},
+    )
     client.delete(f"/nutrition/favorites/{created['id']}")
 
     today = client.get("/nutrition/start-data").json()["today_meals"]
@@ -136,6 +144,24 @@ def test_editing_a_favorite_deleted_meanwhile_answers_404(
 
     monkeypatch.setattr(nutrition, "_get_favorite", load_then_lose)
 
-    response = client.put(url, json={"text": "Banana com aveia"})
+    response = client.put(url, json={"text": "Banana com aveia", "base_version": 1})
 
     assert (response.status_code, response.json()["detail"]) == (404, "Favorito não encontrado.")
+
+
+def test_a_stale_favorite_edit_asks_which_one_to_keep(client: TestClient) -> None:
+    """Celular e computador abriram o mesmo favorito; o segundo a salvar é avisado (#153)."""
+    created = favorite(client, "Marmita", kcal=700)
+    url = f"/nutrition/favorites/{created['id']}"
+    first = client.put(url, json={"text": "Marmita", "kcal": 800, "base_version": 1})
+    assert (first.status_code, first.json()["version"]) == (200, 2)
+
+    stale = client.put(url, json={"text": "Marmita", "kcal": 900, "base_version": 1})
+
+    assert stale.status_code == 409
+    assert (stale.json()["current"]["kcal"], stale.json()["current"]["version"]) == (800, 2)
+    kept = client.put(url, json={"text": "Marmita", "kcal": 900, "base_version": 2})
+    assert (kept.status_code, kept.json()["version"]) == (200, 3)
+    # Repetir o que já está guardado não é conflito (a resposta anterior pode ter se perdido).
+    again = client.put(url, json={"text": "Marmita", "kcal": 900, "base_version": 2})
+    assert (again.status_code, again.json()["version"]) == (200, 3)

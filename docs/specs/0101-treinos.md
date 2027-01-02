@@ -265,6 +265,11 @@ segura os outros.
 | 410 (excluído) | Para; **descartar** ou **salvar como treino novo** (id novo) |
 | 403, 413 ou 422 | Para e mostra a mensagem; mantém o rascunho para corrigir ou descartar |
 
+**Decisão do dono (#153):** quando o mesmo registro é editado no celular e no computador, o app avisa e deixa
+escolher qual versão fica. A fila acima já faz isso. A **correção pelo histórico** ainda não: no 409 ela só pede para
+abrir o treino de novo, e a correção digitada se perde. Também falta tratar duas abas do mesmo aparelho, que dividem
+o `device_id`. Os dois pontos ficam na #153 até serem implementados.
+
 Há **um envio por vez para cada treino**: confirmar a série 2 enquanto a 1 está no ar não a marca como enviada
 nem remove o rascunho.
 

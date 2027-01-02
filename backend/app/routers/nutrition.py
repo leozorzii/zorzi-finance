@@ -17,7 +17,9 @@ from app.core.database import get_session
 from app.core.no_echo import NoEchoRoute
 from app.models import MealFavorite
 from app.schemas.meal import (
+    FavoriteConflictRead,
     FavoriteRead,
+    FavoriteUpdate,
     FavoriteWrite,
     MealConflictRead,
     MealPage,
@@ -116,11 +118,20 @@ def create_favorite(data: FavoriteWrite, session: Session = Depends(get_session)
     return _save_favorite(session, data)
 
 
-@router.put("/favorites/{favorite_id}", response_model=FavoriteRead)
+@router.put(
+    "/favorites/{favorite_id}",
+    response_model=FavoriteRead,
+    responses={409: {"model": FavoriteConflictRead}},
+)
 def update_favorite(
-    favorite_id: uuid.UUID, data: FavoriteWrite, session: Session = Depends(get_session)
+    favorite_id: uuid.UUID, data: FavoriteUpdate, session: Session = Depends(get_session)
 ):
-    return _save_favorite(session, data, _get_favorite(session, favorite_id))
+    try:
+        return _save_favorite(session, data, _get_favorite(session, favorite_id))
+    except service.FavoriteConflictError as error:
+        current = FavoriteRead.model_validate(error.current)
+        body = FavoriteConflictRead(detail=str(error), current=current)
+        return JSONResponse(body.model_dump(mode="json"), status_code=409)
 
 
 @router.delete("/favorites/{favorite_id}", status_code=status.HTTP_204_NO_CONTENT)

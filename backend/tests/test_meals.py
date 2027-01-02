@@ -71,7 +71,9 @@ def test_accepts_the_limits(client: TestClient, change: dict) -> None:
         {"eaten_at": "12:40-03:00"},
         {"day": "1999-12-31"},
         {"day": "2027-01-07"},
-        {"revision": 0},
+        {"device_seq": 0},
+        {"base_version": -1},
+        {"device_id": "celular"},
         {"outro": 1},
     ],
 )

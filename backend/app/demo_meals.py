@@ -36,6 +36,10 @@ _DINNER = (("Omelete", 340, "24"), _FAVORITES[1], ("Sopa de legumes", None, None
 _SLOTS = (("07:10", _BREAKFAST), ("12:35", _LUNCH), ("19:45", _DINNER))
 
 
+# O "aparelho" que registrou as refeições inventadas.
+_DEMO_DEVICE = uuid.UUID("00000000-0000-4000-8000-00000000de30")
+
+
 def load_meals(session: Session, today: date) -> None:
     # Só num banco sem nenhum favorito: o que a pessoa montou na demo não é refeito.
     if not session.scalar(select(MealFavorite.id).limit(1)):
@@ -46,7 +50,14 @@ def load_meals(session: Session, today: date) -> None:
         for position, (eaten_at, options) in enumerate(_SLOTS):
             text, kcal, protein = options[(day.toordinal() + position) % len(options)]
             data = MealWrite(
-                day=day, eaten_at=eaten_at, text=text, kcal=kcal, protein_g=protein, revision=1
+                day=day,
+                eaten_at=eaten_at,
+                text=text,
+                kcal=kcal,
+                protein_g=protein,
+                base_version=0,
+                device_id=_DEMO_DEVICE,
+                device_seq=1,
             )
             meal_id = uuid.uuid5(_NAMESPACE, f"{day.isoformat()} {eaten_at}")
             try:
