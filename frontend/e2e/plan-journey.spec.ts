@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { openItem } from './helpers.ts'
 import { logIn } from './login.ts'
 
 // Planilha inventada, gerada na pasta temporária pelo mesmo código dos testes do backend: nenhum
@@ -57,6 +58,7 @@ test('importar o plano anual, conferir dois meses e desfazer', async ({ page }) 
 
   await test.step('desfazer apaga as metas do plano', async () => {
     await page.getByRole('button', { name: 'Importar plano anual' }).click()
+    await openItem(page, FILE)
     await page.getByRole('button', { name: `Desfazer ${FILE}` }).click()
     await page.getByRole('button', { name: 'Sim, desfazer' }).click()
     await expect(page.getByText('Plano desfeito: 4 metas apagadas.')).toBeVisible()

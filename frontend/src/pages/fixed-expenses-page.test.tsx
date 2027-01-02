@@ -132,6 +132,17 @@ describe('FixedExpensesPage', () => {
     expect(calls.some((call) => call.method === 'DELETE')).toBe(true)
   })
 
+  it('um gasto pago tem um só "Opções", com desmarcar, editar e encerrar', async () => {
+    mockApi(routes())
+    renderApp(<FixedExpensesPage />)
+    const article = await card('Celular')
+
+    expect(within(article).getAllByText('Opções')).toHaveLength(1)
+    const actions = within(within(article).getByText('Opções').closest('details')!)
+    for (const name of [/^Desmarcar/, /^Editar/, /^Encerrar/])
+      expect(actions.getByRole('button', { name })).toBeInTheDocument()
+  })
+
   it('cria um gasto fixo, enviando o valor como texto decimal', async () => {
     const calls = mockApi(routes())
     const user = userEvent.setup()

@@ -7,6 +7,7 @@ import { toNumber } from '@/lib/format'
 import type { Goal, GoalInput, GoalProgress } from '@/types/api'
 import { GoalForm } from './goal-form'
 import { goalName, money, nextVersion, outcome, periodLabel, remainingText, startLabel, STATUS } from './labels'
+import { ItemActions } from '@/components/item-actions'
 
 export function GoalCard({
   goal,
@@ -73,26 +74,28 @@ export function GoalCard({
         !goal.ended &&
         !current?.closed && (
           <div className="mt-auto flex flex-wrap gap-2">
-            <button
-              type="button"
-              aria-label={`Editar ${name}`}
-              className={ghostButtonClass}
-              onClick={() => setEditing(true)}
-            >
-              Editar
-            </button>
-            <ConfirmButton
-              label="Encerrar"
-              ariaLabel={`Encerrar ${name}`}
-              question={
-                planned
-                  ? `Encerrar a partir do período atual? As mudanças planejadas desde ${startLabel(goal.period, planned.starts_on)} também serão apagadas.`
-                  : 'Encerrar a partir do período atual?'
-              }
-              confirmLabel="Sim, encerrar"
-              disabled={busy}
-              onConfirm={onEnd}
-            />
+            <ItemActions item={name}>
+              <button
+                type="button"
+                aria-label={`Editar ${name}`}
+                className={ghostButtonClass}
+                onClick={() => setEditing(true)}
+              >
+                Editar
+              </button>
+              <ConfirmButton
+                label="Encerrar"
+                ariaLabel={`Encerrar ${name}`}
+                question={
+                  planned
+                    ? `Encerrar a partir do período atual? As mudanças planejadas desde ${startLabel(goal.period, planned.starts_on)} também serão apagadas.`
+                    : 'Encerrar a partir do período atual?'
+                }
+                confirmLabel="Sim, encerrar"
+                disabled={busy}
+                onConfirm={onEnd}
+              />
+            </ItemActions>
           </div>
         )
       )}

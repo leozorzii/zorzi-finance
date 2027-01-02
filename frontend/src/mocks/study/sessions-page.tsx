@@ -7,6 +7,7 @@ import { MockPage } from '../mock-page'
 import { useNotSaved } from '../not-saved'
 import { sessions, subjectOf } from './data'
 import { duration } from './format'
+import { ItemActions } from '@/components/item-actions'
 
 export default function SessionsPage() {
   return (
@@ -45,14 +46,16 @@ function Sessions() {
                 {when} · {duration(session.minutes)}
               </p>
             </div>
-            <button
-              type="button"
-              aria-label={`Excluir sessão de ${name}, ${when}`}
-              className={ghostButtonClass}
-              onClick={() => say('Excluir sessão')}
-            >
-              Excluir
-            </button>
+            <ItemActions item={`sessão de ${name}, ${when}`} className="text-right [&>div]:justify-end">
+              <button
+                type="button"
+                aria-label={`Excluir sessão de ${name}, ${when}`}
+                className={ghostButtonClass}
+                onClick={() => say('Excluir sessão')}
+              >
+                Excluir
+              </button>
+            </ItemActions>
           </li>
         )
       })}

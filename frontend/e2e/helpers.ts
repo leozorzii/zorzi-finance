@@ -23,8 +23,14 @@ export async function createAccount(
   await expect(page.getByRole('heading', { name: account.name })).toBeVisible()
 }
 
+/** Abre o item da lista: é ali que ficam editar, excluir, desfazer e afins. */
+export async function openItem(page: Page, item: string) {
+  await page.getByLabel(`Opções de ${item}`, { exact: true }).click()
+}
+
 /** Exclui uma conta sem importações, na tela de contas. */
 export async function deleteAccount(page: Page, name: string) {
+  await openItem(page, name)
   await page.getByRole('button', { name: `Excluir ${name}` }).click()
   await page.getByRole('button', { name: 'Sim, excluir' }).click()
   await expect(page.getByRole('heading', { name })).toHaveCount(0)
@@ -56,6 +62,7 @@ export async function openCategory(page: Page, name: string) {
 /** Desfaz a importação do arquivo, no histórico da tela de importação. */
 export async function undoImport(page: Page, filename: string, rows: number) {
   const entry = page.getByRole('listitem').filter({ hasText: filename })
+  await openItem(page, filename)
   await entry.getByRole('button', { name: 'Desfazer' }).click()
   await entry.getByRole('button', { name: 'Sim, desfazer' }).click()
   await expect(page.getByText(`Importação desfeita: ${rows} lançamento(s) removido(s).`)).toBeVisible()

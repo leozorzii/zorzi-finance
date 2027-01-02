@@ -11,6 +11,7 @@ import { createCategory, deleteCategory, fetchRules, updateCategory } from '@/li
 import { invalidateCategoryData, queryKeys } from '@/lib/query-keys'
 import { describeCondition } from '@/lib/rule-text'
 import type { Category, CategoryInput, Rule } from '@/types/api'
+import { ItemActions } from '@/components/item-actions'
 
 const KINDS: { kind: Category['kind']; title: string; hint: string }[] = [
   { kind: 'expense', title: 'Gasto', hint: 'Entram no painel e nas metas.' },
@@ -123,24 +124,26 @@ export function CategoriesPage() {
                       {category.is_default && <span className="text-xs text-muted-foreground">padrão</span>}
                     </span>
                     <span className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        className={ghostButtonClass}
-                        aria-label={`Editar ${category.name}`}
-                        onClick={() => open(category)}
-                      >
-                        Editar
-                      </button>
-                      {!category.is_default && (
-                        <ConfirmButton
-                          label="Excluir"
-                          ariaLabel={`Excluir ${category.name}`}
-                          question={`Excluir ${category.name}?`}
-                          confirmLabel="Sim, excluir"
-                          disabled={remove.isPending}
-                          onConfirm={() => remove.mutate(category)}
-                        />
-                      )}
+                      <ItemActions item={category.name} className="text-right [&>div]:justify-end">
+                        <button
+                          type="button"
+                          className={ghostButtonClass}
+                          aria-label={`Editar ${category.name}`}
+                          onClick={() => open(category)}
+                        >
+                          Editar
+                        </button>
+                        {!category.is_default && (
+                          <ConfirmButton
+                            label="Excluir"
+                            ariaLabel={`Excluir ${category.name}`}
+                            question={`Excluir ${category.name}?`}
+                            confirmLabel="Sim, excluir"
+                            disabled={remove.isPending}
+                            onConfirm={() => remove.mutate(category)}
+                          />
+                        )}
+                      </ItemActions>
                     </span>
                     <CategoryRules
                       rules={(rules.data ?? []).filter((rule) => rule.category_id === category.id)}

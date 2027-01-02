@@ -165,6 +165,36 @@ describe('ImportPage', () => {
     await waitFor(() => expect(screen.getByText('Nenhuma importação ainda.')).toBeInTheDocument())
     expect(calls.some((call) => call.method === 'DELETE' && call.url === '/api/imports/imp-9')).toBe(true)
   })
+
+  it('fechar as opções encerra o "desfazer" que esperava confirmação', async () => {
+    mockApi({
+      'GET /accounts': () => accounts,
+      'GET /categories': () => categories,
+      'GET /imports': () => [
+        {
+          id: 'imp-9',
+          account_id: 'acc-1',
+          filename: 'fatura-marco.csv',
+          format: 'nubank_card',
+          transaction_count: 3,
+          total_credit: '0.00',
+          total_debit: '120.00',
+          created_at: '2026-03-10T12:00:00Z',
+        },
+      ],
+    })
+    const user = userEvent.setup()
+    renderPage()
+    const item = (await screen.findByText('fatura-marco.csv')).closest('li') as HTMLElement
+    const summary = within(item).getByLabelText('Opções de fatura-marco.csv')
+
+    await user.click(summary)
+    await user.click(within(item).getByRole('button', { name: 'Desfazer' }))
+    await user.click(summary)
+    await user.click(summary)
+
+    await waitFor(() => expect(within(item).queryByRole('button', { name: 'Sim, desfazer' })).toBeNull())
+  })
 })
 
 describe('correção que vira regra', () => {

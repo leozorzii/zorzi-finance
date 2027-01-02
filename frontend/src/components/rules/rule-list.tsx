@@ -4,6 +4,7 @@ import { ConfirmButton } from '@/components/confirm-button'
 import { describeCondition } from '@/lib/rule-text'
 import { cn } from '@/lib/utils'
 import type { Category, Rule } from '@/types/api'
+import { ItemActions } from '@/components/item-actions'
 
 const ORIGIN_LABEL: Record<Rule['origin'], string> = {
   default: 'Padrão',
@@ -98,17 +99,19 @@ export function RuleList({
                 />
                 Ativa
               </label>
-              <button type="button" aria-label={`Editar ${rule.name}`} onClick={() => onEdit(rule)} className={smallButton}>
-                Editar
-              </button>
-              <ConfirmButton
-                label="Excluir"
-                ariaLabel={`Excluir ${rule.name}`}
-                question="Excluir esta regra?"
-                confirmLabel="Sim, excluir"
-                onConfirm={() => !busy && onDelete(rule)}
-                className={smallButton}
-              />
+              <ItemActions item={rule.name}>
+                <button type="button" aria-label={`Editar ${rule.name}`} onClick={() => onEdit(rule)} className={smallButton}>
+                  Editar
+                </button>
+                <ConfirmButton
+                  label="Excluir"
+                  ariaLabel={`Excluir ${rule.name}`}
+                  question="Excluir esta regra?"
+                  confirmLabel="Sim, excluir"
+                  onConfirm={() => !busy && onDelete(rule)}
+                  className={smallButton}
+                />
+              </ItemActions>
             </div>
           </li>
         )

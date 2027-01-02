@@ -5,6 +5,7 @@ import { fetchPlanImports, undoPlanImport } from '@/lib/api-client'
 import { formatDateTime } from '@/lib/format-date'
 import { queryKeys } from '@/lib/query-keys'
 import { plural } from './labels'
+import { ItemActions } from '@/components/item-actions'
 
 /** Planos já importados, com desfazer. Sem nenhum, não ocupa espaço. */
 export function PlanHistory() {
@@ -45,14 +46,16 @@ export function PlanHistory() {
                     Plano de {plan.year} · {formatDateTime(plan.created_at)} · {plural(plan.goals, 'meta', 'metas')}
                   </span>
                 </span>
-                <ConfirmButton
-                  label="Desfazer"
-                  ariaLabel={`Desfazer ${plan.filename}`}
-                  question="Apagar as metas deste plano? As que você editou depois ficam."
-                  confirmLabel="Sim, desfazer"
-                  disabled={undo.isPending}
-                  onConfirm={() => undo.mutate(plan.id)}
-                />
+                <ItemActions item={plan.filename}>
+                  <ConfirmButton
+                    label="Desfazer"
+                    ariaLabel={`Desfazer ${plan.filename}`}
+                    question="Apagar as metas deste plano? As que você editou depois ficam."
+                    confirmLabel="Sim, desfazer"
+                    disabled={undo.isPending}
+                    onConfirm={() => undo.mutate(plan.id)}
+                  />
+                </ItemActions>
               </li>
             ))}
           </ul>

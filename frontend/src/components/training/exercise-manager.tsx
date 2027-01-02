@@ -7,6 +7,7 @@ import { refreshStartData } from '@/lib/start-data'
 import { applyExercise, renameExercise } from '@/lib/training-store'
 import * as api from '@/lib/workouts-api'
 import type { Exercise } from '@/types/workouts'
+import { ItemActions } from '@/components/item-actions'
 
 function ExerciseRow({ exercise }: { exercise: Exercise }) {
   const client = useQueryClient()
@@ -39,20 +40,22 @@ function ExerciseRow({ exercise }: { exercise: Exercise }) {
         {exercise.archived && <span className="ml-2 text-sm font-normal text-muted-foreground">arquivado</span>}
       </p>
       {name === null ? (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={ghostButtonClass} aria-label={`Renomear ${exercise.name}`} onClick={() => setName(exercise.name)}>
-            Renomear
-          </button>
-          <button
-            type="button"
-            className={ghostButtonClass}
-            aria-label={`${exercise.archived ? 'Reativar' : 'Arquivar'} ${exercise.name}`}
-            disabled={change.isPending}
-            onClick={() => change.mutate({ archived: !exercise.archived })}
-          >
-            {exercise.archived ? 'Reativar' : 'Arquivar'}
-          </button>
-        </div>
+        <ItemActions item={exercise.name}>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={ghostButtonClass} aria-label={`Renomear ${exercise.name}`} onClick={() => setName(exercise.name)}>
+              Renomear
+            </button>
+            <button
+              type="button"
+              className={ghostButtonClass}
+              aria-label={`${exercise.archived ? 'Reativar' : 'Arquivar'} ${exercise.name}`}
+              disabled={change.isPending}
+              onClick={() => change.mutate({ archived: !exercise.archived })}
+            >
+              {exercise.archived ? 'Reativar' : 'Arquivar'}
+            </button>
+          </div>
+        </ItemActions>
       ) : (
         <form
           className="flex flex-col gap-2"

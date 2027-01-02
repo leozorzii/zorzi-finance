@@ -125,3 +125,8 @@ Open finance (Pluggy) fica para depois: nada na tela fala em sincronizar.
 | 2. `feat:` estrutura | Quatro seções, engrenagem, Compromissos, regras dentro de Categorias, histórico em Contas |
 | 3. `feat:` uso diário | Início, Para revisar, Lançamentos. Fecha a #140 |
 | 4. `feat:` Treinos | Progresso no demo (#141) |
+
+## Ações ao abrir o item
+
+Em toda lista, editar, excluir, desfazer, encerrar e arquivar só aparecem depois de abrir o item ("Opções"; em
+Lançamentos, ao abrir a linha). Ligar, marcar como pago e registrar movimento continuam à vista.

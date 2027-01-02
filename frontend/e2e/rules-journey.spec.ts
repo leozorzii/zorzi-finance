@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { chooseFile, confirmImport, createAccount, deleteAccount, openCategory, undoImport } from './helpers.ts'
+import { chooseFile, confirmImport, createAccount, deleteAccount, openCategory, openItem, undoImport } from './helpers.ts'
 import { logIn } from './login.ts'
 
 // Fixture anonimizada: 11 lançamentos de janeiro de 2025.
@@ -41,7 +41,7 @@ test('reimportar não duplica, e reaplicar regras respeita a escolha manual e po
     await form.getByLabel('Comparação').selectOption('regex')
     await form.getByLabel('Texto ou valor').fill('PAPELARIA ALFA|LOJA EXEMPLO')
     await form.getByRole('button', { name: 'Salvar regra' }).click()
-    await expect(page.getByRole('button', { name: 'Editar Regra E2E' })).toBeVisible()
+    await expect(page.getByLabel('Opções de Regra E2E')).toBeVisible()
   })
 
   await test.step('a prévia protege a escolha manual', async () => {
@@ -57,9 +57,10 @@ test('reimportar não duplica, e reaplicar regras respeita a escolha manual e po
 
   await test.step('desfazer devolve a categoria anterior', async () => {
     await page.goto('/regras')
+    await page.getByLabel(/^Opções de aplicação de/).click()
     await page.getByRole('button', { name: /^Desfazer aplicação de/ }).click()
     await page.getByRole('button', { name: 'Sim, desfazer' }).click()
-    await expect(page.getByRole('button', { name: /^Desfazer aplicação de/ })).toHaveCount(0)
+    await expect(page.getByLabel(/^Opções de aplicação de/)).toHaveCount(0)
 
     await openTransactions(page)
     await expectCategory(page, 'Papelaria Alfa', 'Outros')
@@ -68,7 +69,8 @@ test('reimportar não duplica, e reaplicar regras respeita a escolha manual e po
 
   await test.step('limpar: regra, importação e conta', async () => {
     await page.goto('/regras')
-    const rule = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Editar Regra E2E' }) })
+    const rule = page.getByRole('listitem').filter({ has: page.getByLabel('Opções de Regra E2E') })
+    await openItem(page, 'Regra E2E')
     await rule.getByRole('button', { name: /Excluir/ }).click()
     await rule.getByRole('button', { name: 'Sim, excluir' }).click()
     await expect(rule).toHaveCount(0)
