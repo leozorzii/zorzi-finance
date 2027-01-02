@@ -549,8 +549,8 @@ zorzi-finance/
 │   ├── alembic/           # migrações
 │   └── tests/fixtures/    # CSVs de exemplo anonimizados
 ├── frontend/
-│   ├── src/pages/         # Visão geral, Transações, Faturas, Metas, Importar, Gastos fixos,
-│   │                      # Investimentos, Parcelas, Categorias, Regras, Contas, Senha
+│   ├── src/pages/         # Início, Análise, Para revisar, Lançamentos, Importar, Metas,
+│   │                      # Compromissos (gastos fixos e parcelas), Investimentos, Categorias, Contas, Senha
 │   │                      # e training/ (Hoje, Histórico, Fichas, Semana)
 │   ├── src/components/    # inclusive components/ui
 │   ├── src/lib/           # cliente da API, formatação
