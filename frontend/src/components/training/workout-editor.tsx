@@ -208,6 +208,16 @@ export function WorkoutEditor({
           </button>
         </fieldset>
       ))}
+      {!activity && known.isError && !known.data && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-sm text-negative">
+            Não foi possível buscar os exercícios.
+          </p>
+          <button type="button" className={ghostButtonClass} onClick={() => void known.refetch()}>
+            Tentar de novo
+          </button>
+        </div>
+      )}
       {!activity && others.length > 0 && (
         <select
           aria-label="+ exercício"
