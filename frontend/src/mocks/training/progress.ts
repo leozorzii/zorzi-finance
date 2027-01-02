@@ -150,10 +150,12 @@ export function liftRank(ratios: readonly number[], history: LiftSession[], weig
 /** Fora dos quatro levantamentos: a pessoa contra ela mesma. A base é o melhor das 3 primeiras sessões. */
 export function personalMark(history: LiftSession[]): { unit: 'kg' | 'reps'; best: number; base: number } | null {
   if (history.length === 0) return null
-  const ordered = byDate(history)
-  const loaded = ordered.some((session) => session.sets.some((set) => set.weight !== null))
+  const loaded = history.some((session) => session.sets.some((set) => set.weight !== null))
   const value = (session: LiftSession) =>
     loaded ? bestMax(session.sets) : Math.max(0, ...session.sets.map((set) => set.reps))
+  // Com carga, quilos e repetições não se misturam: sessão sem 1RM válida não vale zero, fica fora.
+  const ordered = byDate(history).filter((session) => value(session) > 0)
+  if (ordered.length === 0) return null
   return {
     unit: loaded ? 'kg' : 'reps',
     best: Math.max(...ordered.map(value)),

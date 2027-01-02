@@ -38,13 +38,18 @@ function Content() {
   const [weighings, setWeighings] = useState<Weighing[]>(WEIGHINGS)
   return (
     <>
+      {/* Duas colunas soltas: um bloco curto não abre buraco embaixo do vizinho alto. */}
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <LevelCard />
-        <BodyWeight weighings={weighings} onChange={setWeighings} />
-        <Ranks weighings={weighings} />
-        <Marks />
-        <Trails />
-        <Sports />
+        <div className="flex min-w-0 flex-col gap-4">
+          <LevelCard />
+          <BodyWeight weighings={weighings} onChange={setWeighings} />
+          <Ranks weighings={weighings} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <Marks />
+          <Trails />
+          <Sports />
+        </div>
       </div>
       <Achievements />
     </>

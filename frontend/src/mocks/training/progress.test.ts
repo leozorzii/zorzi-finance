@@ -80,6 +80,16 @@ describe('marca pessoal', () => {
     expect(personalMark(history)).toEqual({ unit: 'kg', base: 22 * (4 / 3), best: 40 })
   })
 
+  it('sessão sem 1RM válida não vira "0 kg" num exercício com carga', () => {
+    const history = [
+      { date: '2027-01-01', sets: [{ reps: 20, weight: null }] },
+      { date: '2027-01-02', sets: [{ reps: 15, weight: 10 }] },
+      day('2027-01-03', 15),
+    ]
+    expect(personalMark(history)).toEqual({ unit: 'kg', base: 20, best: 20 })
+    expect(personalMark(history.slice(1, 2))).toBeNull()
+  })
+
   it('com peso do corpo, vale o recorde de repetições', () => {
     const history = [{ date: '2027-01-01', sets: [{ reps: 14, weight: null }] }]
     expect(personalMark(history)).toEqual({ unit: 'reps', base: 14, best: 14 })

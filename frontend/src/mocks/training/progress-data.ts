@@ -10,6 +10,7 @@ const GROUP_OF: Record<string, Group> = {
   Flexão: 'Peito',
   'Levantamento terra': 'Costas',
   Desenvolvimento: 'Ombros',
+  'Rosca direta': 'Braços',
 }
 
 /** `AAAA-MM-DD` de tantos dias atrás, no fuso do navegador. */
