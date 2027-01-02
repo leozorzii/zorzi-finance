@@ -253,3 +253,27 @@ it('o gasto do Início diz o período e a origem, sem reduzir "Todos" aos cartõ
   ).toBeInTheDocument()
 })
 
+
+describe('Início durante a troca de filtro', () => {
+  it('não rotula o valor anterior com o banco novo', async () => {
+    let requests = 0
+    mockHome({ 'GET /dashboard': () => (++requests === 1 ? dashboardFixture() : new Promise(() => {})) })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText(/todas as contas/)
+
+    await user.click(screen.getByRole('radio', { name: 'Inter' }))
+
+    await waitFor(() => expect(requests).toBe(2))
+    expect(screen.queryByText(/· Inter ·/)).not.toBeInTheDocument()
+    expect(screen.getByText('Atualizando…')).toBeInTheDocument()
+  })
+
+  it('as pendências ficam na mesma coluna mesmo sem gasto a mostrar', async () => {
+    mockHome({ 'GET /dashboard': () => new Response('{"detail":"Falhou."}', { status: 500 }) })
+    renderPage()
+
+    const review = (await screen.findByRole('region', { name: /Para revisar/ })).parentElement!
+    expect(review.previousElementSibling).not.toBeNull()
+  })
+})
