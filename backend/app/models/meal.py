@@ -8,6 +8,7 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     DateTime,
+    ForeignKey,
     Index,
     Integer,
     Numeric,
@@ -51,9 +52,20 @@ class Meal(Base):
     protein_g: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
     # Reenvio e conflito entre aparelhos: ver `services/meals.py`.
     version: Mapped[int] = mapped_column(Integer)
-    device_id: Mapped[uuid.UUID] = mapped_column(Uuid)
-    device_seq: Mapped[int] = mapped_column(Integer)
+    device_id: Mapped[uuid.UUID] = mapped_column(Uuid)  # quem gravou por último
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class MealDeviceSeq(Base):
+    """A maior sequência confirmada de cada aparelho numa refeição: o que veio antes não vale."""
+
+    __tablename__ = "meal_device_seqs"
+
+    meal_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("meals.id", ondelete="CASCADE"), primary_key=True
+    )
+    device_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    device_seq: Mapped[int] = mapped_column(Integer)
 
 
 class MealFavorite(Base):

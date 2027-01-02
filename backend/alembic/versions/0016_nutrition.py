@@ -29,13 +29,11 @@ def upgrade() -> None:
         sa.Column("text", sa.Text(), nullable=False),
         sa.Column("kcal", sa.Integer(), nullable=True),
         sa.Column("protein_g", sa.Numeric(precision=5, scale=1), nullable=True),
-        sa.Column("version", sa.Integer(), nullable=False),
-        sa.Column("device_id", sa.Uuid(), nullable=False),
-        sa.Column("device_seq", sa.Integer(), nullable=False),
+        sa.Column("revision", sa.Integer(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.CheckConstraint("kcal BETWEEN 0 AND 10000", name="ck_meals_kcal"),
         sa.CheckConstraint("protein_g BETWEEN 0 AND 500", name="ck_meals_protein"),
-        sa.CheckConstraint("version > 0", name="ck_meals_version"),
+        sa.CheckConstraint("revision > 0", name="ck_meals_revision"),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_meals_day", "meals", ["day"])
@@ -47,7 +45,6 @@ def upgrade() -> None:
         sa.Column("kcal", sa.Integer(), nullable=True),
         sa.Column("protein_g", sa.Numeric(precision=5, scale=1), nullable=True),
         sa.Column("last_used_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("version", sa.Integer(), nullable=False),
         sa.CheckConstraint("kcal BETWEEN 0 AND 10000", name="ck_meal_favorites_kcal"),
         sa.CheckConstraint("protein_g BETWEEN 0 AND 500", name="ck_meal_favorites_protein"),
         sa.PrimaryKeyConstraint("id"),

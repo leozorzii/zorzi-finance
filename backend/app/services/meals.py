@@ -1,8 +1,9 @@
 """Refeições e favoritos: gravação que aceita reenvio, exclusão, histórico e o pacote inicial.
 
 **Reenviar sem duplicar nem atropelar** (spec 0104). O aparelho manda a refeição inteira, com
-`device_id`, `device_seq` (contador do aparelho) e `base_version` (a versão que ele conhecia). Do
-mesmo aparelho vale o maior `device_seq`; de outro, só quem parte da versão atual. Quem está atrás
+`device_id`, `device_seq` (contador do aparelho) e `base_version` (a versão que ele conhecia). De
+cada aparelho, o que não passa do maior `device_seq` já confirmado é ignorado. Quem gravou por
+último pode seguir gravando; os outros, só partindo da versão atual. Quem está atrás
 recebe 409 com a versão guardada, e a pessoa escolhe qual fica. É o protocolo dos treinos.
 """
 
@@ -17,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
-from app.models import DeletedMeal, Meal, MealFavorite
+from app.models import DeletedMeal, Meal, MealDeviceSeq, MealFavorite
 from app.schemas.meal import FavoriteUpdate, FavoriteWrite, MealDay, MealWrite, RecentMeal
 from app.services.text import normalize_text
 
@@ -81,26 +82,33 @@ def save(session: Session, meal_id: uuid.UUID, data: MealWrite, *, today: date) 
             meal = Meal(id=meal_id, version=1)
             session.add(meal)
         else:
-            same_device = meal.device_id == data.device_id
-            if same_device and data.device_seq <= meal.device_seq:  # repetição ou envio atrasado
+            seen = session.get(MealDeviceSeq, (meal_id, data.device_id))
+            if seen is not None and data.device_seq <= seen.device_seq:  # repetido ou atrasado
                 session.commit()
                 return Saved(meal, created=False)
             if all(getattr(meal, field) == getattr(data, field) for field in _CONTENT):
-                # Nada a mudar, mas o contador conta: um envio anterior que chegue depois não vale.
-                if same_device:
-                    meal.device_seq = data.device_seq
+                # Nada a mudar, mas está confirmado: um envio anterior deste aparelho não vale.
+                _remember(session, meal_id, data)
                 session.commit()
                 return Saved(meal, created=False)
-            if not same_device and data.base_version != meal.version:
+            if meal.device_id != data.device_id and data.base_version != meal.version:
                 session.commit()
                 raise MealConflictError(meal)
             meal.version += 1
-        for field in (*_CONTENT, "device_id", "device_seq"):
+        for field in (*_CONTENT, "device_id"):
             setattr(meal, field, getattr(data, field))
         if created:  # depois de preencher: o UPDATE grava a refeição antes
             _mark_favorite_used(session, data.text)
+        _remember(session, meal_id, data)
         session.commit()
         return Saved(meal, created=created)
+
+
+def _remember(session: Session, meal_id: uuid.UUID, data: MealWrite) -> None:
+    session.flush()  # a refeição precisa existir antes (chave estrangeira)
+    session.merge(
+        MealDeviceSeq(meal_id=meal_id, device_id=data.device_id, device_seq=data.device_seq)
+    )
 
 
 def _mark_favorite_used(session: Session, text: str) -> None:

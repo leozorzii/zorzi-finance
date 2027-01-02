@@ -153,11 +153,12 @@ aberto de novo.
 
 ## Modelo de dados
 
-Migração `0016`. Chaves UUID, sem recurso exclusivo do SQLite.
+Migrações `0016` e `0017`. Chaves UUID, sem recurso exclusivo do SQLite.
 
 | Tabela | Colunas | Restrições |
 |---|---|---|
-| `meals` | `id` **gerado no aparelho**, `day` (date), `eaten_at` (time), `text`, `kcal` (int, opcional), `protein_g` (`Numeric(5,1)`, opcional), `version`, `device_id`, `device_seq`, `created_at` | faixas de `kcal`, `protein_g` e `version > 0`; índice em `day` |
+| `meals` | `id` **gerado no aparelho**, `day` (date), `eaten_at` (time), `text`, `kcal` (int, opcional), `protein_g` (`Numeric(5,1)`, opcional), `version`, `device_id` (quem gravou por último), `created_at` | faixas de `kcal`, `protein_g` e `version > 0`; índice em `day` |
+| `meal_device_seqs` | `meal_id` (CASCADE), `device_id`, `device_seq`: a maior sequência confirmada de cada aparelho | chave (`meal_id`, `device_id`) |
 | `meal_favorites` | `id`, `text`, `text_key`, `kcal`, `protein_g`, `last_used_at`, `version` | `text_key` único |
 | `deleted_meals` | `id` da refeição, `deleted_at` | um envio atrasado não ressuscita |
 
@@ -189,8 +190,8 @@ refeição nova). É o mesmo protocolo dos treinos ([0101](0101-treinos.md#reenv
 | Situação | Resultado |
 |---|---|
 | Id nunca visto | Cria (201), `version` 1 |
-| Mesmo aparelho do último envio, `device_seq` igual ou menor | Nada muda (200): repetição ou envio atrasado |
-| Mesmo conteúdo do guardado | Nada muda (200); a `version` não sobe |
+| `device_seq` igual ou menor que o já confirmado **deste aparelho** | Nada muda (200): repetição ou envio atrasado |
+| Mesmo conteúdo do guardado | Nada muda (200) e a `version` não sobe, mas a sequência fica confirmada para aquele aparelho |
 | Mesmo aparelho, `device_seq` maior | Substitui, mesmo com `base_version` velha (a resposta anterior pode ter se perdido) |
 | Outro aparelho, `base_version` igual à atual | Substitui |
 | Outro aparelho, `base_version` diferente | 409 com a refeição guardada; nada muda |
@@ -201,6 +202,10 @@ excluir passam por um lock no processo, como nos treinos.
 
 Os **favoritos** têm `version`: o `PUT` manda a `base_version` de quando o favorito foi aberto. Se outro aparelho
 mudou o favorito nesse meio, responde 409 com o guardado. Repetir o que já está guardado não é conflito.
+
+A sequência é guardada **por aparelho** porque confirmar conteúdo igual precisa invalidar o que aquele aparelho
+mandou antes, sem tirar de quem gravou por último o direito de corrigir (#172). A migração `0016` fica como foi
+publicada e a `0017` leva ao formato atual, inclusive bancos de prévia que já a aplicaram (#173).
 
 **Limites conhecidos:** duas abas do mesmo navegador dividem o `device_id` e os rascunhos, então não são tratadas
 como aparelhos diferentes. **Excluir** não confere versão: excluir num aparelho uma refeição corrigida no outro

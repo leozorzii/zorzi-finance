@@ -133,6 +133,46 @@ def test_repeating_the_same_content_changes_nothing(
     assert count(session, Meal) == 1
 
 
+@pytest.mark.parametrize("confirmed_by", [PHONE, COMPUTER])
+def test_a_confirmed_repeat_blocks_the_earlier_send_of_that_device(
+    client: TestClient, confirmed_by: str
+) -> None:
+    """#172: o aparelho editou e desfez; o desfazer chegou primeiro, igual ao guardado."""
+    meal_id = str(uuid.uuid4())
+    put(client, meal(text="Arroz"), meal_id)
+    undone = meal(device_id=confirmed_by, device_seq=3, base_version=1, text="Arroz")
+    assert put(client, undone, meal_id).status_code == 200
+
+    late = meal(device_id=confirmed_by, device_seq=2, base_version=1, text="Arroz com feijão")
+    response = put(client, late, meal_id)
+
+    assert (response.status_code, response.json()["text"]) == (200, "Arroz")
+    assert response.json()["version"] == 1
+
+
+def test_confirming_the_same_content_does_not_take_the_meal_from_its_writer(
+    client: TestClient,
+) -> None:
+    meal_id = str(uuid.uuid4())
+    put(client, meal(), meal_id)
+    put(client, meal(device_id=COMPUTER), meal_id)  # o computador tem o mesmo conteúdo
+
+    # O celular segue sendo quem gravou: uma correção dele, sem ter visto a resposta, vale.
+    response = put(client, meal(device_seq=2, kcal=700), meal_id)
+
+    assert (response.status_code, response.json()["kcal"]) == (200, 700)
+
+
+def test_an_earlier_send_stays_blocked_after_another_device_writes(client: TestClient) -> None:
+    meal_id = str(uuid.uuid4())
+    put(client, meal(device_seq=3), meal_id)
+    put(client, meal(device_id=COMPUTER, base_version=1, text="do computador"), meal_id)
+
+    response = put(client, meal(device_seq=2, base_version=2, text="atrasado"), meal_id)
+
+    assert (response.status_code, response.json()["text"]) == (200, "do computador")
+
+
 def test_a_repeat_still_counts_for_the_order_of_the_device(client: TestClient) -> None:
     """Voltar ao texto anterior e depois chegar um envio atrasado: o atrasado não vale."""
     meal_id = str(uuid.uuid4())
