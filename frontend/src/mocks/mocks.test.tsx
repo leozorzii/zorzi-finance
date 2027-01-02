@@ -6,9 +6,15 @@ import { Suspense } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderApp } from '@/test/render-app'
 import { healthModule } from './health/module'
+import { nutritionModule } from './nutrition/module'
 
 // Um caso por tela: o endereço, o título e o botão que salvaria.
-const SCREENS = [[healthModule, '/saude', 'Saúde', 'Salvar peso']] as const
+const SCREENS = [
+  [healthModule, '/saude', 'Saúde', 'Salvar peso'],
+  [nutritionModule, '/nutricao', 'Nutrição', 'Salvar'],
+  [nutritionModule, '/nutricao/historico', 'Histórico de refeições', 'Repetir'],
+  [nutritionModule, '/nutricao/favoritos', 'Favoritos', 'Criar favorito'],
+] as const
 
 const network = vi.fn()
 
@@ -46,7 +52,7 @@ describe.each(SCREENS)('tela fictícia %#', (module, address, title, save) => {
   })
 
   it('tem página não encontrada', () => {
-    open(`${address}/nada`)
+    open(`${module.home}/nada`)
 
     expect(screen.getByRole('heading', { name: 'Página não encontrada' })).toBeInTheDocument()
   })
