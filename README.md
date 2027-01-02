@@ -125,7 +125,7 @@ primeiro terminal mostrou (`demo`). A API da demo usa a porta
 | 🧾 | **Gastos fixos** fora da fatura, com vencimento, marcação de pago e lançamento sugerido | ✅ pronto |
 | 🗂️ | **Categorias**: crie as suas, renomeie e escolha a cor entre as do tema | ✅ pronto |
 | ↩️ | **Reembolsos** marcados pelo banco abatem o gasto da categoria | ✅ pronto |
-| 💳 | **Pagamento de fatura** do extrato ligado ao recebimento no cartão, com a sua confirmação (botão na tela Transações) | ✅ pronto |
+| 💳 | **Pagamento de fatura** do extrato ligado ao recebimento no cartão, com a sua confirmação (botão na tela Lançamentos) | ✅ pronto |
 | 🏦 | Importar **Banco Inter** (conta e cartão) | ⏳ aguarda CSV de exemplo |
 | 🏋️ | **Treinos**: fichas, divisão semanal, registro de séries e cargas pelo celular, anéis da semana e histórico | ✅ pronto |
 | 📈 | **Investimentos**: caixinhas atreladas ao CDI, com rendimento bruto e líquido de IOF e IR (estimativa) | ✅ pronto |

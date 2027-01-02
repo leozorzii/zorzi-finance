@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { Link } from 'react-router'
 import { AccountForm } from '@/components/accounts/account-form'
 import { ConfirmButton } from '@/components/confirm-button'
+import { ImportHistory } from '@/components/import/import-history'
 import { StateMessage, ghostButtonClass, primaryButtonClass } from '@/components/field'
 import { useAccounts } from '@/hooks/use-reference-data'
 import { deleteAccount } from '@/lib/api-client'
@@ -96,11 +96,13 @@ export function AccountsPage() {
           )}
         </ul>
       )}
+
+      <ImportHistory />
     </div>
   )
 }
 
-/** Faixa com as cores do banco, a mesma arte dos cartões do seletor da Visão geral. */
+/** Faixa com as cores do banco, a mesma arte dos cartões do seletor do Início. */
 const STRIPE: Record<Account['institution'], string> = {
   nubank: 'bg-[linear-gradient(180deg,var(--art-nubank-a),var(--art-nubank-b))]',
   inter: 'bg-[linear-gradient(180deg,var(--art-inter-a),var(--art-inter-b))]',
@@ -150,11 +152,7 @@ function AccountCard({
           />
         ) : (
           <p className="text-xs text-muted-foreground">
-            Para excluir, desfaça antes as importações dela em{' '}
-            <Link to="/importar" className="underline">
-              Importar
-            </Link>
-            .
+            Para excluir, desfaça antes as importações dela, no histórico abaixo.
           </p>
         )}
       </div>

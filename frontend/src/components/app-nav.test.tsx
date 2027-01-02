@@ -12,18 +12,18 @@ afterEach(cleanup)
 const links = () => screen.getAllByRole('link').map((link) => link.getAttribute('aria-label'))
 
 describe('AppNav', () => {
-  it('mostra as cinco seções de finanças, sem "Mais"', () => {
+  it('mostra as quatro seções de finanças; os ajustes ficam na engrenagem', () => {
     renderApp(<AppNav />)
 
-    expect(links()).toEqual(['Visão geral', 'Transações', 'Planejar', 'Investir', 'Ajustes'])
+    expect(links()).toEqual(['Início', 'Lançamentos', 'Planejar', 'Investir'])
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('mantém a seção marcada numa aba dela', () => {
-    renderApp(<AppNav />, '/regras')
+  it('mantém a seção marcada numa página dela sem aba', () => {
+    renderApp(<AppNav />, '/importar')
 
-    expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('aria-current', 'true')
-    expect(screen.getByRole('link', { name: 'Visão geral' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('link', { name: 'Lançamentos' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('link', { name: 'Início' })).not.toHaveAttribute('aria-current')
   })
 })
 
@@ -40,8 +40,8 @@ describe('AppNav por módulo', () => {
   it('mantém as páginas de finanças nas rotas de sempre', () => {
     renderApp(<AppNav modules={modules} />, '/metas')
 
-    expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveAttribute('href', '/')
-    expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/categorias')
+    expect(screen.getByRole('link', { name: 'Início' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Lançamentos' })).toHaveAttribute('href', '/transacoes')
     expect(screen.queryByRole('link', { name: 'Histórico' })).not.toBeInTheDocument()
   })
 })

@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe('AccountsPage', () => {
   it('cria um cartão só depois de escolher fechamento e vencimento', async () => {
-    const calls = mockApi({ 'GET /accounts': () => [], 'POST /accounts': () => card })
+    const calls = mockApi({ 'GET /imports': () => [], 'GET /accounts': () => [], 'POST /accounts': () => card })
     const user = userEvent.setup()
     renderApp(<AccountsPage />)
     expect(await screen.findByText(/Nenhuma conta ainda/)).toBeInTheDocument()
@@ -50,7 +50,7 @@ describe('AccountsPage', () => {
 
   it('ao mudar os dias de um cartão em uso, pergunta sobre o que já foi importado', async () => {
     const calls = mockApi({
-      'GET /accounts': () => [card],
+      'GET /imports': () => [], 'GET /accounts': () => [card],
       'PATCH /accounts/acc-1': () => ({ ...card, closing_day: 5, recalculated: 0 }),
     })
     const user = userEvent.setup()
@@ -73,7 +73,7 @@ describe('AccountsPage', () => {
 
   it('só oferece excluir conta sem lançamentos, e pede confirmação', async () => {
     const calls = mockApi({
-      'GET /accounts': () => [card, empty],
+      'GET /imports': () => [], 'GET /accounts': () => [card, empty],
       'DELETE /accounts/acc-2': () => new Response(null, { status: 204 }),
     })
     const user = userEvent.setup()
@@ -87,7 +87,7 @@ describe('AccountsPage', () => {
   })
 
   it('mostra o erro do carregamento', async () => {
-    mockApi({ 'GET /accounts': () => new Response('{"detail":"Banco fora do ar"}', { status: 500 }) })
+    mockApi({ 'GET /imports': () => [], 'GET /accounts': () => new Response('{"detail":"Banco fora do ar"}', { status: 500 }) })
     renderApp(<AccountsPage />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Banco fora do ar')
   })

@@ -21,7 +21,7 @@ const categories = [
   category('c2', 'Moradia'),
   category('c3', 'Renda', { kind: 'income', is_default: true }),
 ]
-const base = { 'GET /categories': () => categories }
+const base = { 'GET /categories': () => categories, 'GET /rules': () => [], 'GET /rule-runs': () => [] }
 const bodyOf = (calls: ReturnType<typeof mockApi>, method: string) =>
   JSON.parse(String(calls.find((call) => call.method === method)?.body))
 
@@ -85,6 +85,31 @@ describe('CategoriesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Sim, excluir' }))
 
     await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
+  })
+
+  it('mostra as regras da categoria em português e abre a edição dela', async () => {
+    mockApi({
+      ...base,
+      'GET /rules': () => [
+        {
+          id: 'r1',
+          name: 'Cinema',
+          priority: 1,
+          conditions: [{ field: 'description', op: 'contains', value: 'CINE' }],
+          category_id: 'c1',
+          is_active: true,
+          problem: null,
+        },
+      ],
+    })
+    const user = userEvent.setup()
+    renderApp(<CategoriesPage />)
+
+    const rule = await screen.findByRole('button', { name: 'Editar regra Cinema' })
+    expect(rule).toHaveTextContent('CINE')
+    await user.click(rule)
+
+    expect(screen.getByRole('form', { name: 'Editar regra Cinema' })).toBeInTheDocument()
   })
 
   it('diz por que não excluiu', async () => {

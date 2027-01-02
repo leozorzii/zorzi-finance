@@ -20,14 +20,14 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
   })
 
   await test.step('importar a fatura e o extrato', async () => {
-    await page.getByRole('link', { name: 'Transações', exact: true }).click()
-    await page.getByRole('link', { name: 'Importar', exact: true }).click()
+    await page.getByRole('link', { name: 'Lançamentos', exact: true }).click()
+    await page.getByRole('link', { name: 'Importar CSV' }).click()
     await importFile(page, CARD_FILE, 'Cartão E2E · cartão', 11)
     await importFile(page, STATEMENT_FILE, 'Conta E2E · conta corrente', 78)
   })
 
   await test.step('corrigir a categoria de um lançamento', async () => {
-    await page.getByRole('link', { name: 'Lançamentos' }).click()
+    await page.getByRole('link', { name: 'Lançamentos', exact: true }).click()
     // O filtro começa no mês atual; o teste escolhe o mês da fixture para não depender de hoje.
     await page.getByLabel('Mês', { exact: true }).fill('2025-01')
     const category = page.getByRole('combobox', { name: /^Categoria de Papelaria Alfa/ })
@@ -85,8 +85,8 @@ test('criar contas, importar, corrigir categoria, ver o painel e desfazer', asyn
   })
 
   await test.step('desfazer as importações', async () => {
-    await page.getByRole('link', { name: 'Transações', exact: true }).click()
-    await page.getByRole('link', { name: 'Importar', exact: true }).click()
+    await page.getByRole('link', { name: 'Lançamentos', exact: true }).click()
+    await page.getByRole('link', { name: 'Importar CSV' }).click()
     await undoImport(page, CARD_FILE, 11)
     await undoImport(page, STATEMENT_FILE, 78)
 

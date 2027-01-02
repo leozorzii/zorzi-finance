@@ -7,6 +7,9 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Mudou
 
+- Finanças ficou com 4 seções (Início, Lançamentos, Planejar e Investir). Categorias, Contas e Senha abrem pela
+  engrenagem no topo; as regras ficam dentro de Categorias; gastos fixos e parcelas, em Compromissos; e o
+  histórico de importações também aparece em Contas. Os endereços antigos continuam funcionando (#140)
 - Finanças passou a ter 5 seções no menu (Visão geral, Transações, Planejar, Investir e Ajustes), com abas no
   alto; os endereços não mudaram. No celular acabou o "Mais", e a troca de módulo abre uma folha acima do
   rodapé (#131)
