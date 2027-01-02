@@ -5,5 +5,6 @@ import type * as real from './registry'
 // de lá, para os dois não divergirem.
 export const MOCK_MODULES: AppModule[] = []
 export const TrainingDemo: typeof real.TrainingDemo = null
+export const TrainingSuggestion: typeof real.TrainingSuggestion = null
 export const TRAINING_SECTIONS: NavSection[] = []
 export const TrainingProgress: typeof real.TrainingProgress = null

@@ -68,9 +68,10 @@ export function startStrength(template: Template | null, day: string, data: Star
 
   const workout = blank(day, { template_id: template?.id ?? null, kind: 'strength', title })
   if (open) workout.id = open.workout.id
-  workout.exercises = (template?.exercises ?? []).map((e) =>
-    exerciseFor(e, workout.id, data, e.sets, e.target_reps),
-  )
+  // Arquivado continua na ficha, mas não é oferecido para registrar.
+  workout.exercises = (template?.exercises ?? [])
+    .filter((e) => !e.archived)
+    .map((e) => exerciseFor(e, workout.id, data, e.sets, e.target_reps))
   const record = store.newRecord(workout)
   if (!store.saveDraft(record)) store.keepInMemory(record)
   return workout.id

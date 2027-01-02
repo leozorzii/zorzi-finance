@@ -10,6 +10,7 @@ import { healthModule } from './health/module'
 import { nutritionModule } from './nutrition/module'
 import { studyModule } from './study/module'
 import TrainingBlocks from './training/blocks'
+import LoadSuggestion from './training/suggestion'
 
 // Um caso por tela: o endereço, o título e o botão que salvaria.
 const SCREENS = [
@@ -97,22 +98,20 @@ describe('gráfico de peso', () => {
 })
 
 describe('blocos fictícios de treino', () => {
-  it('só preenchem a carga quando a pessoa pede, e nada é salvo', async () => {
-    const user = userEvent.setup()
-    renderApp(<TrainingBlocks />, '/treinos')
-    const load = screen.getByRole('textbox', { name: 'Carga de Supino reto em kg' })
-    expect(load).toHaveValue('37,5')
+  it('não há nenhum na tela de Hoje', () => {
+    const { container } = renderApp(<TrainingBlocks />, '/treinos')
+    expect(container).toBeEmptyDOMElement()
+  })
 
-    await user.click(screen.getByRole('button', { name: 'Usar 40 kg' }))
-    expect(load).toHaveValue('40')
-    await user.type(screen.getByRole('textbox', { name: 'Distância (km)' }), '5')
-    expect(screen.getByRole('form', { name: 'Corrida ou caminhada' })).toHaveTextContent('Ritmo: 6:00 /km')
-    await user.click(screen.getByRole('button', { name: 'Salvar atividade' }))
-
-    expect(screen.getByRole('status')).toHaveTextContent('nada é salvo')
+  it('a carga sugerida é só texto, com o selo', () => {
+    renderApp(<LoadSuggestion exercise="Supino reto" />)
+    expect(screen.getByText('40 kg')).toBeInTheDocument()
     expect(screen.getByText('Dados fictícios')).toBeInTheDocument()
-    expect(network).not.toHaveBeenCalled()
-    expect(localStorage.setItem).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    cleanup()
+
+    const { container } = renderApp(<LoadSuggestion exercise="Exercício sem histórico" />)
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('mostram o ritmo no histórico e não aparecem nas outras telas', () => {

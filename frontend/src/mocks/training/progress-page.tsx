@@ -6,9 +6,12 @@ import { Link } from 'react-router'
 import { cardClass, linkButtonClass } from '@/components/training/styles'
 import { cn } from '@/lib/utils'
 import { MockPage } from '../mock-page'
+import { shortDate } from '../dates'
 import { useNotSaved } from '../not-saved'
 import { useScenario } from '../use-scenario'
+import { EXERCISES, OTHER_LIFTS } from './data'
 import {
+  closestRank,
   DISTANCES_KM,
   distanceMarks,
   level,
@@ -21,8 +24,9 @@ import {
   XP_PER_LEVEL,
   type Weighing,
 } from './progress'
+import { LoadEvolution, Outing } from './progress-blocks'
 import { isoDaysAgo, liftHistory, SESSIONS, WEIGHINGS } from './progress-data'
-import { pace } from './rules'
+import { pace, record } from './rules'
 
 const number = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
 const kg = (value: number) => `${number(value)} kg`
@@ -58,20 +62,44 @@ function Content() {
   return (
     <>
       {/* Duas colunas soltas: um bloco curto não abre buraco embaixo do vizinho alto. */}
+      <NextRank weighings={weighings} lifts={lifts} />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
+          <Ranks weighings={weighings} lifts={lifts} />
           <LevelCard />
           <BodyWeight weighings={weighings} onAdd={(next) => setTyped([...typed, next])} />
-          <Ranks weighings={weighings} lifts={lifts} />
+          <Outing />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <Marks lifts={lifts} />
+          <LoadEvolution />
           <Trails />
           <Sports />
         </div>
       </div>
       <Achievements />
     </>
+  )
+}
+
+/** O destaque da página: o degrau mais perto de ser alcançado. */
+function NextRank({ weighings, lifts }: { weighings: Weighing[]; lifts: typeof liftHistory }) {
+  const next = closestRank(
+    lifts.flatMap(({ name, history }) => {
+      const ratios = LIFT_RATIOS[name]
+      return ratios ? [{ name, rank: liftRank(ratios, history, weighings) }] : []
+    }),
+  )
+  if (!next) return null
+  const { name, rank } = next
+  return (
+    <Card title="Próximo rank">
+      <p className="mt-1 text-2xl font-semibold tracking-[-0.03em]">
+        {name}: {RANKS[rank.index + 1]}
+      </p>
+      <p className="text-sm">Faltam {kg(rank.missing)} na 1RM estimada.</p>
+      <Bar part={rank.best / (rank.best + rank.missing)} />
+    </Card>
   )
 }
 
@@ -174,26 +202,33 @@ function Ranks({ weighings, lifts }: { weighings: Weighing[]; lifts: typeof lift
   )
 }
 
+/** Recordes e, fora do rank, a comparação com o começo (os dois blocos viraram um). */
 function Marks({ lifts }: { lifts: typeof liftHistory }) {
-  const marked = lifts.some(({ name, history }) => !LIFT_RATIOS[name] && personalMark(history))
+  const rows = lifts.flatMap(({ name, history }) => {
+    const done = [...EXERCISES, ...OTHER_LIFTS].find((item) => item.name === name)!
+    const best = history.length > 0 ? record(done.history) : null
+    return best ? [{ name, best, mark: LIFT_RATIOS[name] ? null : personalMark(history) }] : []
+  })
   return (
-    <Card title="Marcas pessoais" help="Nos outros exercícios: você contra as suas 3 primeiras sessões.">
-      {!marked && <p className="mt-2 text-sm text-muted-foreground">Ainda sem séries suficientes para comparar.</p>}
+    <Card title="Marcas pessoais" help="A melhor série de cada exercício. Fora do rank, também onde você começou.">
+      {rows.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Ainda sem séries suficientes para comparar.</p>}
       <ul>
-        {lifts.flatMap(({ name, history }) => {
-          const mark = LIFT_RATIOS[name] ? null : personalMark(history)
-          if (!mark) return []
-          const format = (value: number) => (mark.unit === 'kg' ? kg(value) : `${value} repetições`)
-          return (
-            <li key={name} className="flex justify-between gap-3 border-t border-border py-3 first:border-t-0">
-              <span className="font-medium">{name}</span>
-              <span className="text-right tabular-nums">
-                {format(mark.best)}
-                <span className="block text-xs text-muted-foreground">começou em {format(mark.base)}</span>
-              </span>
-            </li>
-          )
-        })}
+        {rows.map(({ name, best, mark }) => (
+          <li key={name} className="flex justify-between gap-3 border-t border-border py-3 first:border-t-0">
+            <span className="min-w-0 font-medium">
+              {name}
+              <span className="block text-xs font-normal text-muted-foreground">em {shortDate(best.daysAgo)}</span>
+            </span>
+            <span className="text-right tabular-nums">
+              {best.weight === null ? `${best.reps} repetições` : `${best.reps} × ${kg(best.weight)}`}
+              {mark && (
+                <span className="block text-xs text-muted-foreground">
+                  começou em {mark.unit === 'kg' ? kg(mark.base) : `${mark.base} repetições`}
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
       </ul>
     </Card>
   )

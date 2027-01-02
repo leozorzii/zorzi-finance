@@ -257,6 +257,9 @@ Histórico, Fichas e Semana.
 - **Progresso** (`/treinos/progresso`, XP, nível, trilhas, rank e conquistas) é só mock: `mocks/training/progress*`,
   com as duas travas; o item de menu vem de `TRAINING_SECTIONS` (`mocks/registry.ts`). As regras são puras e testadas
   (`progress.ts`) e seguem a spec 0101; quando ligadas aos treinos de verdade, mudam para `lib/` ou para o backend.
+- **Hoje** mostra anéis, o que está em andamento, o previsto e "Outro treino" (que esconde as demais fichas, o treino
+  livre e a atividade avulsa). Com o previsto já feito, "Outro treino" é a ação principal. Os únicos fictícios ali
+  são o texto da carga sugerida, dentro do registro (`DemoSuggestion`); o resto foi para Progresso.
 - Os números dos anéis são da função pura `lib/workout-rings.ts` (semana do servidor + rascunhos); as cores são os
   tokens `--training-*` do `index.css`, nunca hex no componente.
 - Corrigir ou excluir um treino antigo é direto no servidor (`workout-editor.tsx`), sem rascunho nem fila. Treino

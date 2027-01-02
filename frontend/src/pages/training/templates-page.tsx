@@ -3,10 +3,12 @@ import { useState } from 'react'
 import { ConfirmButton } from '@/components/confirm-button'
 import { Field, ghostButtonClass, primaryButtonClass, StateMessage } from '@/components/field'
 import { SegmentedRadio } from '@/components/segmented-radio'
+import { ExerciseManager } from '@/components/training/exercise-manager'
 import { cardClass, fieldClass, linkButtonClass, stepButtonClass } from '@/components/training/styles'
 import { ApiError } from '@/lib/api'
 import { queryKeys } from '@/lib/query-keys'
 import * as api from '@/lib/workouts-api'
+import { applyExercise } from '@/lib/training-store'
 import type { Exercise, Template, WorkoutKind } from '@/types/workouts'
 
 const MAX_SETS = 20
@@ -55,7 +57,14 @@ function AddExercise({
     },
     onSuccess: (exercise) => exercise && add(exercise),
   })
-  const reactivate = useMutation({ networkMode: 'always', mutationFn: api.reactivateExercise, onSuccess: add })
+  const reactivate = useMutation({
+    networkMode: 'always',
+    mutationFn: api.reactivateExercise,
+    onSuccess: (exercise) => {
+      applyExercise(exercise)
+      add(exercise)
+    },
+  })
   const submit = () => {
     const typed = name.trim()
     if (!typed) return
@@ -214,7 +223,14 @@ function TemplateForm({
             {rows.map((row, index) => (
               <li key={row.exercise_id} className="flex flex-col gap-2 rounded-2xl bg-muted p-3">
                 <div className="flex items-center gap-2">
-                  <span className="flex-1 font-medium">{row.name}</span>
+                  <span className="flex-1 font-medium">
+                    {row.name}
+                    {exercises.some((e) => e.id === row.exercise_id && e.archived) && (
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        arquivado: não entra no registro
+                      </span>
+                    )}
+                  </span>
                   <button type="button" className={stepButtonClass} aria-label={`Subir ${row.name}`} disabled={index === 0} onClick={() => move(index, -1)}>
                     ↑
                   </button>
@@ -289,8 +305,13 @@ export function TemplatesPage() {
   const templates = useQuery({ queryKey: queryKeys.trainingTemplates, queryFn: api.listTemplates, networkMode: 'always' })
   const exercises = useQuery({ queryKey: queryKeys.trainingExercises, queryFn: api.listExercises, networkMode: 'always' })
   const [editing, setEditing] = useState<Template | 'new' | null>(null)
+  const [managing, setManaging] = useState(false)
   const client = useQueryClient()
   const error = templates.error ?? exercises.error
+
+  if (exercises.data && managing) {
+    return <ExerciseManager exercises={exercises.data} onClose={() => setManaging(false)} />
+  }
 
   if (templates.data && exercises.data && editing) {
     return (
@@ -314,6 +335,9 @@ export function TemplatesPage() {
         <>
           <button type="button" className={primaryButtonClass} onClick={() => setEditing('new')}>
             Nova ficha
+          </button>
+          <button type="button" className={ghostButtonClass} onClick={() => setManaging(true)}>
+            Gerenciar exercícios
           </button>
           {templates.data.length === 0 && <StateMessage>Nenhuma ficha ainda.</StateMessage>}
           {templates.data.map((template) => (

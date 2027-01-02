@@ -7,6 +7,7 @@ import * as draft from '@/lib/workout-draft'
 import { suggestion } from '@/lib/workout-prefill'
 import { formatDay, formatWeight, parseReps, parseWeight, stepReps, stepWeight, weightText } from '@/lib/workout-values'
 import type { SetValues, StartData } from '@/types/workouts'
+import { DemoSuggestion } from './demo-blocks'
 import { EffortNote } from './effort-note'
 import { Stepper } from './stepper'
 import { cardClass, confirmButtonClass, fieldClass, linkButtonClass, storageWarning } from './styles'
@@ -146,6 +147,7 @@ function ExerciseCard({
           </ol>
           {waiting ? (
             <div className="flex flex-col gap-2">
+              <DemoSuggestion exercise={exercise.name} />
               <p className="text-sm font-medium">
                 Série {number}
                 {exercise.target_reps ? (

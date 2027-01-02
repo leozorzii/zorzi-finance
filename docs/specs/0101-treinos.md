@@ -129,6 +129,10 @@ Decisão de 01/01/2027, depois da primeira versão. Entram **evolução de carga
 de carga**. Continuam fora: volume e séries por semana, sequência de semanas e cronômetro de descanso. Primeiro só
 no demo, com dados inventados ([0131](0131-navegacao-e-telas-mock.md)).
 
+Onde aparecem (decisão de 02/01/2027): **Hoje não tem blocos**. A sugestão de carga fica dentro do registro, ao
+exercício aberto, só como texto enquanto for fictícia (o **Usar** vem quando ela for ligada aos treinos de verdade).
+Recordes (junto das marcas pessoais), evolução de carga e corrida ou caminhada ficam em Progresso.
+
 Além de musculação e futevôlei, a pessoa quer registrar **corrida ou caminhada**, com **distância e ritmo**.
 
 ### Corrida e caminhada
@@ -376,7 +380,7 @@ Tudo atrás do portão de acesso (negado por padrão). Arquivos novos em `models
 | Rota | Faz | Respostas |
 |---|---|---|
 | `GET /workouts/start-data` | Fichas, exercícios ativos, semana, os dois últimos treinos de cada exercício, última duração por atividade e os treinos da semana atual | 200 |
-| `GET /workouts?before=&limit=` | Histórico paginado (`limit` até 50) | 200 |
+| `GET /workouts?before=&limit=&day=` | Histórico paginado (`limit` até 50); com `day`, só os treinos daquele dia (Hoje usa para um dia fora da semana) | 200 |
 | `GET /workouts/{id}` | Um treino | 200, 404 |
 | `PUT /workouts/{id}` | Cria ou substitui o treino **inteiro**, com as séries | 201, 200, 409, 410, 413, 422 |
 | `DELETE /workouts/{id}` | Exclui e marca, mesmo um id nunca visto | 204 (também se já não existia) |

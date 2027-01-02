@@ -184,10 +184,13 @@ def write_schedule(data: ScheduleWrite, session: Session = Depends(get_session))
 
 @router.get("", response_model=WorkoutPage)
 def list_workouts(
-    before: Cursor = None, limit: Limit = 20, session: Session = Depends(get_session)
+    before: Cursor = None,
+    limit: Limit = 20,
+    day: date | None = None,
+    session: Session = Depends(get_session),
 ):
     try:
-        page, next_before = service.history(session, before=before, limit=limit)
+        page, next_before = service.history(session, before=before, limit=limit, day=day)
     except service.WorkoutError as error:
         raise _error(422, error) from None
     return {"workouts": page, "next_before": next_before}

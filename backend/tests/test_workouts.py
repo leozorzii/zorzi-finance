@@ -201,3 +201,14 @@ def test_start_data_when_empty(client: TestClient) -> None:
 
     assert data["templates"] == data["exercises"] == data["recent"] == data["week"] == []
     assert data["schedule"] == [{"weekday": d, "template_id": None} for d in range(7)]
+
+
+def test_history_of_one_day(client: TestClient) -> None:
+    for day, title in (("2026-11-30", "antigo"), ("2026-12-01", "outro"), ("2027-01-06", "hoje")):
+        put(client, activity(title=title, day=day))
+
+    page = client.get("/workouts", params={"day": "2026-11-30"}).json()
+
+    assert [w["title"] for w in page["workouts"]] == ["antigo"]
+    assert page["next_before"] is None
+    assert client.get("/workouts", params={"day": "ontem"}).status_code == 422

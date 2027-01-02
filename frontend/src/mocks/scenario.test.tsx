@@ -26,7 +26,6 @@ const SCREENS = [
   ['/estudos/materias', route(studyModule), /Crie a primeira/, /matéria ativa neste período/],
   ['/estudos/sessoes', route(studyModule), /Nenhuma sessão ainda/, /Nenhuma sessão neste período/],
   ['/treinos/progresso', <TrainingProgress key="p" />, /Nenhum treino ainda/, /não se perdem/],
-  ['/treinos', <TrainingBlocks key="h" />, /Nenhum treino com carga ainda/, /com carga neste período/],
   ['/treinos/historico', <TrainingBlocks key="o" />, /caminhada registrada ainda/, /caminhada neste período/],
 ] as const
 
