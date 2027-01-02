@@ -51,7 +51,7 @@ planilha do plano são inventados.
 
 | Login | Prévia da importação |
 |---|---|
-| ![Tela de login](docs/screenshots/login.png) | ![Prévia com 3 linhas novas e 34 já importadas](docs/screenshots/importacao-previa.png) |
+| ![Tela de login](docs/screenshots/login.png) | ![Prévia com 3 linhas novas e 37 já importadas](docs/screenshots/importacao-previa.png) |
 
 | Metas | Plano anual (.xlsx) |
 |---|---|
