@@ -40,7 +40,7 @@ router = APIRouter(
 def _get_favorite(session: Session, favorite_id: uuid.UUID) -> MealFavorite:
     favorite = session.get(MealFavorite, favorite_id)
     if favorite is None:
-        raise HTTPException(404, "Favorito não encontrado.")
+        raise HTTPException(404, str(service.FavoriteNotFoundError()))
     return favorite
 
 
@@ -51,6 +51,8 @@ def _save_favorite(
         return service.save_favorite(session, data, favorite)
     except service.FavoriteTakenError as error:
         raise HTTPException(409, str(error)) from None
+    except service.FavoriteNotFoundError as error:
+        raise HTTPException(404, str(error)) from None
 
 
 @router.get("/start-data", response_model=StartData)

@@ -5,8 +5,14 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine
+from sqlalchemy.orm import sessionmaker
 
 from app.main import app
+from app.models import MealFavorite
+from app.routers import nutrition
+from app.schemas.meal import FavoriteWrite
+from app.services import meals as service
 from app.services.clock import get_today
 from tests.meal_api import TODAY, favorite, meal, put
 
@@ -93,3 +99,43 @@ def test_changing_a_favorite_does_not_change_past_meals(client: TestClient) -> N
 
     today = client.get("/nutrition/start-data").json()["today_meals"]
     assert [(m["text"], m["kcal"]) for m in today] == [("Marmita", 600)]
+
+
+@pytest.mark.parametrize("new_text", ["Banana com aveia", "Banana"])  # com e sem mudança
+def test_saving_a_favorite_deleted_meanwhile_is_not_found(
+    concurrent_engine: Engine, new_text: str
+) -> None:
+    """Outro pedido exclui o favorito depois de este o ter lido e antes de gravar (#152)."""
+    factory = sessionmaker(bind=concurrent_engine, expire_on_commit=False)
+    with factory() as session:
+        favorite_id = service.save_favorite(session, FavoriteWrite(text="Banana")).id
+
+    with factory() as editing, factory() as deleting:
+        loaded = editing.get(MealFavorite, favorite_id)
+        service.delete_favorite(deleting, deleting.get(MealFavorite, favorite_id))
+
+        with pytest.raises(service.FavoriteNotFoundError):
+            service.save_favorite(editing, FavoriteWrite(text=new_text), loaded)
+
+    with factory() as session:
+        assert service.favorites(session) == []
+
+
+def test_editing_a_favorite_deleted_meanwhile_answers_404(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = f"/nutrition/favorites/{favorite(client, 'Banana')['id']}"
+    load = nutrition._get_favorite
+
+    def load_then_lose(session, favorite_id):
+        found = load(session, favorite_id)
+        # Apaga só no banco: o objeto já lido continua na mão, como num pedido simultâneo.
+        table = MealFavorite.__table__
+        session.connection().execute(table.delete().where(table.c.id == favorite_id))
+        return found
+
+    monkeypatch.setattr(nutrition, "_get_favorite", load_then_lose)
+
+    response = client.put(url, json={"text": "Banana com aveia"})
+
+    assert (response.status_code, response.json()["detail"]) == (404, "Favorito não encontrado.")

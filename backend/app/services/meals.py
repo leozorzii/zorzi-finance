@@ -14,6 +14,8 @@ from itertools import groupby
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.models import DeletedMeal, Meal, MealFavorite
 from app.schemas.meal import FavoriteWrite, MealDay, MealWrite, RecentMeal
@@ -47,6 +49,11 @@ class MealConflictError(Exception):
 class FavoriteTakenError(Exception):
     def __init__(self) -> None:
         super().__init__("Já existe um favorito com esse nome.")
+
+
+class FavoriteNotFoundError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Favorito não encontrado.")
 
 
 @dataclass
@@ -167,11 +174,17 @@ def save_favorite(
         favorite = MealFavorite()
         session.add(favorite)
     favorite.text, favorite.kcal, favorite.protein_g = data.text, data.kcal, data.protein_g
+    if favorite.id is not None:
+        # Força o UPDATE mesmo sem mudança: é ele que mostra que o favorito foi excluído.
+        flag_modified(favorite, "text")
     try:
         session.commit()
     except IntegrityError:
         session.rollback()
         raise FavoriteTakenError from None
+    except StaleDataError:  # excluído por outro pedido depois de ter sido lido
+        session.rollback()
+        raise FavoriteNotFoundError from None
     return favorite
 
 
