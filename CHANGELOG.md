@@ -12,6 +12,8 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Mudou
 
+- No Início, o banco vira um controle pequeno (Todas, Nubank, Inter), compra ou caixa vai para "Filtros", e o
+  gasto fica de um lado e o que pede decisão do outro
 - O Início diz o mês, o banco e a visão do gasto, e não confunde "sem meta" ou "sem gasto fixo" com "tudo em
   dia"; Lançamentos vazio aponta para a importação (#155)
 - A seção aberta fica marcada também por um traço no rodapé do celular; em telas médias o nome do módulo aparece

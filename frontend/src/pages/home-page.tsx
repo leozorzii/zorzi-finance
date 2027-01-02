@@ -1,11 +1,11 @@
 import { Link } from 'react-router'
-import { DashboardHeader } from '@/components/dashboard/dashboard-header'
 import { DashboardEmpty, DashboardError, ErrorBanner } from '@/components/dashboard/dashboard-states'
 import { MonthReport } from '@/components/dashboard/month-report'
 import { isDashboardEmpty, isMonthEmpty } from '@/components/dashboard/to-bento-props'
 import { CategoryBars } from '@/components/home/category-bars'
 import { DueCard } from '@/components/home/due-card'
 import { GoalsCard } from '@/components/home/goals-card'
+import { HomeHeader } from '@/components/home/home-header'
 import { ReviewCard } from '@/components/home/review-card'
 import { SpendingCard } from '@/components/home/spending-card'
 import { useDashboard } from '@/hooks/use-dashboard'
@@ -25,7 +25,7 @@ export function HomePage() {
 
   return (
     <div>
-      <DashboardHeader title="Início" data={data} params={params} />
+      <HomeHeader data={data} params={params} />
       <div className="mt-6 flex flex-col gap-4" aria-busy={isFetching}>
         {isPending && (
           <div role="status" aria-label="Carregando o gasto do mês" className="h-[160px] animate-pulse rounded-[28px] border border-border bg-card motion-reduce:animate-none" />
@@ -45,25 +45,25 @@ export function HomePage() {
             Nenhum gasto {spending.period.is_partial ? 'até agora' : ''} em {monthTitle(spending.period).toLowerCase()}.
           </p>
         )}
-        {spending && (
-          <div>
-            <SpendingCard
-              data={spending}
-              search={params.search}
-              source={`${monthTitle(spending.period)} · ${BANKS[bank]} · ${params.basis === 'date' ? 'pela data da compra' : 'pela data de caixa'} · dos lançamentos importados`}
-            />
-            {!isMonthEmpty(spending) && <MonthReport data={spending} />}
-          </div>
-        )}
-        {/* Duas colunas soltas: um bloco curto não abre buraco embaixo do vizinho alto. */}
+        {/* Duas colunas soltas: o gasto de um lado, o que pede decisão do outro. */}
         <div className="grid items-start gap-4 lg:grid-cols-2">
+          {spending && (
+            <div className="flex min-w-0 flex-col gap-4">
+              <div>
+                <SpendingCard
+                  data={spending}
+                  search={params.search}
+                  source={`${monthTitle(spending.period)} · ${BANKS[bank]} · ${params.basis === 'date' ? 'pela data da compra' : 'pela data de caixa'} · dos lançamentos importados`}
+                />
+                {!isMonthEmpty(spending) && <MonthReport data={spending} />}
+              </div>
+              <CategoryBars data={spending} search={params.search} />
+            </div>
+          )}
           <div className="flex min-w-0 flex-col gap-4">
             <ReviewCard />
             <DueCard month={params.month} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-4">
             <GoalsCard month={params.month} />
-            {spending && <CategoryBars data={spending} search={params.search} />}
           </div>
         </div>
       </div>

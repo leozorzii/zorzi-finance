@@ -63,6 +63,10 @@ Na ordem: gasto do mês (com a variação e "Ver análise" e o relatório), Para
 itens), A vencer (gastos fixos em aberto do mês), metas em atenção ou estouradas, e gasto por categoria em
 barras.
 
+No topo ficam o mês e o banco, num controle pequeno (Todas, Nubank, Inter); compra ou caixa fica em "Filtros", que
+conta 1 quando está em caixa. A partir de `lg`, o gasto, o relatório e as categorias ficam à esquerda, e Para
+revisar, A vencer e metas à direita. Os três cartões coloridos seguem só na análise.
+
 Nem tudo segue os filtros do topo: **mês, banco e visão** valem para o gasto e as categorias; metas e gastos
 fixos seguem só o mês; a fila "Para revisar" é de tudo o que está pendente.
 
