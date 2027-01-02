@@ -2,17 +2,12 @@ import { BankCardSelector } from '@/components/bank-card-selector'
 import { MonthPicker } from '@/components/month-picker'
 import { SegmentedRadio } from '@/components/segmented-radio'
 import type { useDashboardParams } from '@/hooks/use-dashboard-params'
-import { BASIS_OPTIONS } from '@/lib/date-basis'
+import { BASIS_HELP, BASIS_OPTIONS } from '@/lib/date-basis'
 import { monthTitle, shownMonth } from '@/lib/month-title'
 import { useBankTheme } from '@/theme/bank-theme-context'
-import type { DashboardResponse, DateBasis } from '@/types/dashboard'
+import type { DashboardResponse } from '@/types/dashboard'
 
-const BASIS_HELP: Record<DateBasis, string> = {
-  date: 'Cada gasto conta no dia em que foi feito.',
-  effective_date: 'Compras no cartão contam no vencimento da fatura, quando o dinheiro sai.',
-}
-
-/** Título e filtros do gasto, iguais no Início e na análise. */
+/** Título e filtros da análise. O Início tem o dele, mais curto. */
 export function DashboardHeader({
   title,
   data,

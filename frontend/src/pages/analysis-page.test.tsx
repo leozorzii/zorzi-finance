@@ -30,6 +30,8 @@ const dashboardCalls = (calls: ReturnType<typeof mockApi>) => calls.filter((call
 
 beforeEach(() => {
   localStorage.clear()
+  // O banco escolhido também fica no <html>, e passaria de um teste para o outro.
+  delete document.documentElement.dataset.bank
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 })
@@ -72,9 +74,15 @@ describe('Início e análise: o mesmo gasto', () => {
     const calls = mockHome({ 'GET /dashboard': () => dashboardFixture() })
     const user = userEvent.setup()
     renderPage()
-    expect(await screen.findByText(/no dia em que foi feito/)).toBeInTheDocument()
+    await screen.findByText('Novembro de 2026')
+    // No Início, compra ou caixa fica em "Filtros".
+    const filters = screen.getByRole('button', { name: 'Filtros' })
+    expect(screen.queryByRole('radio', { name: 'Data de caixa' })).not.toBeInTheDocument()
+    await user.click(filters)
+    expect(screen.getByText(/no dia em que foi feito/)).toBeVisible()
 
     await user.click(screen.getByRole('radio', { name: 'Data de caixa' }))
+    expect(filters).toHaveAccessibleName('Filtros (1)')
 
     expect(screen.getByText(/no vencimento da fatura/)).toBeInTheDocument()
     await waitFor(() => expect(dashboardCalls(calls).at(-1)?.url).toContain('basis=effective_date'))
@@ -101,6 +109,20 @@ describe('Início e análise: o mesmo gasto', () => {
     fail = false
     await user.click(retry)
     expect(await screen.findByText('Novembro de 2026')).toBeInTheDocument()
+  })
+})
+
+describe('banco no Início', () => {
+  it('é um controle compacto, e troca o banco da consulta', async () => {
+    const calls = mockHome({ 'GET /dashboard': () => dashboardFixture() })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Novembro de 2026')
+
+    expect(screen.getByRole('radio', { name: 'Todas' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'Nubank' }))
+
+    await waitFor(() => expect(dashboardCalls(calls).at(-1)?.url).toContain('bank=nubank'))
   })
 })
 
@@ -231,3 +253,27 @@ it('o gasto do Início diz o período e a origem, sem reduzir "Todos" aos cartõ
   ).toBeInTheDocument()
 })
 
+
+describe('Início durante a troca de filtro', () => {
+  it('não rotula o valor anterior com o banco novo', async () => {
+    let requests = 0
+    mockHome({ 'GET /dashboard': () => (++requests === 1 ? dashboardFixture() : new Promise(() => {})) })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText(/todas as contas/)
+
+    await user.click(screen.getByRole('radio', { name: 'Inter' }))
+
+    await waitFor(() => expect(requests).toBe(2))
+    expect(screen.queryByText(/· Inter ·/)).not.toBeInTheDocument()
+    expect(screen.getByText('Atualizando…')).toBeInTheDocument()
+  })
+
+  it('as pendências ficam na mesma coluna mesmo sem gasto a mostrar', async () => {
+    mockHome({ 'GET /dashboard': () => new Response('{"detail":"Falhou."}', { status: 500 }) })
+    renderPage()
+
+    const review = (await screen.findByRole('region', { name: /Para revisar/ })).parentElement!
+    expect(review.previousElementSibling).not.toBeNull()
+  })
+})
