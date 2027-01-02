@@ -81,7 +81,8 @@ falhar, aquela parte mostra o erro; a tela nunca diz "nada para revisar" sem ter
 ### Lançamentos
 
 Busca e mês à vista; conta, categoria, relatórios e visão num painel "Filtros", que abre no lugar e mostra
-quantos estão ligados. No celular a linha abre para trocar categoria e escrever nota.
+quantos estão ligados. A lista é agrupada por dia (sem soma por dia: a página pode cortar o dia), e a linha abre,
+em qualquer largura, para trocar a categoria e escrever a nota.
 
 ## O que ficou de fora, por não caber em "só front"
 

@@ -12,6 +12,7 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Mudou
 
+- Lançamentos agrupa por dia, e a categoria e a nota se editam ao abrir a linha
 - O Início diz o mês, o banco e a visão do gasto, e não confunde "sem meta" ou "sem gasto fixo" com "tudo em
   dia"; Lançamentos vazio aponta para a importação (#155)
 - A seção aberta fica marcada também por um traço no rodapé do celular; em telas médias o nome do módulo aparece
@@ -68,6 +69,7 @@ e as versões, o [SemVer](https://semver.org/lang/pt-BR/). Como publicar uma ver
 
 ### Mudou
 
+- Lançamentos agrupa por dia, e a categoria e a nota se editam ao abrir a linha
 - **O app agora pede login.** Depois de atualizar, crie o usuário uma vez, em `backend/`:
   `uv run python -m app.auth create-user` (no Docker: `docker compose exec api python -m app.auth create-user`). Os
   lançamentos não mudam. Antes, rode `uv run alembic upgrade head`; o Docker Compose faz isso sozinho (#15)

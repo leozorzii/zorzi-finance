@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { chooseFile, confirmImport, createAccount, deleteAccount, undoImport } from './helpers.ts'
+import { chooseFile, confirmImport, createAccount, deleteAccount, openCategory, undoImport } from './helpers.ts'
 import { logIn } from './login.ts'
 
 // Fixture anonimizada: 11 lançamentos de janeiro de 2025.
@@ -27,7 +27,7 @@ test('reimportar não duplica, e reaplicar regras respeita a escolha manual e po
 
   await test.step('escolher uma categoria à mão', async () => {
     await openTransactions(page)
-    await categoryOf(page, 'Pg *Loja Exemplo').selectOption({ label: 'Lazer' })
+    await (await openCategory(page, 'Pg *Loja Exemplo')).selectOption({ label: 'Lazer' })
     await expectCategory(page, 'Pg *Loja Exemplo', 'Lazer')
     await expectCategory(page, 'Papelaria Alfa', 'Outros')
   })
@@ -93,10 +93,7 @@ async function openTransactions(page: Page) {
   await page.getByLabel('Mês', { exact: true }).fill('2025-01')
 }
 
-function categoryOf(page: Page, name: string) {
-  return page.getByRole('combobox', { name: `Categoria de ${name}` })
-}
-
 async function expectCategory(page: Page, name: string, category: string) {
-  await expect(categoryOf(page, name).locator('option:checked')).toHaveText(category)
+  const select = await openCategory(page, name)
+  await expect(select.locator('option:checked')).toHaveText(category)
 }

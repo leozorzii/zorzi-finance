@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, SlidersHorizontal } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { DescriptionText } from '@/components/description-text'
 import { CategoryBadge, CategoryChipSelect } from '@/components/category-chip'
@@ -13,12 +13,12 @@ import { fetchTransactions, updateTransactionCategory, updateTransactionNote } f
 import { BASIS_OPTIONS } from '@/lib/date-basis'
 import { displayName } from '@/lib/display-name'
 import { makeFormatters, toNumber } from '@/lib/format'
-import { formatDate } from '@/lib/format-date'
+import { formatDayHeading } from '@/lib/format-date'
 import { currentMonth, monthRange } from '@/lib/month-range'
 import { invalidateTransactionData, queryKeys } from '@/lib/query-keys'
 import { responsiveTable } from '@/lib/responsive-table'
 import { cn } from '@/lib/utils'
-import type { TransactionFilters } from '@/types/api'
+import type { Transaction, TransactionFilters } from '@/types/api'
 import type { DateBasis } from '@/types/dashboard'
 
 const PAGE_SIZE = 50
@@ -26,6 +26,17 @@ const fmt = makeFormatters()
 const BASIS_HELP: Record<DateBasis, string> = {
   date: 'O mês, a ordem e a data mostrada são os da compra.',
   effective_date: 'O mês, a ordem e a data mostrada são os de caixa: no cartão, o vencimento da fatura.',
+}
+
+/** Junta os vizinhos do mesmo dia; a ordem é a que a API mandou. */
+function groupByDay(items: Transaction[], basis: DateBasis): [string, Transaction[]][] {
+  const days: [string, Transaction[]][] = []
+  for (const item of items) {
+    const last = days.at(-1)
+    if (last && last[0] === item[basis]) last[1].push(item)
+    else days.push([item[basis], [item]])
+  }
+  return days
 }
 
 export function TransactionsPage() {
@@ -40,7 +51,7 @@ export function TransactionsPage() {
   const [reportScope, setReportScope] = useState<'' | 'excluded' | 'counted'>('')
   const [page, setPage] = useState(0)
   const [filtersOpen, setFiltersOpen] = useState(false)
-  // No celular, categoria e nota só aparecem na linha que a pessoa abrir.
+  // Categoria e nota só são editáveis na linha que a pessoa abrir.
   const [openRow, setOpenRow] = useState('')
   const q = useDebouncedValue(search, 300)
   // Como no painel, a visão fica no endereço (?visao=caixa): dá para recarregar e salvar.
@@ -107,14 +118,9 @@ export function TransactionsPage() {
       <header>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold tracking-[-0.03em]">Lançamentos</h1>
-          <div className="flex flex-wrap gap-2">
-            <Link to="/revisar#faturas" className={ghostButtonClass}>
-              Ligar pagamentos de fatura
-            </Link>
-            <Link to="/importar" className={primaryButtonClass}>
-              Importar CSV
-            </Link>
-          </div>
+          <Link to="/importar" className={primaryButtonClass}>
+            Importar CSV
+          </Link>
         </div>
       </header>
 
@@ -259,88 +265,106 @@ export function TransactionsPage() {
             <caption className="sr-only">Lançamentos</caption>
             <thead role="rowgroup" className={responsiveTable.head}>
               <tr role="row" className="border-b border-border">
-                <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Data</th>
                 <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Descrição</th>
                 <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Conta</th>
-                <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Categoria</th>
-                <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Nota</th>
+                <th role="columnheader" scope="col" className="px-4 py-3 font-medium">Categoria e nota</th>
                 <th role="columnheader" scope="col" className="px-4 py-3 text-right font-medium">Valor</th>
               </tr>
             </thead>
-            <tbody role="rowgroup" className={responsiveTable.body}>
-              {list.data.items.map((transaction) => {
-                const amount = toNumber(transaction.amount)
-                const name = displayName(transaction.description, transaction.bank_type)
-                const category = categories.data?.find((item) => item.id === transaction.category_id)
-                const expanded = openRow === transaction.id
-                return (
-                  <tr key={transaction.id} role="row" className={responsiveTable.row}>
-                    <td role="cell" className={cn(responsiveTable.cell, 'whitespace-nowrap max-lg:order-3 max-lg:text-xs max-lg:text-muted-foreground')}>
-                      {formatDate(transaction[basis])}
-                    </td>
-                    <td role="cell" className={cn(responsiveTable.cell, 'max-lg:order-1')}>
-                      <DescriptionText description={transaction.description} bankType={transaction.bank_type} />
-                      {transaction.total_installments && (
-                        <span className="ml-2 text-muted-foreground">
-                          {transaction.installment_number}/{transaction.total_installments}
-                        </span>
+            {/* Um bloco por dia. Sem soma por dia: uma página pode cortar o dia no meio. */}
+            {groupByDay(list.data.items, basis).map(([day, items]) => (
+              <tbody key={day} role="rowgroup" className={responsiveTable.body}>
+                <tr role="row" className="border-b border-border max-lg:block">
+                  <th
+                    role="rowheader"
+                    scope="rowgroup"
+                    colSpan={4}
+                    className="px-4 pb-1 pt-4 text-left text-xs font-medium text-muted-foreground max-lg:block"
+                  >
+                    {formatDayHeading(day)}
+                  </th>
+                </tr>
+                {items.map((transaction) => {
+                  const amount = toNumber(transaction.amount)
+                  const name = displayName(transaction.description, transaction.bank_type)
+                  const category = categories.data?.find((item) => item.id === transaction.category_id)
+                  const expanded = openRow === transaction.id
+                  return (
+                    <Fragment key={transaction.id}>
+                      <tr role="row" className={cn(responsiveTable.row, expanded && 'border-b-0')}>
+                        <td role="cell" className={cn(responsiveTable.cell, 'max-lg:order-1')}>
+                          <DescriptionText description={transaction.description} bankType={transaction.bank_type} />
+                          {transaction.total_installments && (
+                            <span className="mr-2 text-muted-foreground">
+                              {transaction.installment_number}/{transaction.total_installments}
+                            </span>
+                          )}
+                          {transaction.exclude_from_reports && (
+                            <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
+                              Fora dos relatórios
+                            </span>
+                          )}
+                          {transaction.note && !expanded && (
+                            <span className="line-clamp-1 break-all text-xs text-muted-foreground">
+                              Nota: {transaction.note}
+                            </span>
+                          )}
+                        </td>
+                        <td role="cell" className={cn(responsiveTable.cell, 'text-muted-foreground max-lg:order-4 max-lg:self-center max-lg:text-right max-lg:text-xs')}>
+                          {accountName(transaction.account_id)}
+                        </td>
+                        <td role="cell" className={cn(responsiveTable.cell, 'max-lg:order-3')}>
+                          <button
+                            type="button"
+                            className="flex min-h-11 items-center gap-2"
+                            aria-expanded={expanded}
+                            aria-label={`Categoria e nota: ${name}`}
+                            onClick={() => setOpenRow(expanded ? '' : transaction.id)}
+                          >
+                            <CategoryBadge name={category?.name ?? 'Sem categoria'} color={category ? category.color : 'neutral'} />
+                            <ChevronDown aria-hidden className={cn('size-4', expanded && 'rotate-180')} />
+                          </button>
+                        </td>
+                        <td
+                          role="cell"
+                          className={cn(
+                            responsiveTable.cell,
+                            'whitespace-nowrap text-right tabular-nums max-lg:order-2 max-lg:font-medium',
+                            amount < 0 ? 'text-negative' : 'text-positive',
+                          )}
+                        >
+                          {fmt.moneyExact(amount)}
+                        </td>
+                      </tr>
+                      {expanded && (
+                        <tr role="row" className="border-b border-border max-lg:block">
+                          <td role="cell" colSpan={4} className="px-4 pb-4 pt-1 max-lg:block">
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                              <CategoryChipSelect
+                                id={`tx-${transaction.id}`}
+                                label={`Categoria de ${name}`}
+                                categories={categories.data ?? []}
+                                value={transaction.category_id ?? ''}
+                                onChange={(value) => changeCategory.mutate({ id: transaction.id, category: value })}
+                                allowEmpty
+                              />
+                              <div className="min-w-0 sm:flex-1">
+                                <NoteInput
+                                  id={`note-${transaction.id}`}
+                                  label={`Nota de ${name}`}
+                                  value={transaction.note ?? ''}
+                                  onSave={(note) => changeNote.mutate({ id: transaction.id, note })}
+                                />
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
                       )}
-                      {transaction.exclude_from_reports && (
-                        <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
-                          Fora dos relatórios
-                        </span>
-                      )}
-                      {transaction.note && !expanded && (
-                        <span className="line-clamp-1 break-all text-xs text-muted-foreground lg:hidden">
-                          Nota: {transaction.note}
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        className="flex min-h-11 w-full items-center gap-2 lg:hidden"
-                        aria-expanded={expanded}
-                        aria-label={`Categoria e nota: ${name}`}
-                        onClick={() => setOpenRow(expanded ? '' : transaction.id)}
-                      >
-                        <CategoryBadge name={category?.name ?? 'Sem categoria'} color={category ? category.color : 'neutral'} />
-                        <ChevronDown aria-hidden className={cn('size-4', expanded && 'rotate-180')} />
-                      </button>
-                    </td>
-                    <td role="cell" className={cn(responsiveTable.cell, 'text-muted-foreground max-lg:order-4 max-lg:text-right max-lg:text-xs')}>
-                      {accountName(transaction.account_id)}
-                    </td>
-                    <td role="cell" className={cn(responsiveTable.cell, 'max-lg:order-5 max-lg:col-span-2', !expanded && 'max-lg:hidden')}>
-                      <CategoryChipSelect
-                        id={`tx-${transaction.id}`}
-                        label={`Categoria de ${displayName(transaction.description, transaction.bank_type)}`}
-                        categories={categories.data ?? []}
-                        value={transaction.category_id ?? ''}
-                        onChange={(value) => changeCategory.mutate({ id: transaction.id, category: value })}
-                        allowEmpty
-                      />
-                    </td>
-                    <td role="cell" className={cn(responsiveTable.cell, 'max-lg:order-6 max-lg:col-span-2', !expanded && 'max-lg:hidden')}>
-                      <NoteInput
-                        id={`note-${transaction.id}`}
-                        label={`Nota de ${displayName(transaction.description, transaction.bank_type)}`}
-                        value={transaction.note ?? ''}
-                        onSave={(note) => changeNote.mutate({ id: transaction.id, note })}
-                      />
-                    </td>
-                    <td
-                      role="cell"
-                      className={cn(
-                        responsiveTable.cell,
-                        'whitespace-nowrap text-right tabular-nums max-lg:order-2 max-lg:font-medium',
-                        amount < 0 ? 'text-negative' : 'text-positive',
-                      )}
-                    >
-                      {fmt.moneyExact(amount)}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
+                    </Fragment>
+                  )
+                })}
+              </tbody>
+            ))}
           </table>
         </div>
         </>
@@ -369,6 +393,10 @@ export function TransactionsPage() {
           </button>
         </nav>
       )}
+
+      <Link to="/revisar#faturas" className={cn(ghostButtonClass, 'self-start')}>
+        Ligar pagamentos de fatura
+      </Link>
     </div>
   )
 }
