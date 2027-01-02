@@ -28,6 +28,7 @@ const OLD_ADDRESSES = [
   ['/gastos-fixos?mes=2026-11', '/compromissos?mes=2026-11', 'Gastos fixos'],
   ['/parcelas?mes=2026-11', '/compromissos?ver=parcelas&mes=2026-11', 'Parcelas'],
   ['/regras', '/categorias#regras', 'Categorias e regras'],
+  ['/faturas', '/revisar#faturas', 'Para revisar'],
 ] as const
 
 const TRAINING = [
@@ -76,19 +77,20 @@ for (const width of [375, 1440]) {
       }
     })
 
-    await test.step('lançamentos leva à importação e às faturas, e a seção continua marcada', async () => {
-      for (const [name, address, heading] of [
-        ['Importar CSV', '/importar', 'Importar'],
-        ['Ligar pagamentos de fatura', '/faturas', 'Pagamentos de fatura'],
+    await test.step('as páginas sem item no menu abrem pelos botões, e a seção continua marcada', async () => {
+      for (const [section, name, address, heading] of [
+        ['Lançamentos', 'Importar CSV', '/importar', 'Importar'],
+        ['Início', 'Ligar pagamentos de fatura', '/revisar', 'Para revisar'],
+        ['Início', 'Abrir a fila', '/revisar', 'Para revisar'],
+        ['Início', 'Ver análise', '/analise', 'Análise'],
       ]) {
-        await menu(page).getByRole('link', { name: 'Lançamentos', exact: true }).click()
+        // A ligação das faturas parte de Lançamentos; o resto, da própria seção.
+        const from = name === 'Ligar pagamentos de fatura' ? 'Lançamentos' : section
+        await menu(page).getByRole('link', { name: from, exact: true }).click()
         await page.getByRole('main').getByRole('link', { name }).click()
         await expect(title(page)).toHaveText(heading)
         expect(path(page)).toBe(address)
-        await expect(menu(page).getByRole('link', { name: 'Lançamentos', exact: true })).toHaveAttribute(
-          'aria-current',
-          'true',
-        )
+        await expect(menu(page).getByRole('link', { name: section, exact: true })).toHaveAttribute('aria-current', 'true')
         expect(await overflow(page), address).toBeLessThanOrEqual(0)
       }
     })

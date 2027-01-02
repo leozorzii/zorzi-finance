@@ -17,7 +17,7 @@ describe('moduleForPath', () => {
   })
 
   it('deixa com Finanças as rotas sem prefixo', () => {
-    for (const pathname of ['/', '/metas', '/faturas', '/senha', '/nao-existe']) {
+    for (const pathname of ['/', '/metas', '/revisar', '/senha', '/nao-existe']) {
       expect(idFor(pathname)).toBe('finance')
     }
   })
@@ -46,7 +46,8 @@ describe('seções do menu', () => {
   it('marca a seção pela página dela ou por qualquer aba', () => {
     expect(section('/')).toBe('Início')
     expect(section('/importar')).toBe('Lançamentos')
-    expect(section('/faturas')).toBe('Lançamentos')
+    expect(section('/revisar')).toBe('Início')
+    expect(section('/analise')).toBe('Início')
     expect(section('/compromissos')).toBe('Planejar')
     expect(section('/senha')).toBe('Ajustes')
     // O roteador aceita a barra no fim e maiúsculas.

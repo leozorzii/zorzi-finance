@@ -80,8 +80,8 @@ falhar, aquela parte mostra o erro; a tela nunca diz "nada para revisar" sem ter
 
 ### Lançamentos
 
-Busca e mês à vista; conta, categoria, relatórios e visão numa folha "Filtros", que mostra quantos estão
-ligados. No celular a linha abre para trocar categoria e escrever nota.
+Busca e mês à vista; conta, categoria, relatórios e visão num painel "Filtros", que abre no lugar e mostra
+quantos estão ligados. No celular a linha abre para trocar categoria e escrever nota.
 
 ## O que ficou de fora, por não caber em "só front"
 

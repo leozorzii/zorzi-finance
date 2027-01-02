@@ -47,7 +47,7 @@ prioriza clareza a "esperteza".
 Todas as imagens são do [modo demo](#experimente-com-dados-fictícios): pessoas, valores, compras e a
 planilha do plano são inventados.
 
-![Visão geral no tema claro, com os gastos do mês, por categoria e por mês](docs/screenshots/dashboard.png)
+![Início no tema claro, com o gasto do mês, o que há para revisar, metas em atenção e gasto por categoria](docs/screenshots/dashboard.png)
 
 | Login | Prévia da importação |
 |---|---|
@@ -59,7 +59,7 @@ planilha do plano são inventados.
 
 | Gastos fixos | Parcelas a vencer |
 |---|---|
-| ![Contas fixas do mês: paga, vencida com lançamento sugerido e prevista](docs/screenshots/gastos-fixos.png) | ![Parcelas agrupadas pelo mês de vencimento](docs/screenshots/parcelas.png) |
+| ![Contas fixas de um mês, pagas e ligadas aos lançamentos](docs/screenshots/gastos-fixos.png) | ![Parcelas agrupadas pelo mês de vencimento](docs/screenshots/parcelas.png) |
 
 | Investimentos | Regras |
 |---|---|
@@ -68,7 +68,7 @@ planilha do plano são inventados.
 <details>
 <summary>Tema escuro</summary>
 
-![Visão geral no tema escuro](docs/screenshots/dashboard-escuro.png)
+![Início no tema escuro](docs/screenshots/dashboard-escuro.png)
 
 </details>
 
