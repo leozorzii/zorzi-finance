@@ -38,6 +38,7 @@ export function useTrainingSync() {
     }
     const unsubscribe = queue.onAnswer(() => {
       void client.invalidateQueries({ queryKey: queryKeys.trainingStartData })
+      void client.invalidateQueries({ queryKey: queryKeys.trainingHistory })
     })
     const timer = window.setInterval(() => {
       if (queue.unsentCount() > 0) send()

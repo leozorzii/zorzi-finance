@@ -380,7 +380,7 @@ Tudo atrás do portão de acesso (negado por padrão). Arquivos novos em `models
 | Rota | Faz | Respostas |
 |---|---|---|
 | `GET /workouts/start-data` | Fichas, exercícios ativos, semana, os dois últimos treinos de cada exercício, última duração por atividade e os treinos da semana atual | 200 |
-| `GET /workouts?before=&limit=` | Histórico paginado (`limit` até 50) | 200 |
+| `GET /workouts?before=&limit=&day=` | Histórico paginado (`limit` até 50); com `day`, só os treinos daquele dia (Hoje usa para um dia fora da semana) | 200 |
 | `GET /workouts/{id}` | Um treino | 200, 404 |
 | `PUT /workouts/{id}` | Cria ou substitui o treino **inteiro**, com as séries | 201, 200, 409, 410, 413, 422 |
 | `DELETE /workouts/{id}` | Exclui e marca, mesmo um id nunca visto | 204 (também se já não existia) |

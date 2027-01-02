@@ -161,12 +161,19 @@ def _older_than(cursor: str):
 
 
 def history(
-    session: Session, *, before: str | None, limit: int, exercise_id: uuid.UUID | None = None
+    session: Session,
+    *,
+    before: str | None,
+    limit: int,
+    exercise_id: uuid.UUID | None = None,
+    day: date | None = None,
 ) -> tuple[list[Workout], str | None]:
     """Uma página, do mais novo para o mais antigo, e o cursor da próxima."""
     query = select(Workout).options(_WITH_SETS).order_by(*_NEWEST_FIRST).limit(limit + 1)
     if before is not None:
         query = query.where(_older_than(before))
+    if day is not None:
+        query = query.where(Workout.day == day)
     if exercise_id is not None:
         query = query.where(Workout.sets.any(WorkoutSet.exercise_id == exercise_id))
     found = list(session.scalars(query))
